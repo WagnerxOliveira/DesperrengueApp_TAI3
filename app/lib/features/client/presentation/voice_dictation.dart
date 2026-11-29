@@ -3,9 +3,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/services/multimodal_request_ai_service.dart';
 import '../../../core/services/speech_service.dart';
 import '../../../core/services/text_refine_service.dart';
 import '../../../core/ui/design_system/design_system.dart';
+import '../../../core/ui/image_picking.dart';
 import '../../../core/utils/smart_transcript_formatter.dart';
 import '../../../core/utils/structured_voice_brief.dart';
 
@@ -22,7 +24,14 @@ enum VoiceState { idle, starting, listening, unavailable }
 /// Agora cada sessão de escuta ocupa UM "slot" que é SUBSTITUÍDO a cada resultado (parcial ou final),
 /// e na montagem final trechos repetidos/cumulativos entre sessões são fundidos.
 class VoiceDictationController extends ChangeNotifier {
-  VoiceDictationController({required this.engine, required this.text, this.maxLength = 500, this.refiner}) {
+  VoiceDictationController({
+    required this.engine,
+    required this.text,
+    this.maxLength = 500,
+    this.refiner,
+    this.replaceStructuredBaseOnRefine = false,
+    this.onRawTranscriptCaptured,
+  }) {
     text.addListener(_onTextChanged);
   }
 
@@ -49,6 +58,12 @@ class VoiceDictationController extends ChangeNotifier {
   /// Revisão final opcional (acentos/maiúsculas/pontuação), depois de parar a gravação.
   final TextRefiner? refiner;
 
+  /// Quando `true` e o texto pré-existente já for uma pré-análise estruturada
+  /// (`RESUMO: ...`), preserva o contexto prévio para fusão e substitui o campo
+  /// pelo briefing fundido em vez de duplicar cabeçalhos.
+  final bool replaceStructuredBaseOnRefine;
+  final ValueChanged<String>? onRawTranscriptCaptured;
+
   VoiceState state = VoiceState.idle;
   double level = 0;
   String? message;
@@ -60,6 +75,7 @@ class VoiceDictationController extends ChangeNotifier {
   bool _wantListening = false;
   bool _restarting = false;
   bool _disposed = false;
+  bool _baseWasStructured = false;
   String _base = '';
   String _lastRendered = '';
   String _lastSpoken = '';
@@ -67,6 +83,11 @@ class VoiceDictationController extends ChangeNotifier {
   String? _structuredVersion;
   bool _showingOriginal = false;
   int _refineToken = 0;
+
+  /// Texto estruturado pré-existente (ex.: gerado automaticamente pela foto)
+  /// preservado para que a IA faça fusão limpa com o novo áudio.
+  String? get previousBaseContext =>
+      _baseWasStructured && _base.trim().isNotEmpty ? _base.trim() : null;
 
   /// `true` quando há versão estruturada e o cliente pode alternar para ver a fala original.
   bool get hasOriginalToggle =>
@@ -82,7 +103,11 @@ class VoiceDictationController extends ChangeNotifier {
     _showingOriginal = !_showingOriginal;
     final selected = _showingOriginal ? _rawPreStructured! : _structuredVersion!;
     _lastSpoken = selected;
-    _write(SmartTranscriptFormatter.append(_base, selected));
+    _write(
+      _baseWasStructured
+          ? selected
+          : SmartTranscriptFormatter.append(_base, selected),
+    );
     _notify();
   }
 
@@ -116,7 +141,10 @@ class VoiceDictationController extends ChangeNotifier {
     _rawPreStructured = null;
     _structuredVersion = null;
     _showingOriginal = false;
+    _lastSpoken = '';
     _base = text.text;
+    _baseWasStructured = replaceStructuredBaseOnRefine &&
+        StructuredVoiceBrief.tryParseStructuredText(_base) != null;
     _lastRendered = text.text;
     _sessions.clear();
     levelHistory.clear();
@@ -143,6 +171,7 @@ class VoiceDictationController extends ChangeNotifier {
     _rawPreStructured = null;
     _structuredVersion = null;
     _showingOriginal = false;
+    _baseWasStructured = false;
     _sessions.clear();
     _slotFinal = false;
     _lastSpoken = '';
@@ -282,7 +311,11 @@ class VoiceDictationController extends ChangeNotifier {
   /// Escreve no campo o texto digitado antes + o relato falado, já estruturado.
   void _render() {
     _lastSpoken = SmartTranscriptFormatter.format('', segments: mergeSessions(_sessions));
-    _write(SmartTranscriptFormatter.append(_base, _lastSpoken));
+    if (_baseWasStructured) {
+      _write(_lastSpoken.isNotEmpty ? _lastSpoken : _base);
+    } else {
+      _write(SmartTranscriptFormatter.append(_base, _lastSpoken));
+    }
   }
 
   void _write(String value) {
@@ -301,6 +334,9 @@ class VoiceDictationController extends ChangeNotifier {
   Future<void> _refine() async {
     final r = refiner;
     final spoken = _lastSpoken;
+    if (spoken.trim().isNotEmpty) {
+      onRawTranscriptCaptured?.call(spoken);
+    }
     if (r == null || spoken.trim().length < 8) return;
     final token = ++_refineToken;
     refining = true;
@@ -314,14 +350,19 @@ class VoiceDictationController extends ChangeNotifier {
     if (_disposed || token != _refineToken) return;
     refining = false;
     final untouched = text.text == _lastRendered; // o cliente não mexeu enquanto revisávamos
-    if (untouched && refined.trim().isNotEmpty && refined != spoken) {
-      if (StructuredVoiceBrief.tryParseStructuredText(refined) != null) {
+    if (untouched && refined.trim().isNotEmpty && (refined != spoken || _baseWasStructured)) {
+      final isStructured = StructuredVoiceBrief.tryParseStructuredText(refined) != null;
+      if (isStructured) {
         _rawPreStructured = spoken;
         _structuredVersion = refined;
         _showingOriginal = false;
       }
       _lastSpoken = refined;
-      _write(SmartTranscriptFormatter.append(_base, refined));
+      _write(
+        (_baseWasStructured && isStructured)
+            ? refined
+            : SmartTranscriptFormatter.append(_base, refined),
+      );
     }
     _notify();
   }
@@ -355,7 +396,12 @@ class VoiceDictationPanel extends StatefulWidget {
     this.enableStructuredBrief = false,
     this.category,
     this.photoNotes = const [],
+    this.images = const [],
+    this.multimodalAiService,
     this.onStructuredBriefReady,
+    this.onRawTranscriptCaptured,
+    this.onPickAudioFile,
+    this.audioFileProcessing = false,
     this.onChanged,
     this.onSpeechCompleted,
   });
@@ -370,11 +416,16 @@ class VoiceDictationPanel extends StatefulWidget {
   final TextRefiner? refiner;
 
   /// Quando `true` (e [refiner] não for sobrescrito), estrutura automaticamente o áudio
-  /// via [StructuredVoiceRefiner] (IA gratuita + fallback local semântico).
+  /// via [StructuredVoiceRefiner] (IA multimodal + fallback local semântico).
   final bool enableStructuredBrief;
   final String? category;
   final List<String> photoNotes;
+  final List<PickedImage> images;
+  final MultimodalRequestAiService? multimodalAiService;
   final ValueChanged<StructuredVoiceBrief>? onStructuredBriefReady;
+  final ValueChanged<String>? onRawTranscriptCaptured;
+  final Future<void> Function()? onPickAudioFile;
+  final bool audioFileProcessing;
 
   /// Avisa o formulário quando o texto muda por voz (para revalidar o botão "Avançar").
   final VoidCallback? onChanged;
@@ -391,11 +442,16 @@ class _VoiceDictationPanelState extends State<VoiceDictationPanel> with SingleTi
     engine: widget.engine ?? PlatformSpeechEngine(),
     text: widget.textController,
     maxLength: widget.maxLength,
+    replaceStructuredBaseOnRefine: widget.enableStructuredBrief,
+    onRawTranscriptCaptured: widget.onRawTranscriptCaptured,
     refiner: widget.refiner ??
         (widget.enableStructuredBrief
             ? StructuredVoiceRefiner(
                 categoryProvider: () => widget.category,
                 photoNotesProvider: () => widget.photoNotes,
+                imagesProvider: () => widget.images,
+                existingTextProvider: () => _voice.previousBaseContext,
+                multimodalService: widget.multimodalAiService,
                 maxLength: widget.maxLength,
                 onBriefReady: widget.onStructuredBriefReady,
               )
@@ -470,6 +526,25 @@ class _VoiceDictationPanelState extends State<VoiceDictationPanel> with SingleTi
           if (listening) ...[
             const SizedBox(height: AppSpace.s8),
             Center(child: _wave(accent)),
+          ],
+          if (widget.onPickAudioFile != null) ...[
+            const SizedBox(height: AppSpace.s8),
+            Center(
+              child: AppButton(
+                key: const ValueKey('voice-upload-audio-btn'),
+                label: widget.audioFileProcessing
+                    ? 'Transcrevendo áudio enviado…'
+                    : 'Ou enviar arquivo de áudio',
+                icon: Icons.audio_file_outlined,
+                variant: AppButtonVariant.tertiary,
+                compact: true,
+                expand: false,
+                loading: widget.audioFileProcessing,
+                onPressed: (listening || refining || widget.audioFileProcessing)
+                    ? null
+                    : widget.onPickAudioFile,
+              ),
+            ),
           ],
           if (_voice.hasOriginalToggle && !listening) ...[
             const SizedBox(height: AppSpace.s12),

@@ -1,10 +1,18 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/media_service.dart';
+import '../utils/structured_voice_brief.dart';
 import 'design_system/design_system.dart';
+
+typedef PhotoContextAnalyzer = Future<StructuredVoiceBrief?> Function(
+  PickedImage image,
+  int photoIndex,
+  String? category,
+);
 
 /// Evidência fotográfica selecionada pelo cliente, enriquecida com:
 /// - [caption]: descrição breve do que a foto mostra;
@@ -89,6 +97,7 @@ Future<PickedImage?> pickImage(
   bool promptContextStudio = false,
   String? categoryName,
   int photoIndex = 0,
+  PhotoContextAnalyzer? photoAnalyzer,
 }) async {
   var src = source;
   src ??= await AppSheet.show<ImageSource>(
@@ -133,6 +142,7 @@ Future<PickedImage?> pickImage(
       image: rawPicked,
       photoIndex: photoIndex,
       categoryName: categoryName,
+      photoAnalyzer: photoAnalyzer,
     );
     return annotated ?? rawPicked;
   } catch (e) {
@@ -226,6 +236,7 @@ Future<PickedImage?> showPhotoContextStudioSheet(
   required PickedImage image,
   required int photoIndex,
   String? categoryName,
+  PhotoContextAnalyzer? photoAnalyzer,
 }) {
   return AppSheet.show<PickedImage>(
     context,
@@ -233,6 +244,7 @@ Future<PickedImage?> showPhotoContextStudioSheet(
       image: image,
       photoIndex: photoIndex,
       categoryName: categoryName,
+      photoAnalyzer: photoAnalyzer,
     ),
   );
 }
@@ -243,11 +255,13 @@ class PhotoContextStudioSheet extends StatefulWidget {
     required this.image,
     required this.photoIndex,
     this.categoryName,
+    this.photoAnalyzer,
   });
 
   final PickedImage image;
   final int photoIndex;
   final String? categoryName;
+  final PhotoContextAnalyzer? photoAnalyzer;
 
   @override
   State<PhotoContextStudioSheet> createState() => _PhotoContextStudioSheetState();
@@ -261,11 +275,69 @@ class _PhotoContextStudioSheetState extends State<PhotoContextStudioSheet> {
     text: widget.image.actionSuggestion ?? '',
   );
   Offset? _focalPoint;
+  bool _analyzingPhoto = false;
+  bool _aiPrefilled = false;
+  bool _userEditedFields = false;
 
   @override
   void initState() {
     super.initState();
     _focalPoint = widget.image.focalPoint;
+    if (widget.photoAnalyzer != null && _captionCtrl.text.trim().isEmpty) {
+      unawaited(_runAutoPhotoAnalysis());
+    }
+  }
+
+  Future<void> _runAutoPhotoAnalysis() async {
+    final analyzer = widget.photoAnalyzer;
+    if (analyzer == null || !mounted) return;
+    setState(() => _analyzingPhoto = true);
+    try {
+      final brief = await analyzer(
+        widget.image,
+        widget.photoIndex,
+        widget.categoryName,
+      );
+      if (!mounted) return;
+      if (brief != null && !_userEditedFields) {
+        final summary = brief.photoSummaries.isNotEmpty
+            ? brief.photoSummaries.first
+            : null;
+        final capCandidate = (summary?.caption ??
+                (brief.visualFindings.isNotEmpty
+                    ? brief.visualFindings.first
+                    : brief.problemSummary))
+            .trim();
+        final sugCandidate =
+            (summary?.suggestedAction ?? brief.serviceScope ?? '').trim();
+
+        var filled = false;
+        if (_captionCtrl.text.trim().isEmpty && capCandidate.isNotEmpty) {
+          _captionCtrl.text = _clampStudioText(capCandidate, 120);
+          filled = true;
+        }
+        if (_suggestionCtrl.text.trim().isEmpty && sugCandidate.isNotEmpty) {
+          _suggestionCtrl.text = _clampStudioText(sugCandidate, 140);
+          filled = true;
+        }
+        if (filled) _aiPrefilled = true;
+      }
+    } catch (_) {
+      // Falha silenciosa: o cliente continua podendo usar chips rápidos ou digitar.
+    } finally {
+      if (mounted) setState(() => _analyzingPhoto = false);
+    }
+  }
+
+  static String _clampStudioText(String text, int maxLen) {
+    final clean = text.trim();
+    if (clean.length <= maxLen) return clean;
+    final slice = clean.substring(0, maxLen).trimRight();
+    final space = slice.lastIndexOf(' ');
+    if (space > (maxLen * 0.55).round()) {
+      return slice.substring(0, space).replaceAll(RegExp(r'[,;:\s]+$'), '');
+    }
+    return slice;
   }
 
   @override
@@ -478,6 +550,67 @@ class _PhotoContextStudioSheetState extends State<PhotoContextStudioSheet> {
           },
         ),
         const SizedBox(height: AppSpace.s16),
+        if (_analyzingPhoto) ...[
+          Container(
+            key: const ValueKey('photo-studio-ai-loading'),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.s12,
+              vertical: AppSpace.s8,
+            ),
+            decoration: BoxDecoration(
+              color: tk.accentSoft,
+              borderRadius: BorderRadius.circular(AppGeometry.itemRadius),
+              border: Border.all(color: tk.accent.withValues(alpha: 0.32)),
+            ),
+            child: Row(
+              children: [
+                const AppSkeleton(width: 14, height: 14, circle: true),
+                const SizedBox(width: AppSpace.s8),
+                Expanded(
+                  child: Text(
+                    'IA analisando a foto para preencher os detalhes...',
+                    style: AppType.bodySm.copyWith(
+                      color: tk.accentInk,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.s12),
+        ] else if (_aiPrefilled) ...[
+          Container(
+            key: const ValueKey('photo-studio-ai-filled'),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.s12,
+              vertical: AppSpace.s8,
+            ),
+            decoration: BoxDecoration(
+              color: tk.successSoft,
+              borderRadius: BorderRadius.circular(AppGeometry.itemRadius),
+              border: Border.all(color: tk.success.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.auto_awesome_rounded, size: 16, color: tk.successInk),
+                const SizedBox(width: AppSpace.s8),
+                Expanded(
+                  child: Text(
+                    'Sugestão preenchida pela IA a partir da foto — você pode ajustar.',
+                    style: AppType.bodySm.copyWith(
+                      color: tk.text,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.s12),
+        ],
         Text(
           'Sugestões rápidas (toque para preencher em 1 segundo):',
           style: AppType.bodySm.copyWith(
@@ -511,6 +644,7 @@ class _PhotoContextStudioSheetState extends State<PhotoContextStudioSheet> {
                     ),
                     onPressed: () {
                       setState(() {
+                        _userEditedFields = true;
                         _captionCtrl.text = presets[i].caption;
                         if (_suggestionCtrl.text.trim().isEmpty) {
                           _suggestionCtrl.text = presets[i].suggestion;
@@ -528,6 +662,7 @@ class _PhotoContextStudioSheetState extends State<PhotoContextStudioSheet> {
           controller: _captionCtrl,
           maxLength: 120,
           textCapitalization: TextCapitalization.sentences,
+          onChanged: (_) => _userEditedFields = true,
           label: 'O que esta foto mostra? (Descrição breve)',
           hint: 'Ex.: Registro pingando atrás da pia / Disjuntor queimado',
           prefixIcon: Icons.chat_bubble_outline_rounded,
@@ -538,6 +673,7 @@ class _PhotoContextStudioSheetState extends State<PhotoContextStudioSheet> {
           controller: _suggestionCtrl,
           maxLength: 140,
           textCapitalization: TextCapitalization.sentences,
+          onChanged: (_) => _userEditedFields = true,
           label: 'Sugestão do que pode ser feito (Opcional)',
           hint: 'Ex.: Acho que precisa trocar a vedação ou substituir a peça',
           prefixIcon: Icons.lightbulb_outline_rounded,

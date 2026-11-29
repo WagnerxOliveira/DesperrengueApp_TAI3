@@ -382,18 +382,34 @@ class FintechLedgerStore extends ValueNotifier<AntiBypassFintechGlobalState> {
   }
 
   /// Resolve ou inicializa o dossiê fintech para um `Job` do marketplace.
-  OrderFintechDossierState resolveForJob(Job job, {String? addressOverride}) {
+  OrderFintechDossierState resolveForJob(
+    Job job, {
+    String? addressOverride,
+    String? clientName,
+    String? providerName,
+    bool seedDemoData = false,
+  }) {
     final existing = _state.orders[job.id];
     if (existing != null) return existing;
     return ensureOrder(
       orderId: job.id,
       serviceCategoryName: job.category,
       serviceTitle: job.title,
-      clientName: 'Wagner Oliveira',
+      clientName: (clientName != null && clientName.trim().isNotEmpty)
+          ? clientName.trim()
+          : 'Cliente Verificado Desperrengue',
       providerId: job.providerId ?? 'prov-credenciado',
-      providerName: 'Profissional Verificado Desperrengue',
-      propertyAddress: addressOverride ?? AddressPrivacy.coarseArea(job.addressSummary, fallback: 'Endereço residencial verificado via GPS'),
-      serviceLaborAmount: (job.agreedPrice != null && job.agreedPrice! > 0) ? job.agreedPrice! : 150.0,
+      providerName: (providerName != null && providerName.trim().isNotEmpty)
+          ? providerName.trim()
+          : 'Profissional Verificado Desperrengue',
+      propertyAddress: addressOverride ??
+          AddressPrivacy.coarseArea(
+            job.addressSummary,
+            fallback: 'Endereço residencial verificado via GPS',
+          ),
+      serviceLaborAmount:
+          (job.agreedPrice != null && job.agreedPrice! > 0) ? job.agreedPrice! : 150.0,
+      seedDemoData: seedDemoData,
     );
   }
 
@@ -406,6 +422,7 @@ class FintechLedgerStore extends ValueNotifier<AntiBypassFintechGlobalState> {
     String providerName = 'Carlos Mendes (Credenciado)',
     String propertyAddress = 'Av. Brasil, 1450 — Centro',
     double serviceLaborAmount = 150.0,
+    bool seedDemoData = true,
   }) {
     final existing = _state.orders[orderId];
     if (existing != null) return existing;
@@ -414,6 +431,26 @@ class FintechLedgerStore extends ValueNotifier<AntiBypassFintechGlobalState> {
     final safeLabor = SecurityAndLgpdGuard.validateAmount(
       serviceLaborAmount > 0 ? serviceLaborAmount : 150.0,
     );
+
+    if (!seedDemoData) {
+      final createdClean = OrderFintechDossierState(
+        orderId: orderId,
+        serviceCategoryName: serviceCategoryName,
+        serviceTitle: serviceTitle,
+        clientName: clientName,
+        providerId: providerId,
+        providerName: providerName,
+        propertyAddress: propertyAddress,
+        serviceLaborAmount: safeLabor,
+        checkInBeforePhotos: const <ForensicPhotoEvidence>[],
+        checkOutAfterPhotos: const <ForensicPhotoEvidence>[],
+        reimbursedMaterials: const <MaterialReimbursementTicket>[],
+      );
+      _state = _state.copyWith(
+        orders: {..._state.orders, orderId: createdClean},
+      );
+      return createdClean;
+    }
 
     // Pré-popula com 2 fotos de Check-in verificadas e 1 Cupom Fiscal de exemplo
     // para que o usuário possa experimentar imediatamente no celular ou adicionar mais.

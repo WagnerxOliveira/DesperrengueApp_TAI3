@@ -426,7 +426,6 @@ class _FounderExecutiveCalendarSheetState
       extraWhenKeyboardClosed: 14,
       extraWhenKeyboardOpen: 12,
     );
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.92;
     final dailyByIso = <String, FounderDailyMetricPoint>{
       for (final pt in liveSnapshot.dailySeries)
         if (pt.dayIso.trim().isNotEmpty) pt.dayIso.trim(): pt,
@@ -435,215 +434,6 @@ class _FounderExecutiveCalendarSheetState
     final confirmLabel = _selectionModeIsSingleDay
         ? 'Concluir consulta · ${CeoBrazilFiscalCalendar.formatShortDayPtBr(_selectedDate)}'
         : 'Concluir consulta';
-
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: FounderSovereignTokens.obsidianBackground,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border(
-            top: BorderSide(color: FounderSovereignTokens.crispBorderStrong),
-          ),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Color(0x88000000),
-              blurRadius: 34,
-              offset: Offset(0, -10),
-            ),
-          ],
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 540),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                // Zona 1: Cabeçalho fixo (não rola para fora da tela)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: FounderSovereignTokens.crispBorderStrong,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      _buildSheetHeader(context),
-                    ],
-                  ),
-                ),
-                const Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: FounderSovereignTokens.crispBorder,
-                ),
-
-                // Zona 2: Corpo rolável (atalhos + grade mensal + resumo da data)
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        if (widget.isSingleDatePicker)
-                          _buildSingleDateQuickShortcuts()
-                        else
-                          _buildPeriodAndAgendaShortcuts(liveSnapshot),
-                        const SizedBox(height: 12),
-                        FounderGlassCard(
-                          padding: const EdgeInsets.fromLTRB(13, 13, 13, 11),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              _buildMonthHeader(),
-                              const SizedBox(height: 10),
-                              _buildWeekdayHeaderRow(),
-                              const SizedBox(height: 6),
-                              AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 220),
-                                switchInCurve:
-                                    const Cubic(0.22, 1.0, 0.36, 1.0),
-                                transitionBuilder: (child, animation) {
-                                  final slide = Tween<Offset>(
-                                    begin:
-                                        Offset(0.06 * _monthSlideDirection, 0),
-                                    end: Offset.zero,
-                                  ).animate(animation);
-                                  return FadeTransition(
-                                    opacity: animation,
-                                    child: SlideTransition(
-                                      position: slide,
-                                      child: child,
-                                    ),
-                                  );
-                                },
-                                child: KeyedSubtree(
-                                  key: ValueKey<String>(
-                                    '${_displayedMonth.year}-${_displayedMonth.month}',
-                                  ),
-                                  child: _buildMonthGrid(
-                                    liveSnapshot,
-                                    dailyByIso,
-                                  ),
-                                ),
-                              ),
-                              if (!widget.isSingleDatePicker) ...<Widget>[
-                                const SizedBox(height: 10),
-                                _buildHeatLegend(),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        if (widget.isSingleDatePicker)
-                          _buildSingleDateSummaryBox()
-                        else
-                          Container(
-                            key: _daySummaryAnchorKey,
-                            child: _buildExecutiveDaySummaryCard(
-                              liveSnapshot,
-                              dailyByIso,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // Zona 3: Rodapé fixo protegido contra barras de navegação Android Edge-to-Edge
-                Container(
-                  padding: EdgeInsets.fromLTRB(20, 10, 20, safeBottomFooter),
-                  decoration: const BoxDecoration(
-                    color: FounderSovereignTokens.obsidianBackground,
-                    border: Border(
-                      top: BorderSide(
-                        color: FounderSovereignTokens.crispBorder,
-                      ),
-                    ),
-                  ),
-                  child: SizedBox(
-                    height: 50,
-                    child: widget.isSingleDatePicker
-                        ? FilledButton.icon(
-                            key: const ValueKey<String>(
-                              'ceo-date-picker-confirm-btn',
-                            ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor:
-                                  FounderSovereignTokens.imperialGold,
-                              foregroundColor: const Color(0xFF0B0E13),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              textStyle: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            onPressed: () {
-                              HapticFeedback.lightImpact();
-                              Navigator.of(context).pop(_selectedDate);
-                            },
-                            icon: const FounderPrecisionIcon(
-                              FounderIconGlyph.checkValid,
-                              size: 17,
-                              color: Color(0xFF0B0E13),
-                              accentColor: Color(0xFF0B0E13),
-                              duotoneAlpha: 0.0,
-                            ),
-                            label: const Text('Confirmar data'),
-                          )
-                        : FilledButton.icon(
-                            key: const ValueKey<String>(
-                              'ceo-calendar-apply-btn',
-                            ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor:
-                                  FounderSovereignTokens.imperialGold,
-                              foregroundColor: const Color(0xFF0B0E13),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              textStyle: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            onPressed: _confirmOverviewSelection,
-                            icon: const FounderPrecisionIcon(
-                              FounderIconGlyph.checkValid,
-                              size: 17,
-                              color: Color(0xFF0B0E13),
-                              accentColor: Color(0xFF0B0E13),
-                              duotoneAlpha: 0.0,
-                            ),
-                            label: Text(
-                              confirmLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSheetHeader(BuildContext context) {
     final title = widget.isSingleDatePicker
         ? 'Escolher data'
         : 'Calendário Executivo';
@@ -651,46 +441,144 @@ class _FounderExecutiveCalendarSheetState
         ? 'Selecione o dia exato do lançamento ou vencimento'
         : 'Passado, hoje e datas futuras reais (impostos, mediações e serviços)';
 
-    return Row(
-      children: <Widget>[
-        const FounderPrecisionBadge(
-          FounderIconGlyph.calendarExec,
-          boxSize: 40,
-          iconSize: 19,
-          tintColor: FounderSovereignTokens.imperialGoldBright,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(title, style: FounderSovereignTokens.titleStyle(fontSize: 17)),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: FounderSovereignTokens.subtitleStyle(fontSize: 11.5),
+    return FounderSheetChrome(
+      title: title,
+      subtitle: subtitle,
+      glyph: FounderIconGlyph.calendarExec,
+      maxHeightFactor: 0.92,
+      maxWidth: 540,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (widget.isSingleDatePicker)
+              _buildSingleDateQuickShortcuts()
+            else
+              _buildPeriodAndAgendaShortcuts(liveSnapshot),
+            const SizedBox(height: 12),
+            FounderGlassCard(
+              variant: FounderCardVariant.elevated,
+              padding: const EdgeInsets.fromLTRB(13, 13, 13, 11),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _buildMonthHeader(),
+                  const SizedBox(height: 10),
+                  _buildWeekdayHeaderRow(),
+                  const SizedBox(height: 6),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: const Cubic(0.22, 1.0, 0.36, 1.0),
+                    transitionBuilder: (child, animation) {
+                      final slide = Tween<Offset>(
+                        begin: Offset(0.06 * _monthSlideDirection, 0),
+                        end: Offset.zero,
+                      ).animate(animation);
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: slide,
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: KeyedSubtree(
+                      key: ValueKey<String>(
+                        '${_displayedMonth.year}-${_displayedMonth.month}',
+                      ),
+                      child: _buildMonthGrid(
+                        liveSnapshot,
+                        dailyByIso,
+                      ),
+                    ),
+                  ),
+                  if (!widget.isSingleDatePicker) ...<Widget>[
+                    const SizedBox(height: 10),
+                    _buildHeatLegend(),
+                  ],
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 12),
+            if (widget.isSingleDatePicker)
+              _buildSingleDateSummaryBox()
+            else
+              Container(
+                key: _daySummaryAnchorKey,
+                child: _buildExecutiveDaySummaryCard(
+                  liveSnapshot,
+                  dailyByIso,
+                ),
+              ),
+          ],
         ),
-        const SizedBox(width: 8),
-        IconButton(
-          onPressed: () => Navigator.of(context).pop(),
-          tooltip: 'Fechar calendário',
-          style: IconButton.styleFrom(
-            backgroundColor: FounderSovereignTokens.obsidianCard,
-            side: const BorderSide(color: FounderSovereignTokens.crispBorder),
-            minimumSize: const Size(40, 40),
-          ),
-          icon: const FounderPrecisionIcon(
-            FounderIconGlyph.closeCross,
-            color: FounderSovereignTokens.primaryInk,
-            size: 16,
-          ),
+      ),
+      footer: Padding(
+        padding: EdgeInsets.fromLTRB(20, 10, 20, safeBottomFooter),
+        child: SizedBox(
+          height: 50,
+          child: widget.isSingleDatePicker
+              ? FilledButton.icon(
+                  key: const ValueKey<String>(
+                    'ceo-date-picker-confirm-btn',
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: FounderSovereignTokens.imperialGold,
+                    foregroundColor: FounderSovereignTokens.obsidianBackground,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    Navigator.of(context).pop(_selectedDate);
+                  },
+                  icon: const FounderPrecisionIcon(
+                    FounderIconGlyph.checkValid,
+                    size: 17,
+                    color: FounderSovereignTokens.obsidianBackground,
+                    accentColor: FounderSovereignTokens.obsidianBackground,
+                    duotoneAlpha: 0.0,
+                  ),
+                  label: const Text('Confirmar data'),
+                )
+              : FilledButton.icon(
+                  key: const ValueKey<String>(
+                    'ceo-calendar-apply-btn',
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: FounderSovereignTokens.imperialGold,
+                    foregroundColor: FounderSovereignTokens.obsidianBackground,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: _confirmOverviewSelection,
+                  icon: const FounderPrecisionIcon(
+                    FounderIconGlyph.checkValid,
+                    size: 17,
+                    color: FounderSovereignTokens.obsidianBackground,
+                    accentColor: FounderSovereignTokens.obsidianBackground,
+                    duotoneAlpha: 0.0,
+                  ),
+                  label: Text(
+                    confirmLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
         ),
-      ],
+      ),
     );
   }
 
@@ -718,11 +606,12 @@ class _FounderExecutiveCalendarSheetState
                   !_selectionModeIsSingleDay && _activeWindowKey == choice.key;
               return Padding(
                 padding: const EdgeInsets.only(right: 7),
-                child: InkWell(
+                child: FounderFilterPill(
                   key: ValueKey<String>('ceo-calendar-window-${choice.key}'),
-                  borderRadius: BorderRadius.circular(99),
+                  label: choice.label,
+                  compact: true,
+                  selected: active,
                   onTap: () {
-                    HapticFeedback.selectionClick();
                     setState(() {
                       _selectionModeIsSingleDay = false;
                       _activeWindowKey = choice.key;
@@ -735,34 +624,6 @@ class _FounderExecutiveCalendarSheetState
                     _lastNotifiedWindowKey = choice.key;
                     widget.onSelectWindow?.call(choice.key);
                   },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 13,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: active
-                          ? FounderSovereignTokens.imperialGoldSoft
-                          : FounderSovereignTokens.obsidianCard,
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(
-                        color: active
-                            ? FounderSovereignTokens.imperialGold
-                            : FounderSovereignTokens.crispBorder,
-                      ),
-                    ),
-                    child: Text(
-                      choice.label,
-                      style: TextStyle(
-                        color: active
-                            ? FounderSovereignTokens.imperialGoldBright
-                            : FounderSovereignTokens.secondaryInk,
-                        fontSize: 12.5,
-                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                    ),
-                  ),
                 ),
               );
             }).toList(growable: false),
@@ -840,37 +701,11 @@ class _FounderExecutiveCalendarSheetState
             padding: const EdgeInsets.only(right: 8),
             child: Opacity(
               opacity: enabled ? 1.0 : 0.4,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(99),
-                onTap: enabled ? () => _selectSpecificDay(target) : null,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: active
-                        ? FounderSovereignTokens.imperialGoldSoft
-                        : FounderSovereignTokens.obsidianCard,
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(
-                      color: active
-                          ? FounderSovereignTokens.imperialGold
-                          : FounderSovereignTokens.crispBorder,
-                    ),
-                  ),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color: active
-                          ? FounderSovereignTokens.imperialGoldBright
-                          : FounderSovereignTokens.secondaryInk,
-                      fontSize: 12.5,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ),
+              child: FounderFilterPill(
+                label: label,
+                compact: true,
+                selected: active,
+                onTap: enabled ? () => _selectSpecificDay(target) : () {},
               ),
             ),
           );
@@ -1612,42 +1447,14 @@ class _QuickAgendaMilestonePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return FounderFilterPill(
       key: pillKey,
-      borderRadius: BorderRadius.circular(999),
+      label: label,
+      glyph: glyph,
+      compact: true,
+      selected: active,
+      accentColor: accent,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
-        decoration: BoxDecoration(
-          color: active
-              ? accent.withValues(alpha: 0.22)
-              : accent.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: accent.withValues(alpha: active ? 0.80 : 0.38),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            FounderPrecisionIcon(
-              glyph,
-              size: 13.5,
-              color: accent,
-              accentColor: accent,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: accent,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

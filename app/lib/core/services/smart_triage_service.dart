@@ -1,5 +1,6 @@
 import '../models/marketplace_models.dart';
 import '../models/smart_triage_models.dart';
+import '../utils/structured_voice_brief.dart';
 import '../utils/tag_normalizer.dart';
 
 /// Motor de Triagem Inteligente Multimodal + Modo Contenção de Emergência (60s).
@@ -83,6 +84,85 @@ class SmartTriageService {
           currentCategory: currentCategory,
         ),
     };
+  }
+
+  ProbableMaterialItem _toProbableMaterialItem(
+    int index,
+    AiMaterialHint hint,
+    Set<String> ownedNames,
+  ) {
+    final normName = normalizeTag(hint.name);
+    final slug = normName
+        .replaceAll(' ', '-')
+        .replaceAll(RegExp(r'[^a-z0-9-]'), '');
+    return ProbableMaterialItem(
+      id: 'ai-mat-$index-$slug',
+      name: hint.name,
+      technicalSpec: hint.technicalSpec,
+      estimatedQuantity: hint.estimatedQuantity,
+      isOptional: hint.isOptional,
+      clientAlreadyHasIt: ownedNames.contains(normName),
+    );
+  }
+
+  /// Enriquece o diagnóstico determinístico [base] com os achados multimodais
+  /// da IA na nuvem ([aiBrief]), mantendo 100% intacto o protocolo de
+  /// contenção de segurança (60s) e as marcações já feitas pelo cliente.
+  SmartTriageResult enrichWithAiBrief(
+    SmartTriageResult base,
+    StructuredVoiceBrief? aiBrief,
+  ) {
+    if (aiBrief == null || !aiBrief.isRemoteAiSource) return base;
+
+    final ownedNames = <String>{
+      for (final m in base.probableMaterials)
+        if (m.clientAlreadyHasIt) normalizeTag(m.name),
+    };
+
+    final enrichedMaterials = aiBrief.probableMaterials.isNotEmpty
+        ? <ProbableMaterialItem>[
+            for (var i = 0; i < aiBrief.probableMaterials.length; i++)
+              _toProbableMaterialItem(
+                i,
+                aiBrief.probableMaterials[i],
+                ownedNames,
+              ),
+          ]
+        : base.probableMaterials;
+
+    var upgradedUrgency = base.urgencyLevel;
+    if (aiBrief.safetyRisk == 'critical' &&
+        upgradedUrgency != UrgencyLevel.criticalEmergency) {
+      upgradedUrgency = UrgencyLevel.criticalEmergency;
+    } else if (aiBrief.safetyRisk == 'attention' &&
+        upgradedUrgency == UrgencyLevel.low) {
+      upgradedUrgency = UrgencyLevel.high;
+    }
+
+    final blendedConfidence = aiBrief.confidenceScore != null
+        ? ((base.confidenceScore + aiBrief.confidenceScore!) / 2.0)
+            .clamp(0.45, 0.99)
+        : base.confidenceScore;
+
+    final aiSummary = aiBrief.problemSummary.trim();
+    final aiRoot = aiBrief.probableRootCause?.trim();
+    final aiDuration = aiBrief.estimatedDurationRange?.trim();
+
+    return base.copyWith(
+      urgencyLevel: upgradedUrgency,
+      diagnosticSummary:
+          aiSummary.isNotEmpty ? aiSummary : base.diagnosticSummary,
+      probableRootCause:
+          (aiRoot != null && aiRoot.isNotEmpty) ? aiRoot : base.probableRootCause,
+      estimatedDurationRange: (aiDuration != null && aiDuration.isNotEmpty)
+          ? aiDuration
+          : base.estimatedDurationRange,
+      confidenceScore: blendedConfidence,
+      probableMaterials: enrichedMaterials,
+      recommendedProviderTools: aiBrief.recommendedTools.isNotEmpty
+          ? aiBrief.recommendedTools
+          : base.recommendedProviderTools,
+    );
   }
 
   static String _normalizeText(String input) {

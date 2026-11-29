@@ -11,11 +11,13 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/analytics/founder_dashboard_models.dart';
+import '../../../core/ui/design_system/tokens/app_type.dart';
 import '../data/founder_cockpit_repository.dart';
 import '../domain/ceo_smart_otp_formatter.dart';
 import '../domain/ceo_strong_password_policy.dart';
@@ -673,130 +675,143 @@ class _FounderAuthAndVaultGateState extends State<FounderAuthAndVaultGate>
     return Scaffold(
       key: const ValueKey<String>('founder-sovereign-auth-gate-scaffold'),
       backgroundColor: FounderSovereignTokens.obsidianBackground,
-      body: Stack(
-        children: <Widget>[
-          Positioned(
-            top: -90,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
-              child: Center(
-                child: Container(
-                  width: 340,
-                  height: 340,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: <Color>[
-                        FounderSovereignTokens.imperialGold
-                            .withValues(alpha: 0.14),
-                        FounderSovereignTokens.imperialGold
-                            .withValues(alpha: 0.0),
-                      ],
+      body: FounderAmbientBackdrop(
+        child: Stack(
+          children: <Widget>[
+            Positioned(
+              top: -80,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: Center(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        size: const Size(380, 380),
+                        painter: _VaultHorologyRingsPainter(),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: Builder(
-              builder: (scrollCtx) {
-                final bottomSafe = keyboardOpen
-                    ? 20.0
-                    : FounderSovereignTokens.modalBottomSafeSpace(
-                        scrollCtx,
-                        extraWhenKeyboardClosed: 24,
-                      );
-                return Center(
-                  child: SingleChildScrollView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: EdgeInsets.fromLTRB(
-                      20,
-                      keyboardOpen ? 10 : 24,
-                      20,
-                      bottomSafe,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 440),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          _buildCleanBrandHero(compact: keyboardOpen),
-                          SizedBox(height: keyboardOpen ? 12 : 24),
-                          FounderGlassCard(
-                            padding: EdgeInsets.all(keyboardOpen ? 18 : 22),
-                            showTopAccentBar: true,
-                            accentTopBarColor:
-                                FounderSovereignTokens.imperialGold,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
-                                if (_infoBanner != null) ...<Widget>[
-                                  _buildBanner(
-                                    message: _infoBanner!,
-                                    borderColor: FounderSovereignTokens
-                                        .solvencyEmerald
-                                        .withValues(alpha: 0.45),
-                                    bgColor: FounderSovereignTokens
-                                        .solvencyEmeraldSoft,
-                                    glyph: FounderIconGlyph.checkValid,
-                                    iconColor:
-                                        FounderSovereignTokens.solvencyEmerald,
+            SafeArea(
+              bottom: false,
+              child: Builder(
+                builder: (scrollCtx) {
+                  final bottomSafe = keyboardOpen
+                      ? 20.0
+                      : FounderSovereignTokens.modalBottomSafeSpace(
+                          scrollCtx,
+                          extraWhenKeyboardClosed: 24,
+                        );
+                  return Center(
+                    child: SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        keyboardOpen ? 10 : 28,
+                        20,
+                        bottomSafe,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 448),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            _buildCleanBrandHero(compact: keyboardOpen),
+                            SizedBox(height: keyboardOpen ? 12 : 26),
+                            FounderGlassCard(
+                              variant: FounderCardVariant.hero,
+                              borderRadius: 24,
+                              padding: EdgeInsets.all(keyboardOpen ? 18 : 26),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: <Widget>[
+                                  if (_infoBanner != null) ...<Widget>[
+                                    _buildBanner(
+                                      message: _infoBanner!,
+                                      accent:
+                                          FounderSovereignTokens.solvencyEmerald,
+                                      bgColor: FounderSovereignTokens
+                                          .solvencyEmeraldSoft,
+                                      glyph: FounderIconGlyph.checkValid,
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
+                                  if (_errorBanner != null) ...<Widget>[
+                                    _buildBanner(
+                                      message: _errorBanner!,
+                                      accent:
+                                          FounderSovereignTokens.crimsonAlert,
+                                      bgColor: FounderSovereignTokens
+                                          .crimsonAlertSoft,
+                                      glyph: FounderIconGlyph.warningTriangle,
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
+                                  if (_vaultLockRemainingSec > 0) ...<Widget>[
+                                    _buildBanner(
+                                      message:
+                                          'Por segurança, aguarde ${_vaultLockRemainingSec}s para tentar novamente.',
+                                      accent: FounderSovereignTokens.warmAmber,
+                                      bgColor:
+                                          FounderSovereignTokens.warmAmberSoft,
+                                      glyph: FounderIconGlyph.clockSla,
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
+                                  AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 220),
+                                    switchInCurve:
+                                        const Cubic(0.22, 1.0, 0.36, 1.0),
+                                    child: KeyedSubtree(
+                                      key: ValueKey<String>(_stage.name),
+                                      child: _buildCurrentStageContent(),
+                                    ),
                                   ),
-                                  const SizedBox(height: 14),
                                 ],
-                                if (_errorBanner != null) ...<Widget>[
-                                  _buildBanner(
-                                    message: _errorBanner!,
-                                    borderColor: FounderSovereignTokens
-                                        .crimsonAlert
-                                        .withValues(alpha: 0.55),
-                                    bgColor:
-                                        FounderSovereignTokens.crimsonAlertSoft,
-                                    glyph: FounderIconGlyph.warningTriangle,
-                                    iconColor:
-                                        FounderSovereignTokens.crimsonAlert,
-                                  ),
-                                  const SizedBox(height: 14),
-                                ],
-                                if (_vaultLockRemainingSec > 0) ...<Widget>[
-                                  _buildBanner(
-                                    message:
-                                        'Por segurança, aguarde ${_vaultLockRemainingSec}s para tentar novamente.',
-                                    borderColor: FounderSovereignTokens
-                                        .warmAmber
-                                        .withValues(alpha: 0.5),
-                                    bgColor: FounderSovereignTokens.warmAmber
-                                        .withValues(alpha: 0.12),
-                                    glyph: FounderIconGlyph.clockSla,
-                                    iconColor: FounderSovereignTokens.warmAmber,
-                                  ),
-                                  const SizedBox(height: 14),
-                                ],
-                                AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 220),
-                                  switchInCurve:
-                                      const Cubic(0.22, 1.0, 0.36, 1.0),
-                                  child: KeyedSubtree(
-                                    key: ValueKey<String>(_stage.name),
-                                    child: _buildCurrentStageContent(),
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
-                        ],
+                            if (!keyboardOpen) ...<Widget>[
+                              const SizedBox(height: 18),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: <Widget>[
+                                  const FounderPrecisionIcon(
+                                    FounderIconGlyph.shieldVerified,
+                                    size: 14.5,
+                                    color: FounderSovereignTokens.mutedInk,
+                                    accentColor:
+                                        FounderSovereignTokens.imperialGold,
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Flexible(
+                                    child: Text(
+                                      'Acesso protegido com verificação em 2 etapas',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style:
+                                          FounderSovereignTokens.subtitleStyle(
+                                        fontSize: 11.5,
+                                        color: FounderSovereignTokens.mutedInk,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -807,7 +822,7 @@ class _FounderAuthAndVaultGateState extends State<FounderAuthAndVaultGate>
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          const FounderSovereignCrest(size: 30),
+          const FounderSovereignCrest(size: 32),
           const SizedBox(width: 10),
           Flexible(
             child: Text(
@@ -815,7 +830,7 @@ class _FounderAuthAndVaultGateState extends State<FounderAuthAndVaultGate>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: FounderSovereignTokens.titleStyle(
-                fontSize: 17.5,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -825,23 +840,41 @@ class _FounderAuthAndVaultGateState extends State<FounderAuthAndVaultGate>
     }
     return Column(
       children: <Widget>[
-        const FounderSovereignCrest(size: 68),
-        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: FounderSovereignTokens.imperialGold.withValues(alpha: 0.22),
+            ),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color:
+                    FounderSovereignTokens.imperialGold.withValues(alpha: 0.16),
+                blurRadius: 34,
+                spreadRadius: 2,
+              ),
+            ],
+          ),
+          child: const FounderSovereignCrest(size: 72),
+        ),
+        const SizedBox(height: 16),
         Text(
           'Desperrengue CEO',
           textAlign: TextAlign.center,
           style: FounderSovereignTokens.titleStyle(
-            fontSize: 23,
+            fontSize: 25,
             fontWeight: FontWeight.w800,
+            letterSpacing: -0.55,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Text(
           'Painel exclusivo do fundador',
           textAlign: TextAlign.center,
           style: FounderSovereignTokens.subtitleStyle(
             fontSize: 13,
-            color: FounderSovereignTokens.mutedInk,
+            color: FounderSovereignTokens.secondaryInk,
           ),
         ),
       ],
@@ -850,43 +883,60 @@ class _FounderAuthAndVaultGateState extends State<FounderAuthAndVaultGate>
 
   Widget _buildBanner({
     required String message,
-    required Color borderColor,
+    required Color accent,
     required Color bgColor,
     required FounderIconGlyph glyph,
-    required Color iconColor,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor),
+        border: Border.all(color: accent.withValues(alpha: 0.28)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: FounderPrecisionIcon(
-              glyph,
-              size: 18,
-              color: iconColor,
-              accentColor: iconColor,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                color: FounderSovereignTokens.primaryInk,
-                fontSize: 13,
-                height: 1.4,
-                fontWeight: FontWeight.w500,
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Container(width: 3, color: accent),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 11,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1.5),
+                      child: FounderPrecisionIcon(
+                        glyph,
+                        size: 17.5,
+                        color: accent,
+                        accentColor: accent,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        message,
+                        style: const TextStyle(
+                          fontFamily: AppFonts.inter,
+                          fontFamilyFallback: AppFonts.fallback,
+                          color: FounderSovereignTokens.primaryInk,
+                          fontSize: 13,
+                          height: 1.4,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1573,6 +1623,18 @@ class _FounderAuthAndVaultGateState extends State<FounderAuthAndVaultGate>
         fillColor: FounderSovereignTokens.obsidianSurface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: FounderSovereignTokens.crispBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: FounderSovereignTokens.crispBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(
+            color: FounderSovereignTokens.imperialGold,
+            width: 1.4,
+          ),
         ),
       ),
       onChanged: (_) => setState(() {}),
@@ -1676,6 +1738,18 @@ class _SovereignPasswordField extends StatelessWidget {
         fillColor: FounderSovereignTokens.obsidianSurface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: FounderSovereignTokens.crispBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: FounderSovereignTokens.crispBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(
+            color: FounderSovereignTokens.imperialGold,
+            width: 1.4,
+          ),
         ),
       ),
       onChanged: onChanged,
@@ -1797,11 +1871,11 @@ class _SixDigitOpticalDisplay extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        const gap = 7.0;
+        const gap = 8.0;
         final availW = (constraints.maxWidth - gap * 5).clamp(150.0, 600.0);
         final cellW = availW / 6.0;
-        final cellH = (cellW * 1.25).clamp(46.0, 56.0);
-        final fontSize = (cellH * 0.41).clamp(19.0, 23.0);
+        final cellH = (cellW * 1.24).clamp(48.0, 58.0);
+        final fontSize = (cellH * 0.42).clamp(19.0, 24.0);
 
         return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1815,17 +1889,30 @@ class _SixDigitOpticalDisplay extends StatelessWidget {
                 padding: EdgeInsets.only(left: index == 0 ? 0 : gap),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 170),
+                  curve: const Cubic(0.22, 1.0, 0.36, 1.0),
                   height: cellH,
-                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: filled
-                        ? FounderSovereignTokens.obsidianRaised
-                        : FounderSovereignTokens.obsidianSurface,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: filled
+                          ? const <Color>[Color(0xFF1A2533), Color(0xFF111822)]
+                          : (active
+                              ? const <Color>[
+                                  Color(0xFF1A2130),
+                                  Color(0xFF10151F),
+                                ]
+                              : const <Color>[
+                                  Color(0xFF111620),
+                                  Color(0xFF0A0E16),
+                                ]),
+                    ),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      width: active ? 1.8 : 1.1,
+                      width: active ? 1.6 : 1.0,
                       color: filled
                           ? FounderSovereignTokens.solvencyEmerald
+                              .withValues(alpha: 0.72)
                           : active
                               ? FounderSovereignTokens.imperialGoldBright
                               : FounderSovereignTokens.crispBorder,
@@ -1834,19 +1921,44 @@ class _SixDigitOpticalDisplay extends StatelessWidget {
                         ? <BoxShadow>[
                             BoxShadow(
                               color: FounderSovereignTokens.imperialGold
-                                  .withValues(alpha: hasFocus ? 0.28 : 0.16),
-                              blurRadius: 12,
+                                  .withValues(alpha: hasFocus ? 0.28 : 0.14),
+                              blurRadius: 14,
+                              offset: const Offset(0, 2),
                             ),
                           ]
                         : null,
                   ),
-                  child: Text(
-                    char,
-                    style: FounderSovereignTokens.monoMetric(
-                      fontSize: fontSize,
-                      fontWeight: FontWeight.w800,
-                      color: FounderSovereignTokens.primaryInk,
-                    ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: <Widget>[
+                      Positioned(
+                        top: 0,
+                        left: 6,
+                        right: 6,
+                        height: 1,
+                        child: Container(
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      if (filled)
+                        Text(
+                          char,
+                          style: FounderSovereignTokens.monoMetric(
+                            fontSize: fontSize,
+                            fontWeight: FontWeight.w800,
+                            color: FounderSovereignTokens.primaryInk,
+                          ),
+                        )
+                      else if (active && hasFocus)
+                        Container(
+                          width: 12,
+                          height: 2,
+                          decoration: BoxDecoration(
+                            color: FounderSovereignTokens.imperialGoldBright,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -1856,4 +1968,46 @@ class _SixDigitOpticalDisplay extends StatelessWidget {
       },
     );
   }
+}
+
+class _VaultHorologyRingsPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height * 0.48);
+    final ringPaint = Paint()
+      ..isAntiAlias = true
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    for (var i = 0; i < 3; i++) {
+      final radius = 92.0 + i * 44.0;
+      ringPaint.color = FounderSovereignTokens.imperialGold
+          .withValues(alpha: 0.10 - i * 0.025);
+      canvas.drawCircle(center, radius, ringPaint);
+    }
+
+    final tickPaint = Paint()
+      ..isAntiAlias = true
+      ..strokeWidth = 1.1
+      ..color = FounderSovereignTokens.imperialGold.withValues(alpha: 0.14);
+    for (var i = 0; i < 24; i++) {
+      final angle = (math.pi * 2 / 24) * i;
+      final rIn = i % 6 == 0 ? 128.0 : 132.0;
+      const rOut = 136.0;
+      canvas.drawLine(
+        Offset(
+          center.dx + math.cos(angle) * rIn,
+          center.dy + math.sin(angle) * rIn,
+        ),
+        Offset(
+          center.dx + math.cos(angle) * rOut,
+          center.dy + math.sin(angle) * rOut,
+        ),
+        tickPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VaultHorologyRingsPainter oldDelegate) => false;
 }

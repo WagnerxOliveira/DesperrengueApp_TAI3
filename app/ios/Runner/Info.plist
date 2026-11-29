@@ -7,7 +7,7 @@
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>Desperrengue App</string>
+		<string>Desperrengue</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -73,7 +73,7 @@
 		<key>NSCameraUsageDescription</key>
 		<string>O Desperrengue usa a câmera para fotografar seus documentos e selfie na verificação de identidade.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
-		<string>O Desperrengue usa sua localizaÃ§Ã£o para preencher o endereÃ§o do atendimento e encontrar profissionais perto de vocÃª.</string>
+		<string>O Desperrengue usa sua localização para preencher o endereço do atendimento e encontrar profissionais perto de você.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>O Desperrengue acessa suas fotos para anexar o documento de identificação na verificação.</string>
 		<key>CFBundleURLTypes</key>

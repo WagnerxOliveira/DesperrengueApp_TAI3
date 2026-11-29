@@ -784,7 +784,8 @@ class AccurateGeoRoutingService {
                       : DestinationPrecision.locality),
               display: display,
             );
-            if (dictHit != null &&
+            if (homologated != null &&
+                dictHit != null &&
                 dictHit.precision == DestinationPrecision.house &&
                 hit.precision == DestinationPrecision.locality) {
               _putCache(cacheKey, dictHit);
@@ -813,7 +814,8 @@ class AccurateGeoRoutingService {
         useCache: !_hasCustomClient,
       ).geocode(clean, summary: summary, cep: effectiveCep);
       if (cascadeHit != null) {
-        if (dictHit != null &&
+        if (homologated != null &&
+            dictHit != null &&
             cascadeHit.precision == DestinationPrecision.locality &&
             dictHit.precision != DestinationPrecision.locality) {
           _putCache(cacheKey, dictHit);

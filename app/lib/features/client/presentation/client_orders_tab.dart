@@ -10,10 +10,10 @@ import '../../../core/services/instant_image_cache_engine.dart';
 import '../../../core/services/job_service.dart';
 import '../../../core/services/profile_service.dart';
 import '../../../core/state/unread_orders_badge_controller.dart';
+import '../../../core/ui/client_atmosphere.dart';
 import '../../../core/ui/design_system/design_system.dart';
 import '../../../core/ui/job_labels.dart';
 import '../../../core/ui/media_widgets.dart';
-import '../../../core/ui/widgets.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/order_utils.dart';
 import '../../auth/presentation/verificacao_step6c_termos.dart';
@@ -478,6 +478,7 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
         const SizedBox(height: AppSpace.s16),
         AppCard(
           variant: AppCardVariant.elevated,
+          borderColor: tk.accent.withValues(alpha: tk.isDark ? 0.26 : 0.18),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -633,21 +634,53 @@ class _ClientProfileTabState extends State<ClientProfileTab> {
           ),
         ),
         const SizedBox(height: AppSpace.section),
-        InfoBanner(
-          profile.isProvider
-              ? 'Você também é profissional. Troque de modo quando quiser.'
-              : 'Sabe fazer algum serviço? Cadastre-se como profissional e receba pedidos na sua região.',
-          tone: BannerTone.promo,
-          icon: Icons.swap_horiz_rounded,
-        ),
-        const SizedBox(height: AppSpace.s12),
-        AppButton(
-          label: profile.isProvider
-              ? 'Ir para o modo Profissional'
-              : 'Quero trabalhar como profissional',
-          icon: Icons.engineering_rounded,
-          variant: AppButtonVariant.secondary,
-          onPressed: () => AppSession.instance.choose(UserMode.provider),
+        DecoratedBox(
+          decoration: ClientAtmosphere.providerBridgeDecoration(tk),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.s16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.swap_horiz_rounded,
+                      color: tk.providerAccentInk,
+                      size: 22,
+                    ),
+                    const SizedBox(width: AppSpace.s12),
+                    Expanded(
+                      child: Text(
+                        profile.isProvider
+                            ? 'Você também é profissional. Troque de modo quando quiser.'
+                            : 'Sabe fazer algum serviço? Cadastre-se como profissional e receba pedidos na sua região.',
+                        style: AppType.bodySm.copyWith(
+                          color: tk.providerAccentInk,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.s12),
+                OutlinedButton.icon(
+                  onPressed: () => AppSession.instance.choose(UserMode.provider),
+                  icon: const Icon(Icons.engineering_rounded, size: 20),
+                  label: Text(
+                    profile.isProvider
+                        ? 'Ir para o modo Profissional'
+                        : 'Quero trabalhar como profissional',
+                    textAlign: TextAlign.center,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: tk.providerAccentInk,
+                    side: BorderSide(color: tk.providerAccentInk, width: 1.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: AppSpace.s12),
         TextButton.icon(

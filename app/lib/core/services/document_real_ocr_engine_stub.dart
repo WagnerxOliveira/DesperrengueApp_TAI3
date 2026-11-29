@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'document_ocr_and_liveness_service.dart';
 import 'ocr_text_geometry.dart';
 
 /// Resultado bruto da leitura OCR/QR on-device em plataformas móveis.
@@ -30,6 +31,8 @@ class PlatformDocumentOcrOutput {
 Future<PlatformDocumentOcrOutput> extractDocumentOcrOnDevice({
   required Uint8List frontImageBytes,
   required Uint8List backImageBytes,
+  OfficialDocumentType? expectedDocumentType,
+  String? typedFullNameHint,
 }) async {
   return const PlatformDocumentOcrOutput(
     frontText: '',

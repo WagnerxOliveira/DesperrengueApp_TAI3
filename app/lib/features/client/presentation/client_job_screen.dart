@@ -16,6 +16,7 @@ import '../../../core/services/scheduling_service.dart';
 import '../../../core/state/smart_triage_controller.dart';
 import '../../../core/state/unread_orders_badge_controller.dart';
 import '../../../core/ui/app_scaffold.dart';
+import '../../../core/ui/client_atmosphere.dart';
 import '../../../core/ui/design_system/design_system.dart';
 import '../../../core/ui/media_widgets.dart';
 import '../../../core/ui/widgets.dart';
@@ -1007,7 +1008,10 @@ class _OrderSummary extends StatelessWidget {
           ),
           if (job.description.isNotEmpty) ...[
             const SizedBox(height: AppSpace.s8),
-            Text(job.description, style: AppType.body.copyWith(color: tk.text)),
+            StructuredClientBriefView(
+              description: job.description,
+              compactMode: true,
+            ),
           ],
           if (job.photoPaths.isNotEmpty) ...[
             const SizedBox(height: AppSpace.s12),
@@ -1804,9 +1808,9 @@ class _EmergencyRadarScreenState extends State<EmergencyRadarScreen> {
         final live = (snap.data ?? const <JobInvite>[]).where((i) => i.isLive).toList();
         final remaining = live.isEmpty ? Duration.zero : live.first.remaining;
         return AppScaffold(
-          backgroundColor: tk.accentSoft,
+          backgroundColor: tk.background,
           appBar: AppAppBar(
-            backgroundColor: tk.accentSoft,
+            backgroundColor: tk.background,
             leading: AppIconButton(
               icon: Icons.keyboard_arrow_down_rounded,
               size: 30,
@@ -1815,9 +1819,11 @@ class _EmergencyRadarScreenState extends State<EmergencyRadarScreen> {
             ),
             titleWidget: const BrandLogo(),
           ),
-          body: ListView(
-            padding: EdgeInsets.fromLTRB(margin, AppSpace.s8, margin, AppSpace.s24),
-            children: [
+          body: ClientAmbientBackdrop(
+            intense: true,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(margin, AppSpace.s8, margin, AppSpace.s24),
+              children: [
               Center(
                 child: PulseRadar(
                   child: AppAvatar(url: _provider?.avatarUrl, name: _provider?.fullName ?? '?', radius: 44),
@@ -1877,6 +1883,7 @@ class _EmergencyRadarScreenState extends State<EmergencyRadarScreen> {
                 onPressed: _cancel,
               ),
             ],
+          ),
           ),
         );
       },

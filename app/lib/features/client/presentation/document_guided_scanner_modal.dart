@@ -230,19 +230,42 @@ class _DocumentGuidedScannerModalState extends State<DocumentGuidedScannerModal>
           : (defaultTargetPlatform == TargetPlatform.android
               ? ImageFormatGroup.yuv420
               : ImageFormatGroup.bgra8888);
-      final ctrl = CameraController(
-        chosen,
+
+      CameraController? ctrl;
+      for (final ResolutionPreset preset in const <ResolutionPreset>[
+        ResolutionPreset.veryHigh,
         ResolutionPreset.high,
-        enableAudio: false,
-        imageFormatGroup: formatGroup,
-      );
-      await ctrl.initialize();
+      ]) {
+        final candidate = CameraController(
+          chosen,
+          preset,
+          enableAudio: false,
+          imageFormatGroup: formatGroup,
+        );
+        try {
+          await candidate.initialize();
+          ctrl = candidate;
+          break;
+        } catch (_) {
+          try {
+            await candidate.dispose();
+          } catch (_) {}
+        }
+      }
+      if (ctrl == null) {
+        throw StateError('Não foi possível inicializar a câmera traseira.');
+      }
 
       if (kIsWeb) {
         final wantFront =
             chosen.lensDirection == CameraLensDirection.front && cams.length > 1;
         await ensureWebVideoFacingMode(frontCamera: wantFront);
       } else {
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          try {
+            await ctrl.lockCaptureOrientation(DeviceOrientation.portraitUp);
+          } catch (_) {}
+        }
         try {
           await ctrl.setFocusMode(FocusMode.auto);
         } catch (_) {}
@@ -459,7 +482,25 @@ class _DocumentGuidedScannerModalState extends State<DocumentGuidedScannerModal>
         throw StateError('Não foi possível capturar a imagem do documento.');
       }
 
-      final Rect? sensorRect = _computeSensorCutoutRect();
+      double? capturedAspect;
+      if (!_isTestDriven && widget.testCaptureOverride == null) {
+        try {
+          final img.Image? rawDecoded = img.decodeImage(rawBytes);
+          if (rawDecoded != null && rawDecoded.width > 0 && rawDecoded.height > 0) {
+            final img.Image baked = img.bakeOrientation(rawDecoded);
+            final bool stageIsPortrait =
+                _stageSize != null && _stageSize!.height >= _stageSize!.width;
+            final bool photoIsPortrait = baked.height >= baked.width;
+            if (_stageSize == null || stageIsPortrait == photoIsPortrait) {
+              capturedAspect = baked.width / baked.height;
+            }
+          }
+        } catch (_) {}
+      }
+
+      final Rect? sensorRect = _computeSensorCutoutRect(
+        frameAspectOverride: capturedAspect,
+      );
 
       // Revalidação óptica pós-captura obrigatória na imagem final em alta
       // resolução (Frente e Verso): impede aprovar documento cortado, deslocado
@@ -500,11 +541,15 @@ class _DocumentGuidedScannerModalState extends State<DocumentGuidedScannerModal>
         }
       }
 
+      // Aplica margem de respiro (bleedRatio = 0.06) ao redor do retângulo guia
+      // para preservar integralmente as bordas superiores (cabeçalho/nome) e
+      // inferiores (CPF/nº registro) de CNHs/CINs que tocam a banda de tolerância.
       final Uint8List croppedBytes =
           DocumentOcrAndLivenessService.cropDocumentToGuidedFrameNamed(
         fullCameraFrameBytes: rawBytes,
         isVerticalOrientation: _isVerticalOrientation,
         normalizedCropRect: sensorRect,
+        bleedRatio: 0.06,
       );
 
       if (!mounted) return;

@@ -5,8 +5,64 @@ import 'package:flutter/services.dart';
 
 import '../../../core/analytics/founder_dashboard_models.dart';
 import '../../../core/analytics/founder_dp_optimization_engine.dart';
+import '../../../core/ui/design_system/tokens/app_type.dart';
 import '../../../core/utils/money.dart';
 import 'founder_animations_and_shaders.dart';
+
+void _drawSubtleHorizontalGrid(
+  Canvas canvas,
+  Rect rect, {
+  int lines = 4,
+}) {
+  if (lines <= 0 || rect.height <= 0 || rect.width <= 0) return;
+  final paint = Paint()
+    ..color = FounderSovereignTokens.primaryInk.withValues(alpha: 0.055)
+    ..strokeWidth = 0.7;
+  for (var i = 0; i <= lines; i++) {
+    final y = rect.top + (rect.height * (i / lines));
+    canvas.drawLine(Offset(rect.left, y), Offset(rect.right, y), paint);
+  }
+}
+
+Path _buildSmoothCubicPath(
+  List<Offset> points, {
+  double? minY,
+  double? maxY,
+}) {
+  final path = Path();
+  if (points.isEmpty) return path;
+  path.moveTo(points.first.dx, points.first.dy);
+  if (points.length == 1) return path;
+  if (points.length == 2) {
+    path.lineTo(points[1].dx, points[1].dy);
+    return path;
+  }
+
+  double clampY(double y) {
+    var out = y;
+    if (minY != null && out < minY) out = minY;
+    if (maxY != null && out > maxY) out = maxY;
+    return out;
+  }
+
+  for (var i = 0; i < points.length - 1; i++) {
+    final p0 = i > 0 ? points[i - 1] : points[i];
+    final p1 = points[i];
+    final p2 = points[i + 1];
+    final p3 = i + 2 < points.length ? points[i + 2] : points[i + 1];
+
+    final cp1 = Offset(
+      p1.dx + (p2.dx - p0.dx) / 6.0,
+      clampY(p1.dy + (p2.dy - p0.dy) / 6.0),
+    );
+    final cp2 = Offset(
+      p2.dx - (p3.dx - p1.dx) / 6.0,
+      clampY(p2.dy - (p3.dy - p1.dy) / 6.0),
+    );
+    path.cubicTo(cp1.dx, cp1.dy, cp2.dx, cp2.dy, p2.dx, p2.dy);
+  }
+  return path;
+}
 
 void _paintCanvasLabel(
   Canvas canvas,
@@ -466,7 +522,7 @@ class FounderSankeyMoneyFlowPainter extends CustomPainter {
       (
         name: '85% Prof.',
         cents: dre.providerNetLaborCents,
-        color: FounderSovereignTokens.royalIndigo,
+        color: Color(0xFFB6C0D4),
       ),
       (
         name: '100% Peças',
@@ -570,11 +626,19 @@ class FounderSankeyMoneyFlowPainter extends CustomPainter {
       appCursor += sliceH;
     }
 
-    // Draw nodes + labels
+    // Draw nodes + labels with luminous edge highlight
     final gmvRect = Rect.fromLTWH(leftX, gmvTop, nodeW, gmvH);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(gmvRect, const Radius.circular(4)),
-      Paint()..color = FounderSovereignTokens.imperialGoldBright,
+      RRect.fromRectAndRadius(gmvRect, const Radius.circular(5)),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[
+            FounderSovereignTokens.imperialGoldBright,
+            FounderSovereignTokens.imperialGold,
+          ],
+        ).createShader(gmvRect),
     );
     _paintCanvasLabel(
       canvas,
@@ -589,18 +653,32 @@ class FounderSankeyMoneyFlowPainter extends CustomPainter {
 
     final midLabelMaxW =
         math.max(30.0, ((rightX - (midX + nodeW)) * 0.50).clamp(30.0, 84.0));
-    for (final m in midTargets) {
+    for (var i = 0; i < midTargets.length; i++) {
+      final m = midTargets[i];
+      final nodeSelected = selectedNodeIndex == (i + 1);
+      final rrect = RRect.fromRectAndRadius(m.rect, const Radius.circular(5));
       canvas.drawRRect(
-        RRect.fromRectAndRadius(m.rect, const Radius.circular(4)),
+        rrect,
         Paint()..color = m.color,
       );
+      if (nodeSelected) {
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4
+            ..color = FounderSovereignTokens.primaryInk.withValues(alpha: 0.8),
+        );
+      }
       _paintCanvasLabel(
         canvas,
         m.name,
         Offset(m.rect.right + 5, m.rect.center.dy),
         style: FounderSovereignTokens.monoMetric(
           fontSize: 9.5,
-          color: FounderSovereignTokens.primaryInk,
+          color: nodeSelected
+              ? FounderSovereignTokens.imperialGoldBright
+              : FounderSovereignTokens.primaryInk,
         ),
         maxWidth: midLabelMaxW,
         centerVertically: true,
@@ -701,51 +779,59 @@ class _FounderJCurveBreakEvenChartState
                 title: 'Evolução diária e ponto de equilíbrio',
                 iconColor: FounderSovereignTokens.solvencyEmerald,
               ),
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: <int>[7, 30, 90, 365].map((days) {
-                  final label = days == 365 ? '1 ano' : '${days}d';
-                  final selected = _selectedWindowDays == days;
-                  return InkWell(
-                    key: ValueKey<String>('jcurve-window-${days}d'),
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        _selectedWindowDays = days;
-                        _hoveredIndex = null;
-                      });
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? FounderSovereignTokens.imperialGold
-                            : FounderSovereignTokens.obsidianSurface,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: selected
-                              ? FounderSovereignTokens.imperialGoldBright
-                              : FounderSovereignTokens.crispBorder,
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: FounderSovereignTokens.obsidianSurface,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: FounderSovereignTokens.crispBorder,
+                  ),
+                ),
+                child: Wrap(
+                  spacing: 3,
+                  runSpacing: 3,
+                  children: <int>[7, 30, 90, 365].map((days) {
+                    final label = days == 365 ? '1 ano' : '${days}d';
+                    final selected = _selectedWindowDays == days;
+                    return InkWell(
+                      key: ValueKey<String>('jcurve-window-${days}d'),
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          _selectedWindowDays = days;
+                          _hoveredIndex = null;
+                        });
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4.5,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: selected
+                              ? FounderSovereignTokens.imperialGoldGradient
+                              : null,
+                          color: selected ? null : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          label,
+                          style: FounderSovereignTokens.monoMetric(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: selected
+                                ? FounderSovereignTokens.obsidianBackground
+                                : FounderSovereignTokens.secondaryInk,
+                          ),
                         ),
                       ),
-                      child: Text(
-                        label,
-                        style: FounderSovereignTokens.monoMetric(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: selected
-                              ? const Color(0xFF111827)
-                              : FounderSovereignTokens.primaryInk,
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
+                    );
+                  }).toList(),
+                ),
               ),
             ],
           ),
@@ -860,10 +946,13 @@ class FounderJCurvePainter extends CustomPainter {
 
     const padLeft = 10.0;
     const padRight = 10.0;
-    const padTop = 18.0;
+    const padTop = 20.0;
     const padBottom = 22.0;
     final plotW = math.max(1.0, size.width - padLeft - padRight);
     final plotH = math.max(1.0, size.height - padTop - padBottom);
+    final plotRect = Rect.fromLTWH(padLeft, padTop, plotW, plotH);
+
+    _drawSubtleHorizontalGrid(canvas, plotRect, lines: 4);
 
     // Build cumulative net profit curve (J-curve trajectory)
     final cumulative = <int>[];
@@ -882,10 +971,10 @@ class FounderJCurvePainter extends CustomPainter {
 
     final zeroY = yFor(0);
 
-    // Draw break-even reference line
+    // Draw dashed gold break-even reference line with obsidian pill caption
     final dashPaint = Paint()
-      ..color = FounderSovereignTokens.imperialGold.withValues(alpha: 0.55)
-      ..strokeWidth = 1.2;
+      ..color = FounderSovereignTokens.imperialGold.withValues(alpha: 0.48)
+      ..strokeWidth = 1.1;
     for (var x = padLeft; x < size.width - padRight; x += 10) {
       canvas.drawLine(
         Offset(x, zeroY),
@@ -893,34 +982,49 @@ class FounderJCurvePainter extends CustomPainter {
         dashPaint,
       );
     }
+    final badgeTop = math.max(2.0, zeroY - 17);
+    const badgeWidth = 148.0;
+    final alignRight = cumulative.isNotEmpty && cumulative.last > 0 && plotW > badgeWidth + 24;
+    final badgeLeft =
+        alignRight ? (padLeft + plotW - badgeWidth - 2) : (padLeft + 2);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(badgeLeft, badgeTop, badgeWidth, 15),
+        const Radius.circular(6),
+      ),
+      Paint()
+        ..color =
+            FounderSovereignTokens.obsidianSurface.withValues(alpha: 0.88),
+    );
     _paintCanvasLabel(
       canvas,
       'Ponto de equilíbrio (R\$ 0,00)',
-      Offset(padLeft + 4, math.max(2, zeroY - 14)),
+      Offset(badgeLeft + 6, badgeTop + 2),
       style: FounderSovereignTokens.monoMetric(
-        fontSize: 9.5,
+        fontSize: 9,
         color: FounderSovereignTokens.imperialGoldBright,
       ),
-      maxWidth: plotW - 8,
+      maxWidth: badgeWidth - 10,
     );
 
-    final fullPath = Path();
+    final offsets = <Offset>[];
     if (cumulative.length == 1) {
       final y = yFor(cumulative.first);
-      fullPath
-        ..moveTo(padLeft, y)
-        ..lineTo(padLeft + plotW, y);
+      offsets
+        ..add(Offset(padLeft, y))
+        ..add(Offset(padLeft + plotW, y));
     } else {
       for (var i = 0; i < cumulative.length; i++) {
         final x = padLeft + (i / (cumulative.length - 1)) * plotW;
         final y = yFor(cumulative[i]);
-        if (i == 0) {
-          fullPath.moveTo(x, y);
-        } else {
-          fullPath.lineTo(x, y);
-        }
+        offsets.add(Offset(x, y));
       }
     }
+    final fullPath = _buildSmoothCubicPath(
+      offsets,
+      minY: padTop,
+      maxY: padTop + plotH,
+    );
 
     final p = progress.clamp(0.05, 1.0);
     final extracted = Path();
@@ -943,11 +1047,11 @@ class FounderJCurvePainter extends CustomPainter {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: <Color>[
-                FounderSovereignTokens.solvencyEmerald.withValues(alpha: 0.22),
+                FounderSovereignTokens.solvencyEmerald.withValues(alpha: 0.24),
                 FounderSovereignTokens.cyberCyan.withValues(alpha: 0.08),
                 FounderSovereignTokens.obsidianCard.withValues(alpha: 0.0),
               ],
-            ).createShader(Rect.fromLTWH(padLeft, padTop, plotW, plotH));
+            ).createShader(plotRect);
           canvas.drawPath(areaPath, areaPaint);
         }
       }
@@ -965,6 +1069,21 @@ class FounderJCurvePainter extends CustomPainter {
             FounderSovereignTokens.solvencyEmerald,
           ];
 
+    // Soft luminance glow behind curve
+    canvas.drawPath(
+      extracted,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6.5
+        ..strokeCap = StrokeCap.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4)
+        ..shader = LinearGradient(
+          colors: gradientColors
+              .map((c) => c.withValues(alpha: 0.28))
+              .toList(growable: false),
+        ).createShader(Offset.zero & size),
+    );
+
     final linePaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.6
@@ -981,13 +1100,35 @@ class FounderJCurvePainter extends CustomPainter {
             ? plotW / 2
             : (activeIdx / (cumulative.length - 1)) * plotW);
     final activeY = yFor(cumulative[activeIdx]);
+    final pointColor = cumulative[activeIdx] < 0
+        ? FounderSovereignTokens.crimsonAlert
+        : FounderSovereignTokens.solvencyEmerald;
+
+    // Crosshair vertical guide when active/hovered
+    canvas.drawLine(
+      Offset(activeX, padTop),
+      Offset(activeX, padTop + plotH),
+      Paint()
+        ..color = pointColor.withValues(alpha: 0.25)
+        ..strokeWidth = 1.0,
+    );
+    canvas.drawCircle(
+      Offset(activeX, activeY),
+      9.0,
+      Paint()..color = pointColor.withValues(alpha: 0.22),
+    );
+    canvas.drawCircle(
+      Offset(activeX, activeY),
+      4.5,
+      Paint()..color = pointColor,
+    );
     canvas.drawCircle(
       Offset(activeX, activeY),
       4.5,
       Paint()
-        ..color = cumulative[activeIdx] < 0
-            ? FounderSovereignTokens.crimsonAlert
-            : FounderSovereignTokens.solvencyEmerald,
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = FounderSovereignTokens.primaryInk,
     );
   }
 
@@ -1462,19 +1603,26 @@ class FounderAarrrFunnelPainter extends CustomPainter {
         ..lineTo(centerX - bottomW / 2, bottomY)
         ..close();
 
+      final stageCol = stages[i].color;
       canvas.drawPath(
         trap,
         Paint()
-          ..color = stages[i].color.withValues(
-                alpha: selectedStage == i ? 0.45 : 0.24,
-              ),
+          ..shader = LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: <Color>[
+              stageCol.withValues(alpha: selectedStage == i ? 0.52 : 0.28),
+              stageCol.withValues(alpha: selectedStage == i ? 0.34 : 0.16),
+              stageCol.withValues(alpha: selectedStage == i ? 0.52 : 0.28),
+            ],
+          ).createShader(Rect.fromLTWH(centerX - topW / 2, topY, topW, bottomY - topY)),
       );
       canvas.drawPath(
         trap,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = selectedStage == i ? 1.8 : 1.0
-          ..color = stages[i].color,
+          ..color = stageCol.withValues(alpha: selectedStage == i ? 1.0 : 0.72),
       );
 
       _paintCanvasLabel(
@@ -1668,6 +1816,17 @@ class FounderCategoryBubblePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final midX = size.width / 2;
     final midY = size.height / 2;
+
+    // Subtle quadrant tints
+    canvas.drawRect(
+      Rect.fromLTWH(12, 12, midX - 12, midY - 12),
+      Paint()..color = FounderSovereignTokens.crimsonAlert.withValues(alpha: 0.04),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(midX, 12, midX - 12, midY - 12),
+      Paint()..color = FounderSovereignTokens.solvencyEmerald.withValues(alpha: 0.04),
+    );
+
     final axisPaint = Paint()
       ..color = FounderSovereignTokens.crispBorder
       ..strokeWidth = 1.0;
@@ -1927,35 +2086,54 @@ class FounderTreasuryHistogramPainter extends CustomPainter {
     if (buckets.isEmpty) return;
     final maxCents = buckets.fold<int>(1, (m, b) => math.max(m, b.cents));
     final slotW = size.width / buckets.length;
-    final maxBarH = size.height - 38;
+    final maxBarH = size.height - 40;
+    final gridRect = Rect.fromLTWH(8, 12, size.width - 16, maxBarH);
+    _drawSubtleHorizontalGrid(canvas, gridRect, lines: 3);
 
     for (var i = 0; i < buckets.length; i++) {
       final b = buckets[i];
+      final isSel = selectedBar == i;
       final ratio = (b.cents / maxCents).clamp(0.08, 1.0);
       final barH = maxBarH * ratio * progress.clamp(0.05, 1.0);
       final barW = math.min(44.0, slotW * 0.62);
       final left = i * slotW + (slotW - barW) / 2;
       final top = size.height - 22 - barH;
+      final barRect = Rect.fromLTWH(left, top, barW, barH);
 
       final rrect = RRect.fromRectAndCorners(
-        Rect.fromLTWH(left, top, barW, barH),
-        topLeft: const Radius.circular(6),
-        topRight: const Radius.circular(6),
+        barRect,
+        topLeft: const Radius.circular(7),
+        topRight: const Radius.circular(7),
       );
       canvas.drawRRect(
         rrect,
         Paint()
-          ..color = b.color.withValues(alpha: selectedBar == i ? 0.85 : 0.48),
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              b.color.withValues(alpha: isSel ? 0.92 : 0.68),
+              b.color.withValues(alpha: isSel ? 0.34 : 0.16),
+            ],
+          ).createShader(barRect),
       );
+      if (isSel) {
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2
+            ..color = b.color.withValues(alpha: 0.95),
+        );
+      }
       _paintCanvasLabel(
         canvas,
         _shortBucketAxisLabel(b.label),
         Offset(i * slotW + slotW / 2, size.height - 16),
         style: FounderSovereignTokens.monoMetric(
           fontSize: 9,
-          color: selectedBar == i
-              ? b.color
-              : FounderSovereignTokens.mutedInk,
+          fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+          color: isSel ? b.color : FounderSovereignTokens.mutedInk,
         ),
         maxWidth: slotW - 2,
         centerHorizontally: true,
@@ -2092,6 +2270,37 @@ class FounderActuarialGaugePainter extends CustomPainter {
     const startAngle = math.pi * 0.85;
     const totalSweep = math.pi * 1.3;
 
+    // Outer recessed bezel track
+    canvas.drawArc(
+      rect,
+      startAngle,
+      totalSweep,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 16
+        ..strokeCap = StrokeCap.round
+        ..color = FounderSovereignTokens.obsidianSurface,
+    );
+
+    // 24 Swiss horology bezel ticks around outer perimeter
+    for (var i = 0; i <= 24; i++) {
+      final a = startAngle + totalSweep * (i / 24);
+      final isMajor = i % 6 == 0;
+      final innerR = radius + (isMajor ? 10.5 : 12.0);
+      final outerR = radius + (isMajor ? 17.5 : 15.0);
+      canvas.drawLine(
+        Offset(center.dx + innerR * math.cos(a), center.dy + innerR * math.sin(a)),
+        Offset(center.dx + outerR * math.cos(a), center.dy + outerR * math.sin(a)),
+        Paint()
+          ..color = isMajor
+              ? FounderSovereignTokens.imperialGold.withValues(alpha: 0.65)
+              : FounderSovereignTokens.mutedInk.withValues(alpha: 0.35)
+          ..strokeWidth = isMajor ? 1.4 : 0.9
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
     // 3 zones: Crimson (<1.0x), Amber (1.0x..1.5x), Emerald (>=1.5x up to 2.5x)
     final zones = <({double from, double to, Color color})>[
       (from: 0.0, to: 0.40, color: FounderSovereignTokens.crimsonAlert),
@@ -2103,53 +2312,96 @@ class FounderActuarialGaugePainter extends CustomPainter {
       canvas.drawArc(
         rect,
         startAngle + totalSweep * z.from,
-        totalSweep * (z.to - z.from) - 0.03,
+        totalSweep * (z.to - z.from) - 0.035,
         false,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 14
+          ..strokeWidth = 11.5
           ..strokeCap = StrokeCap.round
-          ..color = z.color.withValues(alpha: 0.75),
+          ..color = z.color.withValues(alpha: 0.85),
       );
     }
 
-    // Damped spring needle
+    // Damped spring tapered horology needle
     final normalizedIca = (icaRatioBps / 25000).clamp(0.0, 1.0);
     final damped =
         StaggeredEntranceOrchestrator.evaluateDampedSpring(progress) *
             normalizedIca;
     final needleAngle = startAngle + totalSweep * damped.clamp(0.0, 1.0);
+    final perpAngle = needleAngle + math.pi / 2;
+    const baseHalfW = 3.2;
+    final tipLen = radius - 11;
     final needleTip = Offset(
-      center.dx + (radius - 10) * math.cos(needleAngle),
-      center.dy + (radius - 10) * math.sin(needleAngle),
+      center.dx + tipLen * math.cos(needleAngle),
+      center.dy + tipLen * math.sin(needleAngle),
+    );
+    final needlePath = Path()
+      ..moveTo(
+        center.dx + baseHalfW * math.cos(perpAngle),
+        center.dy + baseHalfW * math.sin(perpAngle),
+      )
+      ..lineTo(needleTip.dx, needleTip.dy)
+      ..lineTo(
+        center.dx - baseHalfW * math.cos(perpAngle),
+        center.dy - baseHalfW * math.sin(perpAngle),
+      )
+      ..close();
+
+    canvas.drawPath(
+      needlePath,
+      Paint()..color = FounderSovereignTokens.imperialGoldBright,
     );
 
-    canvas.drawLine(
+    // Center jewel hub
+    canvas.drawCircle(
       center,
-      needleTip,
-      Paint()
-        ..color = FounderSovereignTokens.imperialGoldBright
-        ..strokeWidth = 3.0
-        ..strokeCap = StrokeCap.round,
+      11.0,
+      Paint()..color = FounderSovereignTokens.imperialGold.withValues(alpha: 0.18),
     );
     canvas.drawCircle(
       center,
       6.5,
-      Paint()..color = FounderSovereignTokens.primaryInk,
+      Paint()..color = FounderSovereignTokens.obsidianRaised,
+    );
+    canvas.drawCircle(
+      center,
+      6.5,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..color = FounderSovereignTokens.imperialGoldBright,
     );
 
     final icaText =
         '${(icaRatioBps / 10000).toStringAsFixed(2).replaceAll('.', ',')}x';
+    final statusColor = icaRatioBps >= 15000
+        ? FounderSovereignTokens.solvencyEmerald
+        : (icaRatioBps >= 10000
+            ? FounderSovereignTokens.warmAmber
+            : FounderSovereignTokens.crimsonAlert);
     _paintCanvasLabel(
       canvas,
       icaText,
-      Offset(center.dx, center.dy - radius * 0.42),
-      style: FounderSovereignTokens.monoMetric(
-        fontSize: 13,
-        fontWeight: FontWeight.w900,
-        color: FounderSovereignTokens.solvencyEmerald,
-      ),
+      Offset(center.dx, center.dy - radius * 0.44),
+      style: const TextStyle(
+        fontFamily: AppFonts.jakarta,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        color: FounderSovereignTokens.primaryInk,
+      ).copyWith(color: statusColor),
       maxWidth: radius * 1.6,
+      centerHorizontally: true,
+      centerVertically: true,
+    );
+    _paintCanvasLabel(
+      canvas,
+      'COBERTURA',
+      Offset(center.dx, center.dy - radius * 0.24),
+      style: FounderSovereignTokens.eyebrowStyle(
+        fontSize: 8.5,
+        color: FounderSovereignTokens.mutedInk,
+      ),
+      maxWidth: radius * 1.5,
       centerHorizontally: true,
       centerVertically: true,
     );
@@ -2269,27 +2521,40 @@ class FounderCohortHeatmapPainter extends CustomPainter {
         final bps = row.retentionByMonthBps[c];
         final intensity = ((bps / 10000) * progress).clamp(0.08, 1.0);
         final rect = Rect.fromLTWH(
-          labelColW + c * cellW + 2,
-          top + 2,
-          cellW - 4,
-          cellH - 4,
+          labelColW + c * cellW + 2.5,
+          top + 2.5,
+          cellW - 5,
+          cellH - 5,
+        );
+        final tileColor = Color.lerp(
+          FounderSovereignTokens.obsidianSurface,
+          FounderSovereignTokens.solvencyEmerald,
+          intensity,
+        )!;
+        final tileRRect =
+            RRect.fromRectAndRadius(rect, const Radius.circular(7));
+        canvas.drawRRect(
+          tileRRect,
+          Paint()..color = tileColor,
         );
         canvas.drawRRect(
-          RRect.fromRectAndRadius(rect, const Radius.circular(4)),
+          tileRRect,
           Paint()
-            ..color = Color.lerp(
-              FounderSovereignTokens.obsidianSurface,
-              FounderSovereignTokens.solvencyEmerald,
-              intensity,
-            )!,
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.8
+            ..color = FounderSovereignTokens.solvencyEmerald
+                .withValues(alpha: intensity * 0.45),
         );
         _paintCanvasLabel(
           canvas,
           '${(bps / 100).round()}%',
           rect.center,
           style: FounderSovereignTokens.monoMetric(
-            fontSize: 8.5,
-            color: FounderSovereignTokens.primaryInk,
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            color: intensity > 0.56
+                ? FounderSovereignTokens.obsidianBackground
+                : FounderSovereignTokens.primaryInk,
           ),
           maxWidth: cellW - 6,
           centerHorizontally: true,
@@ -2433,7 +2698,13 @@ class FounderKycThermometerPainter extends CustomPainter {
           Rect.fromLTWH(8, y + 16, barW, 12),
           const Radius.circular(6),
         ),
-        Paint()..color = r.color,
+        Paint()
+          ..shader = LinearGradient(
+            colors: <Color>[
+              r.color.withValues(alpha: 0.72),
+              r.color,
+            ],
+          ).createShader(Rect.fromLTWH(8, y + 16, math.max(8, barW), 12)),
       );
       _paintCanvasLabel(
         canvas,
@@ -2580,7 +2851,12 @@ class FounderWaterfallMedalsPainter extends CustomPainter {
 
     final maxVal = math.max(1, dre.gmvTotalCents);
     final slotW = size.width / steps.length;
-    final maxBarH = size.height - 46;
+    final maxBarH = size.height - 48;
+    _drawSubtleHorizontalGrid(
+      canvas,
+      Rect.fromLTWH(8, 12, size.width - 16, maxBarH),
+      lines: 3,
+    );
 
     for (var i = 0; i < steps.length; i++) {
       final s = steps[i];
@@ -2589,13 +2865,23 @@ class FounderWaterfallMedalsPainter extends CustomPainter {
       final barW = math.min(40.0, slotW * 0.6);
       final left = i * slotW + (slotW - barW) / 2;
       final top = size.height - 34 - barH;
+      final barRect = Rect.fromLTWH(left, top, barW, barH);
 
       canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(left, top, barW, barH),
-          const Radius.circular(5),
+        RRect.fromRectAndCorners(
+          barRect,
+          topLeft: const Radius.circular(7),
+          topRight: const Radius.circular(7),
         ),
-        Paint()..color = s.color.withValues(alpha: 0.72),
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              s.color.withValues(alpha: 0.90),
+              s.color.withValues(alpha: 0.25),
+            ],
+          ).createShader(barRect),
       );
       _paintCanvasLabel(
         canvas,
@@ -2650,23 +2936,10 @@ class _MetricPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: FounderSovereignTokens.obsidianSurface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
-      ),
-      child: Text(
-        '$label: $valueText',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: FounderSovereignTokens.monoMetric(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
-      ),
+    return FounderMetricTag(
+      label: label,
+      valueText: valueText,
+      color: color,
     );
   }
 }

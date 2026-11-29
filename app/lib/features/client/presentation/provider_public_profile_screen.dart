@@ -6,6 +6,7 @@ import '../../../core/services/instant_image_cache_engine.dart';
 import '../../../core/services/provider_service.dart';
 import '../../../core/state/provider_portfolio_controller.dart';
 import '../../../core/ui/app_scaffold.dart';
+import '../../../core/ui/client_atmosphere.dart';
 import '../../../core/ui/design_system/design_system.dart';
 import '../../../core/ui/media_widgets.dart';
 import '../../../core/ui/widgets.dart' show BannerTone, InfoBanner;
@@ -85,8 +86,8 @@ class _ProviderPublicProfileScreenState extends State<ProviderPublicProfileScree
     final p = widget.provider;
     final margin = context.layout.margin;
     final stack = context.layout.isLargeText;
-    final headerBg = tk.clientAccent;
-    final headerFg = AppTokens.onColor(headerBg);
+    final headerBg = ClientAtmosphere.profileBannerBackground(tk);
+    final headerFg = ClientAtmosphere.profileBannerForeground(tk);
 
     return AppScaffold(
       backgroundColor: tk.card,
@@ -99,16 +100,7 @@ class _ProviderPublicProfileScreenState extends State<ProviderPublicProfileScree
             foregroundColor: headerFg,
             flexibleSpace: FlexibleSpaceBar(
               background: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      tk.clientAccent,
-                      tk.clientAccent.withValues(alpha: tk.isDark ? 0.78 : 0.86),
-                    ],
-                  ),
-                ),
+                decoration: ClientAtmosphere.profileBannerDecoration(tk),
               ),
             ),
           ),
@@ -529,7 +521,7 @@ class _JobsDoneSummaryBlock extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.check_circle_rounded, color: tk.clientAccentInk, size: 30),
+        Icon(Icons.check_circle_rounded, color: tk.successInk, size: 30),
         const SizedBox(height: AppSpace.s4),
         Text(
           '${provider.jobsDone} serviços',

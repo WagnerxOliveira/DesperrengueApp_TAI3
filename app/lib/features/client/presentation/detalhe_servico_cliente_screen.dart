@@ -23,6 +23,7 @@ import '../../../core/utils/format.dart';
 import '../../../core/utils/names.dart';
 import '../../shared/presentation/chat_screen.dart';
 import '../../shared/presentation/order_live_map_modal_screen.dart';
+import '../../shared/presentation/smart_triage_widgets.dart';
 import 'client_job_screen.dart';
 import 'provider_public_profile_screen.dart';
 
@@ -583,9 +584,9 @@ class _DetalheServicoClienteScreenState extends State<DetalheServicoClienteScree
               ),
               const SizedBox(width: AppSpace.s12),
               Expanded(
-                child: Text(
-                  d.description,
-                  style: AppType.body.copyWith(color: tk.text),
+                child: StructuredClientBriefView(
+                  description: d.description,
+                  compactMode: true,
                 ),
               ),
             ],

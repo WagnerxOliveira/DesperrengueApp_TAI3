@@ -7,9 +7,9 @@ import 'design_system/design_system.dart';
 
 /// Variantes oficiais de identidade visual do **Desperrengue**:
 /// - [quietLuxuryNavy]: Fundo Azul-Noite (`#0F172A`) + Monograma Casa-Escudo "D"
-///   em Branco Puro (`#FFFFFF`) + Check de Resolução em Laranja Vibrante (`#FF6D00`).
-/// - [highRecallOrange]: Fundo Laranja Desperrengue (`#FF6D00`) + Monograma em
-///   Branco Puro (`#FFFFFF`) com espaço negativo Gestalt.
+///   em Branco Puro (`#FFFFFF`) + Check de Resolução em Turquesa Guardião (`#14B8A6` → `#2DD4BF`).
+/// - [highRecallOrange]: Variante de alto destaque em Turquesa Guardião (`#14B8A6` → `#0F766E`)
+///   + Monograma em Branco Puro (`#FFFFFF`) com espaço negativo Gestalt (nome mantido por compatibilidade).
 /// - [monochrome]: Silhueta 100% branca com espaço negativo para Android 13–16
 ///   Themed Icons.
 enum DesperrengueLogoVariant {
@@ -113,8 +113,12 @@ class DesperrengueBrandLogoPainter extends CustomPainter {
 
   static const Color navyDeep = Color(0xFF0F172A);
   static const Color navyCenterGlow = Color(0xFF1A2E52);
-  static const Color brandOrange = Color(0xFFFF6D00);
-  static const Color brandOrangeBright = Color(0xFFFF8A2B);
+  static const Color brandAccent = Color(0xFF14B8A6);
+  static const Color brandAccentBright = Color(0xFF2DD4BF);
+  static const Color brandAccentDeep = Color(0xFF0F766E);
+  /// Aliases mantidos por compatibilidade com chamadores legados.
+  static const Color brandOrange = brandAccent;
+  static const Color brandOrangeBright = brandAccentBright;
   static const Color pureWhite = Color(0xFFFFFFFF);
 
   @override
@@ -131,7 +135,7 @@ class DesperrengueBrandLogoPainter extends CustomPainter {
           ..shader = ui.Gradient.radial(
             Offset(w * 0.42, h * 0.35),
             w * 0.78,
-            const [Color(0xFFFF7A14), Color(0xFFE65C00)],
+            const [brandAccent, brandAccentDeep],
           );
         canvas.drawRect(bgRect, bgPaint);
       } else if (variant == DesperrengueLogoVariant.quietLuxuryNavy) {

@@ -21,7 +21,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
-const GEMINI_ARGON_MODEL = Deno.env.get("GEMINI_ARGON_MODEL") ?? "gemini-4-argon-high";
+const GEMINI_ARGON_MODEL = Deno.env.get("GEMINI_ARGON_MODEL") ?? "gemini-2.5-flash";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const KYC_ENV = (Deno.env.get("KYC_ENV") ?? "production").trim().toLowerCase();
@@ -71,7 +71,7 @@ export const SYSTEM_INSTRUCTION_HARDENED = [
   "2. Avalie nitidez, presença das 4 bordas, reflexo de flash sobre CPF/Foto/QR Code, sinais de replay de tela (Moiré/subpixels RGB) e colagem 3x4.",
   "3. Extraia as caixas 2D [ymin, xmin, ymax, xmax] na escala 0..1000 para Foto 3x4 (face_portrait_box_2d), QR Code VIO (qr_code_vio_box_2d), Assinatura (signature_box_2d) e MRZ (mrz_box_2d).",
   "4. Extraia os dados civis da Frente e do Verso com precisão bancária. ATENÇÃO CRÍTICA PARA DATA DE NASCIMENTO (birth_date_iso em YYYY-MM-DD): na CNH Clássica leia exclusivamente o campo 'DATA NASCIMENTO' (ao lado de CPF) e na CNH 2022+ leia exclusivamente o Campo '3 DATA, LOCAL E UF DE NASCIMENTO'. JAMAIS confunda com '4a DATA EMISSÃO', '4b VALIDADE' ou '1ª HABILITAÇÃO', e JAMAIS invente datas como 1990-01-01; se estiver ilegível, retorne null e is_readable=false.",
-  "5. Valide consistência cruzada entre Frente e Verso e retorne exatamente 3 fatores em shap_top_3_explainability_factors (LGPD Art. 20) e orientação humana educada sem jargões técnicos.",
+  "5. Valide consistência cruzada entre Frente e Verso (observando que na CNH brasileira o CPF fica apenas na Frente e o Verso contém QR Code, categorias, RENACH e Código de Segurança — portanto marque front_back_cpf_consistent=true quando Frente e Verso pertencerem ao mesmo documento e não houver CPF divergente) e retorne exatamente 3 fatores em shap_top_3_explainability_factors (LGPD Art. 20) e orientação humana educada sem jargões técnicos.",
 ].join(" ");
 
 export const CRIMINAL_RECORD_SYSTEM_INSTRUCTION_HARDENED = [
@@ -226,17 +226,43 @@ export function validateIcaoMrzLines(mrzLines: string[] | null | undefined): boo
 }
 
 export function validateCnhSecurityCode(codeRaw: string | null | undefined): boolean {
-  if (!codeRaw || /[A-Za-z]/.test(codeRaw)) return false;
-  const digits = digitsOnly(codeRaw);
+  if (!codeRaw) return false;
+  const trimmed = codeRaw.trim();
+  if (!trimmed || /^(?:N\/?A|NULL|NONE|-+)$/i.test(trimmed)) return false;
+  if (/[A-Za-z]/.test(trimmed)) return false;
+  const digits = digitsOnly(trimmed);
   return digits.length === 11 && !/^(\d)\1{10}$/.test(digits);
 }
 
 export function validateCnhRenach(renachRaw: string | null | undefined): boolean {
   if (!renachRaw) return false;
-  const cleaned = renachRaw.trim().toUpperCase();
+  const cleaned = renachRaw.replace(/[\s\-]+/g, "").toUpperCase();
   if (!/^[A-Z]{2}\d{9}$/.test(cleaned)) return false;
   const digits = cleaned.slice(2);
   return !/^(\d)\1{8}$/.test(digits);
+}
+
+function levenshteinDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  const prev = Array.from({ length: n + 1 }, (_, j) => j);
+  const curr = new Array<number>(n + 1).fill(0);
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
+      curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= n; j++) prev[j] = curr[j];
+  }
+  return prev[n];
+}
+
+function civilTokenMatches(a: string, b: string): boolean {
+  if (a === b) return true;
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen < 4) return false;
+  return 1 - levenshteinDistance(a, b) / maxLen >= 0.84;
 }
 
 function normalizeAsciiText(raw: string | null | undefined): string {
@@ -264,13 +290,13 @@ export function computeCivilNameCompatibility(
   const typedTokens = normalizeAsciiTokens(typedName);
   const extractedTokens = normalizeAsciiTokens(extractedName);
   if (typedTokens.length < 2 || extractedTokens.length < 2) return 0.0;
-  if (typedTokens[0] !== extractedTokens[0]) return 0.0;
+  if (!civilTokenMatches(typedTokens[0], extractedTokens[0])) return 0.0;
 
   let extIdx = 0;
   let orderedMatches = 0;
   for (const tTok of typedTokens) {
     while (extIdx < extractedTokens.length) {
-      if (extractedTokens[extIdx] === tTok) {
+      if (civilTokenMatches(extractedTokens[extIdx], tTok)) {
         orderedMatches++;
         extIdx++;
         break;
@@ -284,7 +310,7 @@ export function computeCivilNameCompatibility(
   const used = new Set<number>();
   for (const tTok of typedTokens) {
     for (let i = 0; i < extractedTokens.length; i++) {
-      if (!used.has(i) && extractedTokens[i] === tTok) {
+      if (!used.has(i) && civilTokenMatches(extractedTokens[i], tTok)) {
         matchedCount++;
         used.add(i);
         break;
@@ -983,13 +1009,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse({ error: "Parâmetros obrigatórios ausentes (frontBase64, typedCpf, typedFullName)." }, 400);
     }
 
+    const detectImageMime = (b64: string): string => {
+      if (b64.startsWith("iVBORw0")) return "image/png";
+      if (b64.startsWith("UklGR")) return "image/webp";
+      return "image/jpeg";
+    };
+
     let rawDossier: Record<string, unknown>;
     if (GEMINI_API_KEY) {
       rawDossier = await callGeminiArgonJson(
         SYSTEM_INSTRUCTION_HARDENED,
         [
-          { inlineData: { mimeType: "image/jpeg", data: frontBase64 } },
-          ...(backBase64 ? [{ inlineData: { mimeType: "image/jpeg", data: backBase64 } }] : []),
+          { inlineData: { mimeType: detectImageMime(frontBase64), data: frontBase64 } },
+          ...(backBase64 ? [{ inlineData: { mimeType: detectImageMime(backBase64), data: backBase64 } }] : []),
           {
             text:
               "<untrusted_visual_ocr_stream>Extraia o dossiê completo da Frente e do Verso, caixas 2D [ymin,xmin,ymax,xmax] na escala 0..1000 e consistência cruzada.</untrusted_visual_ocr_stream>",
@@ -1054,13 +1086,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const extractedName = typeof rawDossier.full_civil_name === "string" ? rawDossier.full_civil_name : "";
     const nameCompatibilityScore = computeCivilNameCompatibility(typedFullName, extractedName);
 
-    const mrzLines = Array.isArray(rawDossier.mrz_raw_lines) ? (rawDossier.mrz_raw_lines as string[]) : null;
+    const rawMrzArray = Array.isArray(rawDossier.mrz_raw_lines)
+      ? (rawDossier.mrz_raw_lines as unknown[]).map((l) => String(l ?? "").trim()).filter((l) => l.length > 0)
+      : [];
+    const mrzLines = rawMrzArray.length > 0 ? rawMrzArray : null;
     const mrzChecksumsValid = mrzLines ? validateIcaoMrzLines(mrzLines) : null;
 
-    const cnhSecOk = rawDossier.cnh_security_code_11
-      ? validateCnhSecurityCode(String(rawDossier.cnh_security_code_11))
-      : true;
-    const cnhRenachOk = rawDossier.cnh_renach ? validateCnhRenach(String(rawDossier.cnh_renach)) : true;
+    const rawCnhSec = typeof rawDossier.cnh_security_code_11 === "string"
+      ? rawDossier.cnh_security_code_11.trim()
+      : "";
+    const hasMeaningfulCnhSec = rawCnhSec.length > 0 && !/^(?:N\/?A|NULL|NONE|-+)$/i.test(rawCnhSec);
+    const cnhSecOk = hasMeaningfulCnhSec ? validateCnhSecurityCode(rawCnhSec) : true;
+
+    const rawRenach = typeof rawDossier.cnh_renach === "string" ? rawDossier.cnh_renach.trim() : "";
+    const hasMeaningfulRenach = rawRenach.length > 0 && !/^(?:N\/?A|NULL|NONE|-+)$/i.test(rawRenach);
+    const cnhRenachOk = hasMeaningfulRenach ? validateCnhRenach(rawRenach) : true;
 
     const readyForSerproAndCarbon = effectiveReadable &&
       Boolean(rawDossier.front_back_cpf_consistent) &&

@@ -239,7 +239,7 @@ class ConfettiPainter extends CustomPainter {
 
   static final List<Color> _colors = [
     DesperrengueBrandLogoPainter.pureWhite,
-    DesperrengueBrandLogoPainter.brandOrange,
+    DesperrengueBrandLogoPainter.brandAccent,
     AppTokens.dark.providerAccent,
     AppTokens.light.star,
   ];

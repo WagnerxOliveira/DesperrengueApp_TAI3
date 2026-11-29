@@ -52,9 +52,9 @@ String _resolveTrackCodeFromIcon(IconData icon) {
   const tk = AppTokens.light;
   return switch (t) {
     AchievementTier.bronze => (
-        top: Color.lerp(tk.clientAccent, tk.card, 0.35)!,
+        top: Color.lerp(tk.warning, tk.card, 0.35)!,
         bottom: tk.warningInk,
-        ink: tk.clientAccentInk,
+        ink: tk.warningInk,
       ),
     AchievementTier.silver => (
         top: tk.surface,
@@ -623,7 +623,7 @@ AchievementCardColors achievementCardColors(AppTokens tk) {
 
 /// Borda em degradê bronze/dourado metálico do cartão de conquista, derivada dos tokens.
 final List<Color> kAchievementBorderGradient = [
-  Color.lerp(AppTokens.light.clientAccent, AppTokens.light.card, 0.35)!,
+  Color.lerp(AppTokens.light.warning, AppTokens.light.card, 0.35)!,
   AppTokens.light.warning,
   AppTokens.light.warningInk,
   AppTokens.light.star,

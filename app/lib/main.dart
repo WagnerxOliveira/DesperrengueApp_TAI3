@@ -26,7 +26,7 @@ class DesperrengueApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
-    // O tema acompanha o MODO ativo (cliente = laranja, profissional = azul) e o
+    // O tema acompanha o MODO ativo (cliente = Turquesa Guardião, profissional = azul marinho) e o
     // tri-state claro/escuro/automático. Precisa estar no MaterialApp: telas
     // empilhadas com Navigator.push não herdam um Theme colocado só dentro do roteador.
     return ValueListenableBuilder<UserMode?>(

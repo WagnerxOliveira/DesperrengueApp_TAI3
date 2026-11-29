@@ -113,13 +113,13 @@ class _FounderBivalentTreasuryCardState
                 key: const ValueKey<String>('ceo-treasury-mode-pill'),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
-                  vertical: 4,
+                  vertical: 4.5,
                 ),
                 decoration: BoxDecoration(
-                  color: modeBadgeColor.withValues(alpha: 0.14),
+                  color: modeBadgeColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: modeBadgeColor.withValues(alpha: 0.45),
+                    color: modeBadgeColor.withValues(alpha: 0.36),
                   ),
                 ),
                 child: Text(
@@ -128,7 +128,7 @@ class _FounderBivalentTreasuryCardState
                       : 'Homologação Pré-CNPJ · Custo R\$ 0',
                   style: TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: modeBadgeColor,
                   ),
                 ),
@@ -139,14 +139,27 @@ class _FounderBivalentTreasuryCardState
           LayoutBuilder(
             builder: (context, c) {
               final ceilingBox = Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
-                  color: FounderSovereignTokens.obsidianSurface,
-                  borderRadius: BorderRadius.circular(14),
+                  gradient: canWithdraw
+                      ? LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: <Color>[
+                            FounderSovereignTokens.solvencyEmerald
+                                .withValues(alpha: 0.11),
+                            FounderSovereignTokens.obsidianSurface,
+                          ],
+                        )
+                      : null,
+                  color: canWithdraw
+                      ? null
+                      : FounderSovereignTokens.obsidianSurface,
+                  borderRadius: BorderRadius.circular(15),
                   border: Border.all(
                     color: canWithdraw
                         ? FounderSovereignTokens.solvencyEmerald
-                            .withValues(alpha: 0.45)
+                            .withValues(alpha: 0.38)
                         : FounderSovereignTokens.crispBorder,
                   ),
                 ),
@@ -161,24 +174,30 @@ class _FounderBivalentTreasuryCardState
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    AnimatedMoneyOdometer(
-                      cents: t.withdrawableProfitCents,
-                      privacyBlurActive: widget.privacyBlurActive,
-                      style: FounderSovereignTokens.monoMetric(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                        color: canWithdraw
-                            ? FounderSovereignTokens.solvencyEmerald
-                            : FounderSovereignTokens.primaryInk,
+                    const SizedBox(height: 7),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: AnimatedMoneyOdometer(
+                        cents: t.withdrawableProfitCents,
+                        privacyBlurActive: widget.privacyBlurActive,
+                        splitCurrencyParts: true,
+                        style: FounderSovereignTokens.monoMetric(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: canWithdraw
+                              ? FounderSovereignTokens.solvencyEmerald
+                              : FounderSovereignTokens.primaryInk,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Text(
                       'Após descontar profissionais (85%), garantia (1,5%), imposto (6%) e colchão (${_fmt(t.safetyBufferCents)})',
                       style: const TextStyle(
                         color: FounderSovereignTokens.mutedInk,
                         fontSize: 11,
+                        height: 1.35,
                       ),
                     ),
                   ],
@@ -186,13 +205,12 @@ class _FounderBivalentTreasuryCardState
               );
 
               final destBox = Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
                   color: FounderSovereignTokens.obsidianSurface,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(15),
                   border: Border.all(
-                    color: FounderSovereignTokens.imperialGold
-                        .withValues(alpha: 0.32),
+                    color: FounderSovereignTokens.goldHairline,
                   ),
                 ),
                 child: Column(
@@ -220,7 +238,7 @@ class _FounderBivalentTreasuryCardState
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 7),
                     Text(
                       t.bankDisplayLabel,
                       maxLines: 2,
@@ -231,7 +249,7 @@ class _FounderBivalentTreasuryCardState
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     const Text(
                       'Sem digitação de chave PIX · Destino travado no banco',
                       style: TextStyle(
@@ -276,19 +294,19 @@ class _FounderBivalentTreasuryCardState
                 onPressed: _openWithdrawModal,
                 style: FilledButton.styleFrom(
                   backgroundColor: FounderSovereignTokens.imperialGold,
-                  foregroundColor: const Color(0xFF0B0E14),
+                  foregroundColor: FounderSovereignTokens.obsidianBackground,
                   minimumSize: const Size(0, 38),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                 ),
                 icon: const FounderPrecisionIcon(
                   FounderIconGlyph.pixDiamond,
                   size: 15.5,
-                  color: Color(0xFF0B0E14),
-                  accentColor: Color(0xFF0B0E14),
+                  color: FounderSovereignTokens.obsidianBackground,
+                  accentColor: FounderSovereignTokens.obsidianBackground,
                   duotoneAlpha: 0.0,
                 ),
                 label: Text(
@@ -297,7 +315,7 @@ class _FounderBivalentTreasuryCardState
                       : 'Simular retirada (Pré-CNPJ)',
                   style: const TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -695,197 +713,159 @@ class _LockedProfitWithdrawalSheetState
         ) +
         14.0;
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-      ),
-      decoration: const BoxDecoration(
-        color: FounderSovereignTokens.obsidianCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(
-          top: BorderSide(color: FounderSovereignTokens.crispBorder),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 14, 8),
-            child: Row(
-              children: <Widget>[
-                const FounderPrecisionIcon(
-                  FounderIconGlyph.pixDiamond,
-                  size: 18,
-                  color: FounderSovereignTokens.imperialGoldBright,
+    return FounderSheetChrome(
+      title: t.isProductionSlu
+          ? 'Transferência para sua conta'
+          : 'Simulação Pré-CNPJ (Custo R\$ 0)',
+      subtitle: 'Destino travado: ${t.beneficiaryFullName}',
+      glyph: FounderIconGlyph.pixDiamond,
+      badgeColor: FounderSovereignTokens.imperialGoldBright,
+      maxHeightFactor: 0.88,
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: FounderSovereignTokens.obsidianSurface,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: FounderSovereignTokens.goldHairline,
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    t.isProductionSlu
-                        ? 'Transferência para sua conta'
-                        : 'Simulação Pré-CNPJ (Custo R\$ 0)',
-                    style: FounderSovereignTokens.titleStyle(fontSize: 16),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const FounderPrecisionIcon(
-                    FounderIconGlyph.closeCross,
-                    size: 17,
-                    color: FounderSovereignTokens.mutedInk,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: FounderSovereignTokens.obsidianSurface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: FounderSovereignTokens.crispBorder,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'Destino travado: ${t.beneficiaryFullName}',
-                          style: const TextStyle(
-                            color: FounderSovereignTokens.imperialGoldBright,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Teto liberado agora: ${Money.formatBrl(t.withdrawableProfitCents)}',
-                          style: FounderSovereignTokens.monoMetric(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: FounderSovereignTokens.solvencyEmerald,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    'Favorecido verificado: ${t.beneficiaryFullName}',
+                    style: const TextStyle(
+                      color: FounderSovereignTokens.imperialGoldBright,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: <Widget>[
-                      ChoiceChip(
-                        label: const Text('Lucro líquido (isento IR)'),
-                        selected: _kind == 'PROFIT_DISTRIBUTION',
-                        onSelected: (_) =>
-                            setState(() => _kind = 'PROFIT_DISTRIBUTION'),
-                      ),
-                      ChoiceChip(
-                        label: const Text('Pró-labore mensal'),
-                        selected: _kind == 'PRO_LABORE',
-                        onSelected: (_) => setState(() => _kind = 'PRO_LABORE'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (t.withdrawableProfitCents > 0) ...<Widget>[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: <Widget>[
-                        ActionChip(
-                          label: const Text('25% do teto'),
-                          onPressed: () => _fillPercent(0.25),
-                        ),
-                        ActionChip(
-                          label: const Text('50% do teto'),
-                          onPressed: () => _fillPercent(0.50),
-                        ),
-                        ActionChip(
-                          label: const Text('100% do teto'),
-                          onPressed: () => _fillPercent(1.0),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  TextField(
-                    key: const ValueKey<String>('ceo-withdraw-amount-input'),
-                    controller: _amountCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Teto liberado agora: ${Money.formatBrl(t.withdrawableProfitCents)}',
                     style: FounderSovereignTokens.monoMetric(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: FounderSovereignTokens.primaryInk,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: 'Valor da retirada (R\$)',
-                      hintText: '0,00',
-                      filled: true,
-                      fillColor: FounderSovereignTokens.obsidianSurface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: FounderSovereignTokens.solvencyEmerald,
                     ),
                   ),
-                  if (_errorMsg != null) ...<Widget>[
-                    const SizedBox(height: 10),
-                    Text(
-                      _errorMsg!,
-                      style: const TextStyle(
-                        color: FounderSovereignTokens.crimsonAlert,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
-          ),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(20, 10, 20, bottomInset),
-            decoration: const BoxDecoration(
-              color: FounderSovereignTokens.obsidianCard,
-              border: Border(
-                top: BorderSide(color: FounderSovereignTokens.crispBorder),
-              ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: <Widget>[
+                FounderFilterPill(
+                  label: 'Lucro líquido (isento IR)',
+                  compact: true,
+                  selected: _kind == 'PROFIT_DISTRIBUTION',
+                  onTap: () => setState(() => _kind = 'PROFIT_DISTRIBUTION'),
+                ),
+                FounderFilterPill(
+                  label: 'Pró-labore mensal',
+                  compact: true,
+                  selected: _kind == 'PRO_LABORE',
+                  onTap: () => setState(() => _kind = 'PRO_LABORE'),
+                ),
+              ],
             ),
-            child: FilledButton(
-              key: const ValueKey<String>('ceo-confirm-withdraw-btn'),
-              onPressed: _submitting ? null : _submit,
-              style: FilledButton.styleFrom(
-                backgroundColor: FounderSovereignTokens.imperialGold,
-                foregroundColor: const Color(0xFF0B0E14),
-                minimumSize: const Size(double.infinity, 46),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            const SizedBox(height: 12),
+            if (t.withdrawableProfitCents > 0) ...<Widget>[
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: <Widget>[
+                  FounderFilterPill(
+                    label: '25% do teto',
+                    compact: true,
+                    selected: false,
+                    onTap: () => _fillPercent(0.25),
+                  ),
+                  FounderFilterPill(
+                    label: '50% do teto',
+                    compact: true,
+                    selected: false,
+                    onTap: () => _fillPercent(0.50),
+                  ),
+                  FounderFilterPill(
+                    label: '100% do teto',
+                    compact: true,
+                    selected: false,
+                    onTap: () => _fillPercent(1.0),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
+            TextField(
+              key: const ValueKey<String>('ceo-withdraw-amount-input'),
+              controller: _amountCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              style: FounderSovereignTokens.monoMetric(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: FounderSovereignTokens.primaryInk,
+              ),
+              decoration: InputDecoration(
+                labelText: 'Valor da retirada (R\$)',
+                hintText: '0,00',
+                filled: true,
+                fillColor: FounderSovereignTokens.obsidianSurface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
                 ),
               ),
-              child: Text(
-                _submitting
-                    ? 'Validando teto seguro…'
-                    : (t.isProductionSlu
-                        ? 'Confirmar transferência'
-                        : 'Confirmar simulação Pré-CNPJ'),
+            ),
+            if (_errorMsg != null) ...<Widget>[
+              const SizedBox(height: 10),
+              Text(
+                _errorMsg!,
                 style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
+                  color: FounderSovereignTokens.crimsonAlert,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
+            ],
+          ],
+        ),
+      ),
+      footer: Padding(
+        padding: EdgeInsets.fromLTRB(20, 10, 20, bottomInset),
+        child: FilledButton(
+          key: const ValueKey<String>('ceo-confirm-withdraw-btn'),
+          onPressed: _submitting ? null : _submit,
+          style: FilledButton.styleFrom(
+            backgroundColor: FounderSovereignTokens.imperialGold,
+            foregroundColor: FounderSovereignTokens.obsidianBackground,
+            minimumSize: const Size(double.infinity, 46),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(13),
             ),
           ),
-        ],
+          child: Text(
+            _submitting
+                ? 'Validando teto seguro…'
+                : (t.isProductionSlu
+                    ? 'Confirmar transferência'
+                    : 'Confirmar simulação Pré-CNPJ'),
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -962,94 +942,94 @@ class _TreasuryBufferConfigSheetState
           MediaQuery.viewInsetsOf(context).bottom,
         ) +
         14.0;
-    return Container(
-      decoration: const BoxDecoration(
-        color: FounderSovereignTokens.obsidianCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(
-          top: BorderSide(color: FounderSovereignTokens.crispBorder),
-        ),
-      ),
-      padding: EdgeInsets.fromLTRB(20, 16, 20, bottomInset),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            'Colchão mínimo de segurança no caixa',
-            style: FounderSovereignTokens.titleStyle(fontSize: 16),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Atual: ${Money.formatBrl(widget.currentSafetyBufferCents)}. Esse valor permanece sempre protegido na conta da empresa antes de qualquer retirada.',
-            style: FounderSovereignTokens.subtitleStyle(),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: <Widget>[
-              ActionChip(
-                label: const Text('R\$ 0 (Teste)'),
-                onPressed: _saving ? null : () => _savePresetOrTyped(0),
+    return FounderSheetChrome(
+      title: 'Colchão mínimo de segurança no caixa',
+      subtitle:
+          'Atual: ${Money.formatBrl(widget.currentSafetyBufferCents)}. Permanece protegido antes de qualquer retirada.',
+      glyph: FounderIconGlyph.shieldVerified,
+      badgeColor: FounderSovereignTokens.imperialGoldBright,
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                FounderFilterPill(
+                  label: 'R\$ 0 (Teste)',
+                  compact: true,
+                  selected: widget.currentSafetyBufferCents == 0,
+                  onTap: _saving ? () {} : () => _savePresetOrTyped(0),
+                ),
+                FounderFilterPill(
+                  label: 'R\$ 300',
+                  compact: true,
+                  selected: widget.currentSafetyBufferCents == 30000,
+                  onTap: _saving ? () {} : () => _savePresetOrTyped(30000),
+                ),
+                FounderFilterPill(
+                  label: 'R\$ 500',
+                  compact: true,
+                  selected: widget.currentSafetyBufferCents == 50000,
+                  onTap: _saving ? () {} : () => _savePresetOrTyped(50000),
+                ),
+                FounderFilterPill(
+                  label: 'R\$ 1.000',
+                  compact: true,
+                  selected: widget.currentSafetyBufferCents == 100000,
+                  onTap: _saving ? () {} : () => _savePresetOrTyped(100000),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _bufferCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              style: FounderSovereignTokens.monoMetric(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: FounderSovereignTokens.primaryInk,
               ),
-              ActionChip(
-                label: const Text('R\$ 300'),
-                onPressed: _saving ? null : () => _savePresetOrTyped(30000),
+              decoration: InputDecoration(
+                labelText: 'Outro valor de reserva mínima (R\$)',
+                hintText: '300,00',
+                filled: true,
+                fillColor: FounderSovereignTokens.obsidianSurface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                ),
               ),
-              ActionChip(
-                label: const Text('R\$ 500'),
-                onPressed: _saving ? null : () => _savePresetOrTyped(50000),
-              ),
-              ActionChip(
-                label: const Text('R\$ 1.000'),
-                onPressed: _saving ? null : () => _savePresetOrTyped(100000),
+            ),
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: const TextStyle(
+                  color: FounderSovereignTokens.crimsonAlert,
+                  fontSize: 12,
+                ),
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _bufferCtrl,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: FounderSovereignTokens.monoMetric(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: FounderSovereignTokens.primaryInk,
-            ),
-            decoration: InputDecoration(
-              labelText: 'Outro valor de reserva mínima (R\$)',
-              hintText: '300,00',
-              filled: true,
-              fillColor: FounderSovereignTokens.obsidianSurface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: _saving ? null : () => _savePresetOrTyped(),
+              style: FilledButton.styleFrom(
+                backgroundColor: FounderSovereignTokens.imperialGold,
+                foregroundColor: FounderSovereignTokens.obsidianBackground,
+                minimumSize: const Size(double.infinity, 46),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
+                ),
               ),
-            ),
-          ),
-          if (_error != null) ...<Widget>[
-            const SizedBox(height: 8),
-            Text(
-              _error!,
-              style: const TextStyle(
-                color: FounderSovereignTokens.crimsonAlert,
-                fontSize: 12,
-              ),
+              child: Text(_saving ? 'Salvando…' : 'Salvar colchão de segurança'),
             ),
           ],
-          const SizedBox(height: 14),
-          FilledButton(
-            onPressed: _saving ? null : () => _savePresetOrTyped(),
-            style: FilledButton.styleFrom(
-              backgroundColor: FounderSovereignTokens.imperialGold,
-              foregroundColor: const Color(0xFF0B0E14),
-              minimumSize: const Size(double.infinity, 44),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(_saving ? 'Salvando…' : 'Salvar colchão de segurança'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1165,6 +1145,30 @@ class _FounderSluGoLiveSemaphoreCardState
                 ? 'Todos os 4 critérios objetivos foram atingidos. Você já pode iniciar o protocolo societário (D-30) sem desperdício mensal.'
                 : 'Enquanto os 4 critérios abaixo não estiverem verdes ao mesmo tempo, você opera 100% em homologação gratuita a custo R\$ 0.',
             style: FounderSovereignTokens.subtitleStyle(),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              for (var seg = 0; seg < 4; seg++) ...<Widget>[
+                if (seg > 0) const SizedBox(width: 5),
+                Expanded(
+                  child: Container(
+                    height: 5.5,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      color: (<bool>[
+                        s.criterion1Stability7dOk,
+                        s.criterion2P0P1ZeroedOk,
+                        s.criterion3PocosLiquidityOk,
+                        s.criterion4TakeoffReserveOk,
+                      ][seg])
+                          ? FounderSovereignTokens.solvencyEmerald
+                          : FounderSovereignTokens.obsidianRaised,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 12),
           _CriterionRow(
@@ -1512,53 +1516,54 @@ class _TakeoffReserveUpdateSheetState
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = math.max(
-          FounderSovereignTokens.safeBottomInset(context),
-          MediaQuery.viewInsetsOf(context).bottom,
-        ) +
-        14.0;
-    return Container(
-      decoration: const BoxDecoration(
-        color: FounderSovereignTokens.obsidianCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(
-          top: BorderSide(color: FounderSovereignTokens.crispBorder),
+    return FounderSheetChrome(
+      title: 'Reserva dedicada para abrir a SLU',
+      subtitle:
+          'Atual: ${Money.formatBrl(widget.currentSavedCents)}. Meta recomendada: R\$ 1.000 a R\$ 1.300 (JUCEMG + e-CNPJ A1 + 1º trimestre contábil).',
+      glyph: FounderIconGlyph.taxBankDas,
+      badgeColor: FounderSovereignTokens.imperialGoldBright,
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.fromLTRB(
+          20,
+          14,
+          20,
+          FounderSovereignTokens.modalBottomSafeSpace(
+            context,
+            extraWhenKeyboardClosed: 20,
+          ),
         ),
-      ),
-      padding: EdgeInsets.fromLTRB(20, 16, 20, bottomInset),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            'Reserva dedicada para abrir a SLU',
-            style: FounderSovereignTokens.titleStyle(fontSize: 16),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Atual: ${Money.formatBrl(widget.currentSavedCents)}. Meta recomendada: R\$ 1.000 a R\$ 1.300 (JUCEMG + e-CNPJ A1 + 1º trimestre contábil).',
-            style: FounderSovereignTokens.subtitleStyle(),
-          ),
-          const SizedBox(height: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: <Widget>[
-              ActionChip(
-                label: const Text('R\$ 0'),
-                onPressed: _saving ? null : () => _save(0),
+              FounderFilterPill(
+                label: 'R\$ 0',
+                compact: true,
+                selected: widget.currentSavedCents == 0,
+                onTap: _saving ? () {} : () => _save(0),
               ),
-              ActionChip(
-                label: const Text('R\$ 500'),
-                onPressed: _saving ? null : () => _save(50000),
+              FounderFilterPill(
+                label: 'R\$ 500',
+                compact: true,
+                selected: widget.currentSavedCents == 50000,
+                onTap: _saving ? () {} : () => _save(50000),
               ),
-              ActionChip(
-                label: const Text('R\$ 1.000 (Mín.)'),
-                onPressed: _saving ? null : () => _save(100000),
+              FounderFilterPill(
+                label: 'R\$ 1.000 (Mín.)',
+                compact: true,
+                selected: widget.currentSavedCents == 100000,
+                onTap: _saving ? () {} : () => _save(100000),
               ),
-              ActionChip(
-                label: const Text('R\$ 1.300 (Ideal)'),
-                onPressed: _saving ? null : () => _save(130000),
+              FounderFilterPill(
+                label: 'R\$ 1.300 (Ideal)',
+                compact: true,
+                selected: widget.currentSavedCents == 130000,
+                onTap: _saving ? () {} : () => _save(130000),
               ),
             ],
           ),
@@ -1577,7 +1582,7 @@ class _TakeoffReserveUpdateSheetState
               filled: true,
               fillColor: FounderSovereignTokens.obsidianSurface,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(13),
               ),
             ),
           ),
@@ -1596,15 +1601,16 @@ class _TakeoffReserveUpdateSheetState
             onPressed: _saving ? null : () => _save(),
             style: FilledButton.styleFrom(
               backgroundColor: FounderSovereignTokens.imperialGold,
-              foregroundColor: const Color(0xFF0B0E14),
-              minimumSize: const Size(double.infinity, 44),
+              foregroundColor: FounderSovereignTokens.obsidianBackground,
+              minimumSize: const Size(double.infinity, 46),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(13),
               ),
             ),
             child: Text(_saving ? 'Salvando…' : 'Confirmar valor reservado'),
           ),
         ],
+        ),
       ),
     );
   }

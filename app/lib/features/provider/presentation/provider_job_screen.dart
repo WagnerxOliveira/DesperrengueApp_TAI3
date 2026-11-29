@@ -319,6 +319,7 @@ class QuoteFormScreen extends StatefulWidget {
 class _QuoteFormScreenState extends State<QuoteFormScreen> {
   final _jobs = JobService();
   final _price = TextEditingController();
+  final _materialsEstimate = TextEditingController();
   final _hours = TextEditingController();
   final _note = TextEditingController();
   bool _busy = false;
@@ -327,12 +328,14 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   @override
   void dispose() {
     _price.dispose();
+    _materialsEstimate.dispose();
     _hours.dispose();
     _note.dispose();
     super.dispose();
   }
 
   double? get _value => parseBrl(_price.text);
+  double get _materialsVal => parseBrl(_materialsEstimate.text) ?? 0;
 
   bool get _inviteDead {
     if (!widget.job.isDirect) return false;
@@ -346,9 +349,14 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       AppSnackbar.show(context, 'Informe o valor do orçamento.', kind: AppSnackKind.error);
       return;
     }
+    final mat = _materialsVal;
+    final baseNote = _note.text.trim();
+    final composedNote = mat > 0
+        ? '${baseNote.isEmpty ? '' : '$baseNote\n'}[Smart Split · Mão de obra: ${brl(v)} | Materiais estimados (0% taxa c/ NF): ${brl(mat)}]'
+        : baseNote;
     setState(() => _busy = true);
     try {
-      await _jobs.sendQuote(jobId: widget.job.id, price: v, message: _note.text, estimatedHours: parseBrl(_hours.text));
+      await _jobs.sendQuote(jobId: widget.job.id, price: v, message: composedNote, estimatedHours: parseBrl(_hours.text));
       // O stream de orçamentos troca esta tela pela de "Aguardando resposta".
     } catch (e) {
       if (mounted) AppSnackbar.show(context, friendlyError(e), kind: AppSnackKind.error);
@@ -463,11 +471,21 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             Padding(
               padding: const EdgeInsets.only(top: AppSpace.s8),
               child: Text(
-                'Comissão da plataforma (${_feePct.toStringAsFixed(0)}%): ${brl(v * _feePct / 100)} • Você recebe ${brl(net)}',
+                'Comissão da plataforma (${_feePct.toStringAsFixed(0)}%): ${brl(v * _feePct / 100)} • Você recebe ${brl(net)}'
+                '${_materialsVal > 0 ? '\n+ Materiais com NF-e/NFC-e (0% taxa): ${brl(_materialsVal)} • Total estimado: ${brl(v + _materialsVal)}' : ''}',
                 textAlign: TextAlign.center,
                 style: AppType.tabular(AppType.bodySm).copyWith(color: tk.textMuted),
               ),
             ),
+          const SizedBox(height: AppSpace.s16),
+          AppTextField(
+            controller: _materialsEstimate,
+            enabled: !blocked,
+            label: 'Estimativa de materiais / peças (opcional — 0% taxa com nota fiscal)',
+            hint: 'Ex: 80,00',
+            onChanged: (_) => setState(() {}),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
           const SizedBox(height: AppSpace.s16),
           AppTextField(
             controller: _hours,

@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../ui/image_picking.dart';
 import '../utils/address_privacy.dart';
 import '../utils/structured_voice_brief.dart';
 import '../utils/tag_normalizer.dart' show normalizeTag;
+import 'multimodal_request_ai_service.dart';
 
 /// Refina um texto já estruturado (acentos, maiúsculas, pontuação). Nunca lança: se algo
 /// falhar devolve o texto original.
@@ -92,8 +94,8 @@ class LanguageToolRefiner implements TextRefiner {
   static String _letters(String s) => normalizeTag(s).replaceAll(RegExp(r'[^a-z0-9]'), '');
 }
 
-/// Refinador e estruturador gratuito em 3 camadas:
-///  1. IA gratuita na nuvem (`voice-triage-structurer`: Groq / Gemini Free / OpenRouter Free);
+/// Refinador e estruturador multimodal em 3 camadas:
+///  1. IA na nuvem (`voice-triage-structurer`: Gemini Multimodal / Groq / OpenAI / OpenRouter);
 ///  2. Corretor ortográfico gratuito LanguageTool (`pt-BR`, sem chave);
 ///  3. Motor semântico local `StructuredVoiceBriefEngine` (determinístico e offline).
 class StructuredVoiceRefiner implements TextRefiner {
@@ -102,6 +104,9 @@ class StructuredVoiceRefiner implements TextRefiner {
     this.remoteStructurer,
     this.categoryProvider,
     this.photoNotesProvider,
+    this.imagesProvider,
+    this.existingTextProvider,
+    this.multimodalService,
     this.onBriefReady,
     this.maxLength = 900,
     this.remoteTimeout = const Duration(seconds: 6),
@@ -113,6 +118,9 @@ class StructuredVoiceRefiner implements TextRefiner {
   final RemoteVoiceStructurer? remoteStructurer;
   final String? Function()? categoryProvider;
   final List<String> Function()? photoNotesProvider;
+  final List<PickedImage> Function()? imagesProvider;
+  final String? Function()? existingTextProvider;
+  final MultimodalRequestAiService? multimodalService;
   final ValueChanged<StructuredVoiceBrief>? onBriefReady;
   final int maxLength;
   final Duration remoteTimeout;
@@ -124,8 +132,29 @@ class StructuredVoiceRefiner implements TextRefiner {
     final repaired = StructuredVoiceBriefEngine.repairTechnicalSpeech(raw);
     final categoryHint = categoryProvider?.call();
     final photoNotes = photoNotesProvider?.call() ?? const <String>[];
+    final images = imagesProvider?.call() ?? const <PickedImage>[];
+    final existingText = existingTextProvider?.call();
 
-    // 1. Camada remota gratuita (Edge Function multi-provedor Groq/Gemini/OpenRouter)
+    // Caminho unificado multimodal quando não há stub remoto legado injetado.
+    if (remoteStructurer == null) {
+      final service = multimodalService ??
+          MultimodalRequestAiService(
+            grammarRefiner: _grammarRefiner,
+          );
+      final brief = await service.structureAudioAndContext(
+        transcript: repaired,
+        images: images,
+        extraPhotoNotes: photoNotes,
+        category: categoryHint,
+        existingText: existingText,
+      );
+      if (brief != null && brief.problemSummary.trim().isNotEmpty) {
+        onBriefReady?.call(brief);
+        return brief.toStructuredText(maxLength: maxLength);
+      }
+    }
+
+    // 1. Camada remota legada (testes unitários/injeção explícita)
     try {
       final structurer = remoteStructurer ?? _defaultRemoteStructurer;
       final remote = await structurer(
@@ -154,6 +183,7 @@ class StructuredVoiceRefiner implements TextRefiner {
     final localBrief = StructuredVoiceBriefEngine.structureLocally(
       polished,
       currentCategory: categoryHint,
+      photoNotes: photoNotes,
     );
     if (localBrief.problemSummary.trim().isEmpty) return polished;
     onBriefReady?.call(localBrief);

@@ -54,74 +54,29 @@ class FounderCeoProfileSheet extends StatelessWidget {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        final mq = MediaQuery.of(ctx);
-        return ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: mq.size.height * 0.92),
-          child: Container(
-            decoration: const BoxDecoration(
-              color: FounderSovereignTokens.obsidianBackground,
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(24),
-              ),
-              border: Border(
-                top: BorderSide(color: FounderSovereignTokens.crispBorder),
+        return FounderSheetChrome(
+          title: 'Sua Conta de CEO',
+          subtitle: kMonocraticCeoEmail,
+          glyph: FounderIconGlyph.biometricId,
+          badgeColor: FounderSovereignTokens.imperialGoldBright,
+          body: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: EdgeInsets.fromLTRB(
+              16,
+              14,
+              16,
+              FounderSovereignTokens.modalBottomSafeSpace(
+                ctx,
+                extraWhenKeyboardClosed: 24,
               ),
             ),
-            child: ListView(
-              shrinkWrap: true,
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: EdgeInsets.fromLTRB(
-                16,
-                12,
-                16,
-                FounderSovereignTokens.modalBottomSafeSpace(
-                  ctx,
-                  extraWhenKeyboardClosed: 24,
-                ),
-              ),
-              children: <Widget>[
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: FounderSovereignTokens.crispBorder,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        'Sua Conta de CEO',
-                        style: FounderSovereignTokens.titleStyle(
-                          fontSize: 18,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Fechar',
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      icon: const FounderPrecisionIcon(
-                        FounderIconGlyph.closeCross,
-                        size: 18,
-                        color: FounderSovereignTokens.mutedInk,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                FounderCeoProfileCard(
-                  repository: repository,
-                  vaultMetadata: vaultMetadata,
-                  onSignOutComplete: () async {
-                    Navigator.of(ctx).pop();
-                    await onSignOutComplete();
-                  },
-                ),
-              ],
+            child: FounderCeoProfileCard(
+              repository: repository,
+              vaultMetadata: vaultMetadata,
+              onSignOutComplete: () async {
+                Navigator.of(ctx).pop();
+                await onSignOutComplete();
+              },
             ),
           ),
         );
@@ -346,32 +301,13 @@ class _FounderCeoProfileCardState extends State<FounderCeoProfileCard> {
     );
     const passportKey = ValueKey<String>('ceo-monocratic-passport-card');
 
-    return Container(
+    return FounderGlassCard(
       key: widget.key == passportKey ? null : passportKey,
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            Color(0xFF1C2330),
-            Color(0xFF131822),
-            Color(0xFF0E121A),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: FounderSovereignTokens.imperialGold.withValues(alpha: 0.28),
-        ),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x42000000),
-            blurRadius: 18,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
+      variant: FounderCardVariant.metallicGold,
+      borderRadius: 24,
+      padding: const EdgeInsets.all(20),
+      showTopAccentBar: true,
+      accentTopBarColor: FounderSovereignTokens.imperialGoldBright,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -686,9 +622,25 @@ class _FounderCeoProfileCardState extends State<FounderCeoProfileCard> {
                       labelText: 'Código de 6 números',
                       counterText: '',
                       filled: true,
-                      fillColor: FounderSovereignTokens.obsidianBackground,
+                      fillColor: FounderSovereignTokens.obsidianSurface,
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(13),
+                        borderSide: const BorderSide(
+                          color: FounderSovereignTokens.crispBorder,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(13),
+                        borderSide: const BorderSide(
+                          color: FounderSovereignTokens.crispBorder,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(13),
+                        borderSide: const BorderSide(
+                          color: FounderSovereignTokens.imperialGold,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                     onChanged: (_) => setState(() {}),

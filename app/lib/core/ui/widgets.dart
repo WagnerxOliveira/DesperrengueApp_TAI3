@@ -131,7 +131,7 @@ class InfoBanner extends StatelessWidget {
       BannerTone.warning => (tk.warningSoft, tk.warningInk, tk.warningInk, Icons.warning_amber_rounded),
       BannerTone.danger => (tk.dangerSoft, tk.dangerInk, tk.dangerInk, Icons.error_outline),
       BannerTone.security => (tk.securitySoft, secInk, secInk, Icons.lock_outline),
-      BannerTone.promo => (tk.clientSoft, tk.warningInk, tk.clientAccentInk, Icons.local_offer_outlined),
+      BannerTone.promo => (tk.clientSoft, tk.clientAccentInk, tk.clientAccentInk, Icons.local_offer_outlined),
     };
   }
 

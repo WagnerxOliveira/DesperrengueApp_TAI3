@@ -65,6 +65,7 @@ class ParsedBrazilianDocumentOcr {
     this.birthDateConfidence = 0.0,
     this.sourceEngine = 'mlkit_on_device',
     this.detectedRotationDegrees = 0,
+    this.edgeGuidanceMessage,
   });
 
   final OfficialDocumentType detectedDocumentType;
@@ -87,6 +88,7 @@ class ParsedBrazilianDocumentOcr {
   final String rawBackText;
   final String sourceEngine;
   final int detectedRotationDegrees;
+  final String? edgeGuidanceMessage;
 
   /// `true` somente quando o OCR extraiu de fato um Nome Civil válido e um CPF válido Mod-11.
   bool get hasRequiredIdentityFields =>
@@ -148,10 +150,10 @@ class BrazilianDocumentOcrParser {
   static const Set<String> _nonNameKeywords = <String>{
     'REPUBLICA',
     'FEDERATIVA',
-    'BRASIL',
     'MINISTERIO',
     'INFRAESTRUTURA',
     'TRANSPORTES',
+    'CIDADES',
     'FAZENDA',
     'JUSTICA',
     'CARTEIRA',
@@ -178,19 +180,20 @@ class BrazilianDocumentOcrParser {
     'PORTADOR',
     'TITULAR',
     'VALIDA',
+    'VALIDO',
     'TERRITORIO',
     'PROIBIDO',
     'PLASTIFICAR',
     'DETRAN',
     'SENATRAN',
     'DENATRAN',
+    'CONTRAN',
     'SERPRO',
     'PERMISSAO',
     'CATEGORIA',
     'VALIDADE',
     'EMISSAO',
     'EXPEDICAO',
-    'NASCIMENTO',
     'NATURALIDADE',
     'NACIONALIDADE',
     'REGISTRO',
@@ -204,6 +207,10 @@ class BrazilianDocumentOcrParser {
     'DOCUMENTO',
     'NOME',
     'SOBRENOME',
+    'COMPLETO',
+    'COMPLETA',
+    'SOCIAL',
+    'ABREVIACOES',
     'DATA',
     'LOCAL',
     'PAI',
@@ -216,6 +223,43 @@ class BrazilianDocumentOcrParser {
     'SITUACAO',
     'CADASTRAL',
     'REGULAR',
+    // Cabeçalhos bilíngues/trilíngues da CNH 2022+ (Padrão Viena) e siglas de órgão/país
+    'DRIVER',
+    'LICENSE',
+    'DRIVING',
+    'LICENCE',
+    'PERMISO',
+    'CONDUCCION',
+    'CONDUCIR',
+    'TRANSITO',
+    'MERCOSUL',
+    'BRASILEIRO',
+    'BRASILEIRA',
+    'PAIS',
+    'MUNICIPIO',
+    'NUMERO',
+    'ESPELHO',
+    'SEGUNDA',
+    'PRIMEIRA',
+    'GOVERNO',
+    'UNIAO',
+    'FEDERACAO',
+    'ORDEM',
+    'PROGRESSO',
+    'ESTADO',
+    'BRA',
+    'SSP',
+    'PCMG',
+    'SESP',
+    'SDS',
+    'IFP',
+    'IGP',
+    'ITEP',
+    'SEJUSP',
+    'NAME',
+    'NOMBRE',
+    'SURNAME',
+    'GIVEN',
   };
 
   /// Interpreta texto OCR bruto da Frente, do Verso e eventuais payloads de QR Code.
@@ -229,6 +273,7 @@ class BrazilianDocumentOcrParser {
     List<OcrTextLineBox> backLines = const <OcrTextLineBox>[],
     String sourceEngine = 'mlkit_on_device',
     int detectedRotationDegrees = 0,
+    String? typedFullNameHint,
   }) {
     final String qrCombined = qrPayloads.join('\n').trim();
     final String combined = [
@@ -263,11 +308,13 @@ class BrazilianDocumentOcrParser {
       hasQr: hasQr,
     );
 
-    // 3. CPF real (validado matematicamente Mod-11)
+    // 3. CPF real (validado matematicamente Mod-11 com reparo OCR e âncora 2D)
     final String? cpfDigits = _extractValidCpfMod11(
       frontText: frontText,
       backText: backText,
       qrText: qrCombined,
+      frontLines: frontLines,
+      backLines: backLines,
     );
 
     // 4. RENACH & Código de Segurança da CNH (11 dígitos)
@@ -280,6 +327,8 @@ class BrazilianDocumentOcrParser {
       docType: detectedType,
       cpfDigits: cpfDigits,
       mrzLines: mrzLines,
+      frontLines: frontLines,
+      backLines: backLines,
     );
 
     final String? cnhSecCode = _extractCnhSecurityCode(
@@ -288,11 +337,15 @@ class BrazilianDocumentOcrParser {
       docNumber: docNumber,
     );
 
-    // 6. Nome Civil Completo (Frente -> Verso -> MRZ TD1 linha 3)
+    // 6. Nome Civil Completo (5 camadas: rótulo inline -> âncora 2D -> próximas linhas -> MRZ -> zona superior CNH/CIN)
     final String? fullName = _extractCivilFullName(
       frontText: frontText,
       backText: backText,
       mrzLines: mrzLines,
+      frontLines: frontLines,
+      backLines: backLines,
+      docType: detectedType,
+      typedFullNameHint: typedFullNameHint,
     );
 
     // 7. Data de Nascimento (5 camadas: MRZ/QR -> Âncora Espacial 2D -> Reparo OCR -> Rótulo -> Cronologia CNH)
@@ -361,6 +414,7 @@ class BrazilianDocumentOcrParser {
       'Ó': 'O', 'Ò': 'O', 'Ô': 'O', 'Õ': 'O', 'Ö': 'O',
       'Ú': 'U', 'Ù': 'U', 'Û': 'U', 'Ü': 'U',
       'Ç': 'C', 'Ñ': 'N',
+      '\u2013': '-', '\u2014': '-', '\u2212': '-', '\u00A0': ' ',
     };
     final String upper = raw.toUpperCase();
     final StringBuffer out = StringBuffer();
@@ -376,11 +430,16 @@ class BrazilianDocumentOcrParser {
     required OfficialDocumentType fallback,
   }) {
     if (asciiUpper.contains('CARTEIRA NACIONAL DE HABILITACAO') ||
+        asciiUpper.contains('NACIONAL DE HABILITACAO') ||
         asciiUpper.contains('SENATRAN') ||
         asciiUpper.contains('DENATRAN') ||
+        asciiUpper.contains('CONTRAN') ||
         asciiUpper.contains('RENACH') ||
         asciiUpper.contains('CAT. HAB') ||
-        asciiUpper.contains('PERMISSAO') && asciiUpper.contains('ACC')) {
+        asciiUpper.contains('1A HABILITACAO') ||
+        (asciiUpper.contains('DRIVER LICENSE') &&
+            asciiUpper.contains('PERMISO DE CONDUCCION')) ||
+        (asciiUpper.contains('PERMISSAO') && asciiUpper.contains('ACC'))) {
       return OfficialDocumentType.cnh;
     }
     if (asciiUpper.contains('CARTEIRA DE IDENTIDADE NACIONAL') ||
@@ -408,9 +467,16 @@ class BrazilianDocumentOcrParser {
     required bool hasQr,
   }) {
     if (mrzValid) return true;
+    final String ocrRepairedUpper = asciiUpper
+        .replaceAll('HABILITACA0', 'HABILITACAO')
+        .replaceAll('HABILITACÃO', 'HABILITACAO')
+        .replaceAll('REPUBL1CA', 'REPUBLICA')
+        .replaceAll('BRAS1L', 'BRASIL');
     const List<String> markers = <String>[
       'REPUBLICA FEDERATIVA DO BRASIL',
+      'FEDERATIVA DO BRASIL',
       'CARTEIRA NACIONAL DE HABILITACAO',
+      'NACIONAL DE HABILITACAO',
       'CARTEIRA DE IDENTIDADE',
       'SECRETARIA DE SEGURANCA',
       'INSTITUTO DE IDENTIFICACAO',
@@ -421,18 +487,33 @@ class BrazilianDocumentOcrParser {
       'MINISTERIO DA FAZENDA',
       'MINISTERIO DA INFRAESTRUTURA',
       'MINISTERIO DOS TRANSPORTES',
+      'MINISTERIO DAS CIDADES',
       'SENATRAN',
       'DENATRAN',
+      'CONTRAN',
       'DETRAN',
       'SERPRO',
       'GOV.BR',
       'REGISTRO GERAL',
       'VALIDA EM TODO O TERRITORIO NACIONAL',
+      'VALIDA EM TODO',
+      'TERRITORIO NACIONAL',
+      'PROIBIDO PLASTIFICAR',
+      'DOC. IDENTIDADE',
+      'DOC IDENTIDADE',
+      '1A HABILITACAO',
+      'PERMISO DE CONDUCCION',
     ];
     for (final m in markers) {
-      if (asciiUpper.contains(m)) return true;
+      if (ocrRepairedUpper.contains(m)) return true;
     }
-    return hasQr && asciiUpper.contains('BRASIL');
+    if (ocrRepairedUpper.contains('DRIVER LICENSE') &&
+        (ocrRepairedUpper.contains('BRASIL') ||
+            ocrRepairedUpper.contains('CAT. HAB') ||
+            ocrRepairedUpper.contains('CPF'))) {
+      return true;
+    }
+    return hasQr && ocrRepairedUpper.contains('BRASIL');
   }
 
   static List<String> _extractMrzLines(String rawText) {
@@ -474,60 +555,196 @@ class BrazilianDocumentOcrParser {
     return const <String>[];
   }
 
+  static String _repairNumericOcrChars(String raw) {
+    final StringBuffer out = StringBuffer();
+    for (int i = 0; i < raw.length; i++) {
+      final String ch = raw[i];
+      out.write(switch (ch) {
+        'O' || 'o' || 'Q' || 'D' => '0',
+        'I' || 'l' || '|' || '!' => '1',
+        'Z' || 'z' => '2',
+        'S' || 's' => '5',
+        'G' => '6',
+        'B' => '8',
+        'g' || 'q' => '9',
+        _ => ch,
+      });
+    }
+    return out.toString();
+  }
+
+  static int _countAsciiDigits(String raw) {
+    int count = 0;
+    for (int i = 0; i < raw.length; i++) {
+      final int c = raw.codeUnitAt(i);
+      if (c >= 48 && c <= 57) count++;
+    }
+    return count;
+  }
+
+  static String? _extractFirstValidMod11FromSnippet(
+    String snippet, {
+    bool allowCompact11 = false,
+    int minRawDigits = 8,
+  }) {
+    if (snippet.trim().isEmpty) return null;
+
+    // 1. Formato agrupado 3-3-3-2 com separadores tolerantes (., ; : - – — / espaço)
+    //    e reparo conservador de confusão óptica (ex.: "119,787.236-1O", "119 787 236-10").
+    final RegExp groupedRe = RegExp(
+      r'(?:4\s*[dD]\s*)?(?<![0-9A-Za-z])([0-9OoQDIl|!ZzSsGBgq]{3})[\s.,;:]+([0-9OoQDIl|!ZzSsGBgq]{3})[\s.,;:]+([0-9OoQDIl|!ZzSsGBgq]{3})[\s\-–—.,;:/]+([0-9OoQDIl|!ZzSsGBgq]{2})(?![0-9A-Za-z])',
+    );
+    for (final m in groupedRe.allMatches(snippet)) {
+      final String rawJoined =
+          '${m.group(1)!}${m.group(2)!}${m.group(3)!}${m.group(4)!}';
+      if (_countAsciiDigits(rawJoined) < minRawDigits) continue;
+      final String repaired = _repairNumericOcrChars(rawJoined);
+      if (RegExp(r'^\d{11}$').hasMatch(repaired) &&
+          DocumentOcrAndLivenessService.isValidCpfMod11(repaired)) {
+        return repaired;
+      }
+    }
+
+    // 2. Fallback para dígitos contíguos ou parcialmente separados sem pontos completos
+    if (allowCompact11) {
+      final RegExp compactRe = RegExp(
+        r'(?<!\d)([0-9OoQDIl|!ZzSsGBgq]{3}\.?[0-9OoQDIl|!ZzSsGBgq]{3}\.?[0-9OoQDIl|!ZzSsGBgq]{3}[\-–—\s]?[0-9OoQDIl|!ZzSsGBgq]{2})(?!\d)',
+      );
+      for (final m in compactRe.allMatches(snippet)) {
+        final String token = m.group(1)!;
+        final String stripped = token.replaceAll(RegExp(r'[\s.\-–—]'), '');
+        if (stripped.length != 11 || _countAsciiDigits(stripped) < 10) continue;
+        final String repaired = _repairNumericOcrChars(stripped);
+        if (RegExp(r'^\d{11}$').hasMatch(repaired) &&
+            DocumentOcrAndLivenessService.isValidCpfMod11(repaired)) {
+          return repaired;
+        }
+      }
+    }
+    return null;
+  }
+
   static String? _extractValidCpfMod11({
     required String frontText,
     required String backText,
     required String qrText,
+    List<OcrTextLineBox> frontLines = const <OcrTextLineBox>[],
+    List<OcrTextLineBox> backLines = const <OcrTextLineBox>[],
   }) {
     final List<String> sources = <String>[frontText, backText, qrText];
-    final RegExp cpfLabeled = RegExp(
-      r'(?:4D\s*)?CPF[^\d\n]{0,18}(\d{3}\.?\d{3}\.?\d{3}[\-\s]?\d{2})',
+    final RegExp cpfLabelRe = RegExp(
+      r'(?:^|\b)(?:4\s*D\s*)?C\s*\.?\s*P\s*\.?\s*F\b',
       caseSensitive: false,
     );
-    final RegExp cpfNextLine = RegExp(
-      r'(?:^|\n)\s*(?:4D\s*)?CPF\s*[:\-]?\s*\n\s*(\d{3}\.?\d{3}\.?\d{3}[\-\s]?\d{2})',
-      caseSensitive: false,
-    );
-    final RegExp cpfFormatted = RegExp(r'\b(\d{3}\.\d{3}\.\d{3}-\d{2})\b');
-    final RegExp cpfAny11 = RegExp(r'(?<!\d)(\d{3}\.?\d{3}\.?\d{3}[\-\s]?\d{2})(?!\d)');
 
-    // 1. Prioridade máxima: explicitamente rotulado com CPF ou 4d CPF
+    // 1. Prioridade máxima: explicitamente rotulado com CPF ou 4d CPF (mesma linha ou até 2 linhas abaixo)
     for (final src in sources) {
       if (src.trim().isEmpty) continue;
-      for (final regex in <RegExp>[cpfLabeled, cpfNextLine]) {
-        for (final m in regex.allMatches(src)) {
-          final String d = DocumentOcrAndLivenessService.digitsOnly(m.group(1) ?? '');
-          if (DocumentOcrAndLivenessService.isValidCpfMod11(d)) {
-            return d;
+      final List<String> lines = src
+          .split(RegExp(r'[\r\n]+'))
+          .map((l) => l.trim())
+          .where((l) => l.isNotEmpty)
+          .toList(growable: false);
+      for (int i = 0; i < lines.length; i++) {
+        final String up = _toAsciiUpper(lines[i]);
+        if (!cpfLabelRe.hasMatch(up)) continue;
+
+        final String? sameLine = _extractFirstValidMod11FromSnippet(
+          lines[i],
+          allowCompact11: true,
+        );
+        if (sameLine != null) return sameLine;
+
+        for (int off = 1; off <= 2 && (i + off) < lines.length; off++) {
+          final String nextLine = lines[i + off];
+          final String nextUp = _toAsciiUpper(nextLine);
+          if (nextUp.contains('FILIACAO') || nextUp.contains('ASSINATURA')) {
+            break;
+          }
+          final String? nextHit = _extractFirstValidMod11FromSnippet(
+            nextLine,
+            allowCompact11: true,
+          );
+          if (nextHit != null) return nextHit;
+        }
+      }
+    }
+
+    // 2. Prioridade 2: Âncora Espacial 2D (BoundingBox do ML Kit abaixo/direita de "CPF" / "4d CPF")
+    final List<OcrTextLineBox> allGeoLines = <OcrTextLineBox>[
+      ...frontLines,
+      ...backLines,
+    ];
+    if (allGeoLines.isNotEmpty) {
+      final List<OcrTextLineBox> cpfAnchors = allGeoLines.where((l) {
+        final String up = _toAsciiUpper(l.text);
+        return cpfLabelRe.hasMatch(up) || RegExp(r'^4\s*D\b').hasMatch(up);
+      }).toList(growable: false);
+
+      String? bestSpatialCpf;
+      double bestSpatialDist = double.infinity;
+
+      for (final anchor in cpfAnchors) {
+        final double anchorH = math.max(anchor.normHeight, 0.018);
+        for (final cand in allGeoLines) {
+          final double dyBelow = cand.normTop - anchor.normBottom;
+          final bool inBelowBand =
+              dyBelow >= -0.35 * anchorH && dyBelow <= 3.6 * anchorH;
+          final bool xAlignedBelow =
+              cand.normCenterX >= anchor.normLeft - 0.14 &&
+              cand.normCenterX <= anchor.normRight + 0.22;
+          final double dySameLine = (cand.normCenterY - anchor.normCenterY).abs();
+          final bool inRightBand =
+              dySameLine <= 0.90 * anchorH &&
+              cand.normLeft >= anchor.normRight - 0.03 &&
+              cand.normLeft <= anchor.normRight + 0.35;
+          if (!identical(cand, anchor) &&
+              !((inBelowBand && xAlignedBelow) || inRightBand)) {
+            continue;
+          }
+
+          final String? hit = _extractFirstValidMod11FromSnippet(
+            cand.text,
+            allowCompact11: true,
+          );
+          if (hit == null) continue;
+
+          final double dist = identical(cand, anchor)
+              ? 0.0
+              : ((cand.normCenterX - anchor.normCenterX).abs() * 0.85) +
+                  (math.max(0.0, inBelowBand ? dyBelow : dySameLine) * 1.4);
+          if (dist < bestSpatialDist) {
+            bestSpatialDist = dist;
+            bestSpatialCpf = hit;
           }
         }
       }
+      if (bestSpatialCpf != null) return bestSpatialCpf;
     }
 
-    // 2. Segunda prioridade: CPF formatado `###.###.###-##`
+    // 3. Prioridade 3: CPF formatado/agrupado `###.###.###-##` (tolerando , / espaço / – e reparo OCR)
     for (final src in sources) {
       if (src.trim().isEmpty) continue;
-      for (final m in cpfFormatted.allMatches(src)) {
-        final String d = DocumentOcrAndLivenessService.digitsOnly(m.group(1) ?? '');
-        if (DocumentOcrAndLivenessService.isValidCpfMod11(d)) {
-          return d;
-        }
-      }
+      final String? hit = _extractFirstValidMod11FromSnippet(
+        src,
+        allowCompact11: false,
+      );
+      if (hit != null) return hit;
     }
 
-    // 3. Terceira prioridade: qualquer sequência de 11 dígitos válida Mod-11 fora de linhas de registro/segurança
+    // 4. Prioridade 4: qualquer sequência de 11 dígitos válida Mod-11 fora de linhas de registro/segurança
     for (final src in sources) {
       if (src.trim().isEmpty) continue;
       for (final rawLine in src.split(RegExp(r'[\r\n]+'))) {
         final String up = _toAsciiUpper(rawLine);
         if (up.contains('REGISTRO') && !up.contains('CPF')) continue;
         if (up.contains('SEGURANCA') && !up.contains('CPF')) continue;
-        for (final m in cpfAny11.allMatches(rawLine)) {
-          final String d = DocumentOcrAndLivenessService.digitsOnly(m.group(1) ?? '');
-          if (DocumentOcrAndLivenessService.isValidCpfMod11(d)) {
-            return d;
-          }
-        }
+        if (up.contains('RENACH') && !up.contains('CPF')) continue;
+        final String? hit = _extractFirstValidMod11FromSnippet(
+          rawLine,
+          allowCompact11: true,
+        );
+        if (hit != null) return hit;
       }
     }
 
@@ -535,9 +752,9 @@ class BrazilianDocumentOcrParser {
   }
 
   static String? _extractRenach(String asciiUpper) {
-    final RegExp renachRegex = RegExp(r'\b([A-Z]{2}\d{9})\b');
+    final RegExp renachRegex = RegExp(r'\b([A-Z]{2})[\s\-]?(\d{9})\b');
     for (final m in renachRegex.allMatches(asciiUpper)) {
-      final String candidate = m.group(1)!;
+      final String candidate = '${m.group(1)!}${m.group(2)!}';
       if (DocumentOcrAndLivenessService.isValidCnhRenach(candidate)) {
         return candidate;
       }
@@ -551,6 +768,8 @@ class BrazilianDocumentOcrParser {
     required OfficialDocumentType docType,
     required String? cpfDigits,
     required List<String> mrzLines,
+    List<OcrTextLineBox> frontLines = const <OcrTextLineBox>[],
+    List<OcrTextLineBox> backLines = const <OcrTextLineBox>[],
   }) {
     if (docType == OfficialDocumentType.cpf && cpfDigits != null) {
       return DocumentOcrAndLivenessService.formatCpf(cpfDigits);
@@ -558,28 +777,65 @@ class BrazilianDocumentOcrParser {
 
     final List<RegExp> patterns = <RegExp>[
       RegExp(
-        r'(?:N[º°O.]?\s*REGISTRO|5\s*N?[º°O.]?\s*REGISTRO|REGISTRO)\s*[:\-]?\s*([0-9]{9,12})',
+        r'(?:5\s*)?(?:N\s*[º°Oo.]?\s*REGISTRO|REGISTRO)\s*[:\-]?\s*([0-9OoIl|]{9,12})',
         caseSensitive: false,
       ),
       RegExp(
-        r'(?:RG|REGISTRO\s+GERAL|DOC\.?\s*IDENTIDADE|4C\s*DOC\.?\s*IDENTIDADE|CNH|DOC)\s*[:\-]\s*([0-9A-Z.\-]{5,18})',
+        r'(?:RG|REGISTRO\s+GERAL|DOC\.?\s*IDENTIDADE|4\s*C\s*DOC\.?\s*IDENTIDADE|CNH|DOC)\s*[:\-]?\s*([0-9][0-9A-Z.\-]{4,17})',
         caseSensitive: false,
       ),
     ];
 
     for (final regex in patterns) {
       for (final m in regex.allMatches(combinedRaw)) {
-        final String candidate = (m.group(1) ?? '').trim();
-        final String digits = DocumentOcrAndLivenessService.digitsOnly(candidate);
-        if (candidate.length >= 5 &&
+        final String rawCand = (m.group(1) ?? '').trim();
+        final String cand = RegExp(r'^[0-9OoIl|]{9,12}$').hasMatch(rawCand)
+            ? _repairNumericOcrChars(rawCand)
+            : rawCand;
+        final String digits = DocumentOcrAndLivenessService.digitsOnly(cand);
+        if (cand.length >= 5 &&
             digits.length >= 5 &&
             (cpfDigits == null || digits != cpfDigits)) {
-          return candidate;
+          return cand;
         }
       }
     }
 
-    // Checa linha seguinte após rótulo "Nº REGISTRO" ou "REGISTRO GERAL"
+    // Busca espacial 2D abaixo de "5 Nº REGISTRO" / "DOC. IDENTIDADE"
+    final List<OcrTextLineBox> allGeo = <OcrTextLineBox>[
+      ...frontLines,
+      ...backLines,
+    ];
+    for (final anchor in allGeo) {
+      final String up = _toAsciiUpper(anchor.text);
+      if (!(up.contains('REGISTRO') ||
+          up.contains('DOC. IDENTIDADE') ||
+          up.contains('DOC IDENTIDADE'))) {
+        continue;
+      }
+      final double anchorH = math.max(anchor.normHeight, 0.018);
+      for (final cand in allGeo) {
+        if (identical(cand, anchor)) continue;
+        final double dy = cand.normTop - anchor.normBottom;
+        if (dy < -0.3 * anchorH || dy > 3.2 * anchorH) continue;
+        if (cand.normCenterX < anchor.normLeft - 0.14 ||
+            cand.normCenterX > anchor.normRight + 0.25) {
+          continue;
+        }
+        final RegExpMatch? nm =
+            RegExp(r'\b([0-9A-Z]{0,3}[0-9][0-9A-Z.\-]{4,16})\b')
+                .firstMatch(cand.text.trim());
+        if (nm != null) {
+          final String val = nm.group(1)!;
+          final String d = DocumentOcrAndLivenessService.digitsOnly(val);
+          if (d.length >= 5 && (cpfDigits == null || d != cpfDigits)) {
+            return val;
+          }
+        }
+      }
+    }
+
+    // Checa até 2 linhas seguintes após rótulo "Nº REGISTRO" ou "REGISTRO GERAL"
     final List<String> lines = combinedRaw
         .split(RegExp(r'[\r\n]+'))
         .map((l) => l.trim())
@@ -591,13 +847,16 @@ class BrazilianDocumentOcrParser {
           up == 'RG' ||
           up.contains('DOC. IDENTIDADE') ||
           up.contains('DOC IDENTIDADE')) {
-        final RegExpMatch? numMatch =
-            RegExp(r'\b([0-9][0-9A-Z.\-]{4,16})\b').firstMatch(lines[i + 1]);
-        if (numMatch != null) {
-          final String cand = numMatch.group(1)!;
-          final String d = DocumentOcrAndLivenessService.digitsOnly(cand);
-          if (d.length >= 5 && (cpfDigits == null || d != cpfDigits)) {
-            return cand;
+        for (int off = 1; off <= 2 && (i + off) < lines.length; off++) {
+          final RegExpMatch? numMatch = RegExp(
+            r'\b([0-9][0-9A-Z.\-]{4,16})\b',
+          ).firstMatch(lines[i + off]);
+          if (numMatch != null) {
+            final String cand = numMatch.group(1)!;
+            final String d = DocumentOcrAndLivenessService.digitsOnly(cand);
+            if (d.length >= 5 && (cpfDigits == null || d != cpfDigits)) {
+              return cand;
+            }
           }
         }
       }
@@ -640,28 +899,236 @@ class BrazilianDocumentOcrParser {
     return null;
   }
 
+  static bool _isNameLabelLine(String upperAscii) {
+    if (upperAscii.contains('PAI') ||
+        upperAscii.contains('MAE') ||
+        upperAscii.contains('SOCIAL') ||
+        upperAscii.contains('EMPRESA')) {
+      return false;
+    }
+    final String normalized = upperAscii
+        .replaceAll('N0ME', 'NOME')
+        .replaceAll('MOME', 'NOME')
+        .replaceAll('NOMF', 'NOME')
+        .replaceAll('SOBREN0ME', 'SOBRENOME')
+        .replaceAll('SOBRENOMF', 'SOBRENOME');
+    return RegExp(
+      r'^(?:(?:2\s*[E&/\-]?\s*1|1\s*[E&/\-]?\s*2|2)\s*[\.\-\s]*)?NOME(?:\s+E\s+SOBRENOME|\s+COMPLETO|\s+CIVIL)?(?:\s*[/|]\s*(?:FULL\s+)?(?:NAME|NOMBRE|NOME))?(?:\s+BRA)?\s*[:\-]?$',
+    ).hasMatch(normalized.trim());
+  }
+
+  /// Detecta rótulos de Data/Local de Nascimento sem rejeitar cidadãos cujo
+  /// sobrenome civil seja "NASCIMENTO" ou "DO NASCIMENTO".
+  static bool _isBirthLabelBoundary(String upperAscii) {
+    final String t = upperAscii.trim();
+    if (t == 'NASCIMENTO' || t == 'NASCIMENTO:') return true;
+    if (!t.contains('NASCIMENTO')) return false;
+    return RegExp(
+          r'\b(DATA|DT|LOCAL|UF|MUNICIPIO|PAIS|NATURALIDADE|NASC)\b',
+        ).hasMatch(t) ||
+        RegExp(r'^3\s*[\.\-\s]').hasMatch(t) ||
+        t.contains(':');
+  }
+
+  static bool _isFieldSectionBoundary(String upperAscii) {
+    return upperAscii.contains('CPF') ||
+        upperAscii.contains('FILIACAO') ||
+        upperAscii.contains('DATA NASC') ||
+        _isBirthLabelBoundary(upperAscii) ||
+        upperAscii.contains('3 DATA') ||
+        upperAscii.contains('4A ') ||
+        upperAscii.contains('4B ') ||
+        upperAscii.contains('4C ') ||
+        upperAscii.contains('4D ') ||
+        upperAscii.contains('DOC. IDENTIDADE') ||
+        upperAscii.contains('DOC IDENTIDADE') ||
+        upperAscii.contains('REGISTRO') ||
+        upperAscii.contains('VALIDADE') ||
+        upperAscii.contains('EMISSAO') ||
+        upperAscii.contains('CATEGORIA') ||
+        upperAscii.contains('ASSINATURA') ||
+        upperAscii.contains('OBSERVACOES');
+  }
+
+  static bool _isNonNameHeaderOrNoiseLine(String upperAscii) {
+    return upperAscii == 'BRA' ||
+        upperAscii == '1' ||
+        upperAscii == '2' ||
+        upperAscii.contains('DRIVER LICENSE') ||
+        upperAscii.contains('PERMISO DE CONDUCCION') ||
+        upperAscii.contains('PROIBIDO PLASTIFICAR') ||
+        upperAscii.contains('VALIDA EM TODO') ||
+        upperAscii.contains('TERRITORIO NACIONAL') ||
+        upperAscii.contains('CARTEIRA NACIONAL') ||
+        upperAscii.contains('REPUBLICA FEDERATIVA') ||
+        upperAscii.contains('MINISTERIO') ||
+        upperAscii.contains('SENATRAN') ||
+        upperAscii.contains('DENATRAN') ||
+        upperAscii.contains('CONTRAN');
+  }
+
+  static bool _looksLikeCityUfOrDateLine(String rawLine) {
+    final String up = _toAsciiUpper(rawLine).trim();
+    if (up.isEmpty) return false;
+    if (RegExp(r'\d').hasMatch(up)) return true;
+    if (up.contains('/')) return true;
+    final RegExp trailingUf = RegExp(r'(?:,|/|-|\s)\s*([A-Z]{2})$');
+    final RegExpMatch? m = trailingUf.firstMatch(up);
+    if (m != null && _ufCodes.contains(m.group(1)!)) {
+      return true;
+    }
+    return false;
+  }
+
+  static String? _tryExtendWrappedName(String baseClean, List<String> lines, int nextIdx) {
+    if (nextIdx >= lines.length) return baseClean;
+    final String rawNext = lines[nextIdx].trim();
+    if (rawNext.isEmpty || _looksLikeCityUfOrDateLine(rawNext)) return baseClean;
+    final String nextUp = _toAsciiUpper(rawNext);
+    if (_isFieldSectionBoundary(nextUp) ||
+        _isNonNameHeaderOrNoiseLine(nextUp) ||
+        _isNameLabelLine(nextUp)) {
+      return baseClean;
+    }
+    final String nextClean = _cleanNameCandidate(rawNext);
+    if (nextClean.length < 3 || _containsNonNameKeyword(nextClean)) {
+      return baseClean;
+    }
+    final List<String> nextWords = nextClean
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList(growable: false);
+    if (nextWords.isEmpty || nextWords.length > 4) return baseClean;
+    final String combined = '$baseClean $nextClean'.trim();
+    return _isPlausibleCivilName(combined) ? combined : baseClean;
+  }
+
   static String? _extractCivilFullName({
     required String frontText,
     required String backText,
     required List<String> mrzLines,
+    List<OcrTextLineBox> frontLines = const <OcrTextLineBox>[],
+    List<OcrTextLineBox> backLines = const <OcrTextLineBox>[],
+    OfficialDocumentType docType = OfficialDocumentType.cnh,
+    String? typedFullNameHint,
   }) {
     final List<String> sources = <String>[frontText, backText];
 
-    // 1. Mesmo linha: "NOME: FULANO DE TAL", "2 e 1 NOME E SOBRENOME: FULANO DE TAL"
-    final RegExp sameLine = RegExp(
-      r'(?:^|\n)\s*(?:2\s*E\s*1\s*)?NOME(?:\s+E\s+SOBRENOME|\s+COMPLETO|\s+CIVIL)?\s*[:\-]\s*([A-ZÀ-Ÿa-zà-ÿ\s]{5,80})',
+    // 1. Mesma linha: com ou sem ":" / "-" (ex.: "NOME: FULANO DE TAL",
+    //    "NOME FULANO DE TAL", "2 e 1 NOME E SOBRENOME WAGNER OLIVEIRA CLAUDIANO")
+    final RegExp sameLineColon = RegExp(
+      r'(?:^|\n)[ \t]*(?:(?:2[ \t]*[E&/\-]?[ \t]*1|1[ \t]*[E&/\-]?[ \t]*2)[ \t]*[\.\-]?[ \t]*)?(?:[NM][O0]M[EF])(?:[ \t]+E[ \t]+SOBREN[O0]M[EF]|[ \t]+COMPLETO|[ \t]+CIVIL)?(?:[ \t]*[/|][ \t]*(?:NAME|NOMBRE|NOME))?[ \t]*[:\-][ \t]*([^\r\n]{5,80})',
       caseSensitive: false,
     );
+    final RegExp sameLineSpace = RegExp(
+      r"(?:^|\n)[ \t]*(?:(?:2[ \t]*[E&/\-]?[ \t]*1|1[ \t]*[E&/\-]?[ \t]*2)[ \t]*[\.\-]?[ \t]*)?(?:[NM][O0]M[EF])(?:[ \t]+E[ \t]+SOBREN[O0]M[EF]|[ \t]+COMPLETO|[ \t]+CIVIL)(?:[ \t]*[/|][ \t]*(?:NAME|NOMBRE|NOME))?[ \t]+([A-ZÀ-Ÿa-zà-ÿ][A-ZÀ-Ÿa-zà-ÿ \t']{4,80})(?=\r?$|\n)",
+      caseSensitive: false,
+    );
+    final RegExp plainNomeSpace = RegExp(
+      r'(?:^|\n)[ \t]*(?:(?:2[ \t]*[E&/\-]?[ \t]*1|1[ \t]*[E&/\-]?[ \t]*2)[ \t]*[\.\-]?[ \t]*)?(?:[NM][O0]M[EF])[ \t]+([A-ZÀ-Ÿ]{2,}(?:[ \t]+[A-ZÀ-Ÿ]{2,}){1,7})[ \t]*(?=\r?$|\n)',
+    );
     for (final src in sources) {
-      for (final m in sameLine.allMatches(src)) {
-        final String cand = _cleanNameCandidate(m.group(1) ?? '');
-        if (_isPlausibleCivilName(cand)) {
-          return cand;
+      for (final re in <RegExp>[sameLineColon, sameLineSpace, plainNomeSpace]) {
+        for (final m in re.allMatches(src)) {
+          final String matchLine = _toAsciiUpper(m.group(0) ?? '');
+          if (matchLine.contains('PAI') ||
+              matchLine.contains('MAE') ||
+              matchLine.contains('SOCIAL')) {
+            continue;
+          }
+          final String rawGrp = m.group(1) ?? '';
+          if (RegExp(r'\d').hasMatch(rawGrp)) continue;
+          final String cand = _cleanNameCandidate(rawGrp);
+          if (_isPlausibleCivilName(cand)) {
+            return cand;
+          }
         }
       }
     }
 
-    // 2. Próxima linha após rótulo "NOME" / "2 e 1 NOME E SOBRENOME"
+    // 2. Âncora Espacial 2D (frontLines / backLines): encontra o valor logo abaixo
+    //    ou à direita da caixa do rótulo "NOME" / "2 e 1 NOME E SOBRENOME"
+    for (final geoLines in <List<OcrTextLineBox>>[frontLines, backLines]) {
+      if (geoLines.isEmpty) continue;
+      final List<OcrTextLineBox> anchors = geoLines
+          .where((l) => _isNameLabelLine(_toAsciiUpper(l.text)))
+          .toList(growable: false);
+      if (anchors.isEmpty) continue;
+
+      final List<OcrTextLineBox> sorted = List<OcrTextLineBox>.from(geoLines)
+        ..sort((a, b) => a.normTop.compareTo(b.normTop));
+
+      for (final anchor in anchors) {
+        final double anchorH = math.max(anchor.normHeight, 0.018);
+        OcrTextLineBox? bestBox;
+        double bestDist = double.infinity;
+
+        for (final cand in sorted) {
+          if (identical(cand, anchor)) continue;
+          if (_looksLikeCityUfOrDateLine(cand.text)) continue;
+          final String up = _toAsciiUpper(cand.text);
+          if (_isFieldSectionBoundary(up) ||
+              _isNonNameHeaderOrNoiseLine(up) ||
+              _isNameLabelLine(up)) {
+            continue;
+          }
+          final String clean = _cleanNameCandidate(cand.text);
+          if (!_isPlausibleCivilName(clean)) continue;
+
+          final double dyBelow = cand.normTop - anchor.normBottom;
+          final bool inBelow =
+              dyBelow >= -0.35 * anchorH && dyBelow <= 3.8 * anchorH;
+          final bool xAligned =
+              cand.normLeft <= anchor.normRight + 0.35 &&
+              cand.normRight >= anchor.normLeft - 0.15;
+          final double dySame = (cand.normCenterY - anchor.normCenterY).abs();
+          final bool inRight =
+              dySame <= 0.90 * anchorH &&
+              cand.normLeft >= anchor.normRight - 0.03;
+          if (!((inBelow && xAligned) || inRight)) continue;
+
+          final double dist = inBelow
+              ? (math.max(0.0, dyBelow) * 1.4) +
+                  ((cand.normLeft - anchor.normLeft).abs() * 0.5)
+              : (dySame + (cand.normLeft - anchor.normRight).abs());
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestBox = cand;
+          }
+        }
+
+        if (bestBox != null) {
+          String resolved = _cleanNameCandidate(bestBox.text);
+          // Verifica possível 2ª linha de sobrenome quebrado logo abaixo
+          for (final next in sorted) {
+            if (identical(next, bestBox)) continue;
+            final double dyNext = next.normTop - bestBox.normBottom;
+            final double boxH = math.max(bestBox.normHeight, 0.016);
+            if (dyNext >= -0.2 * boxH &&
+                dyNext <= 1.6 * boxH &&
+                (next.normLeft - bestBox.normLeft).abs() <= 0.16 &&
+                !_looksLikeCityUfOrDateLine(next.text)) {
+              final String nextUp = _toAsciiUpper(next.text);
+              if (!_isFieldSectionBoundary(nextUp) &&
+                  !_isNonNameHeaderOrNoiseLine(nextUp) &&
+                  !_isNameLabelLine(nextUp)) {
+                final String nextClean = _cleanNameCandidate(next.text);
+                if (nextClean.length >= 3 && !_containsNonNameKeyword(nextClean)) {
+                  final String combined = '$resolved $nextClean'.trim();
+                  if (_isPlausibleCivilName(combined)) {
+                    resolved = combined;
+                  }
+                }
+              }
+              break;
+            }
+          }
+          return resolved;
+        }
+      }
+    }
+
+    // 3. Próximas 1..3 linhas após rótulo "NOME" / "2 e 1 NOME E SOBRENOME"
     for (final src in sources) {
       final List<String> lines = src
           .split(RegExp(r'[\r\n]+'))
@@ -691,13 +1158,20 @@ class BrazilianDocumentOcrParser {
           }
         }
 
-        final bool isNameLabel =
-            RegExp(r'^(?:2\s*E\s*1\s*)?NOME(?:\s+E\s+SOBRENOME|\s+COMPLETO|\s+CIVIL)?\s*[:\-]?$')
-                .hasMatch(up);
-        if (isNameLabel && i + 1 < lines.length) {
-          final String cand = _cleanNameCandidate(lines[i + 1]);
-          if (_isPlausibleCivilName(cand)) {
-            return cand;
+        if (_isNameLabelLine(up)) {
+          for (int off = 1; off <= 3 && (i + off) < lines.length; off++) {
+            final String nextRaw = lines[i + off];
+            final String nextUp = _toAsciiUpper(nextRaw);
+            if (_isFieldSectionBoundary(nextUp)) break;
+            if (_isNonNameHeaderOrNoiseLine(nextUp) ||
+                _isNameLabelLine(nextUp) ||
+                _looksLikeCityUfOrDateLine(nextRaw)) {
+              continue;
+            }
+            final String cand = _cleanNameCandidate(nextRaw);
+            if (_isPlausibleCivilName(cand)) {
+              return _tryExtendWrappedName(cand, lines, i + off + 1);
+            }
           }
         }
       }
@@ -710,7 +1184,7 @@ class BrazilianDocumentOcrParser {
       }
     }
 
-    // 3. Fallback via MRZ TD1 linha 3 ("CLAUDIANO<<WAGNER<OLIVEIRA<<<<")
+    // 4. Fallback via MRZ TD1 linha 3 ("CLAUDIANO<<WAGNER<OLIVEIRA<<<<")
     if (mrzLines.length == 3 && mrzLines[2].contains('<<')) {
       final List<String> parts = mrzLines[2].split('<<');
       if (parts.length >= 2) {
@@ -724,16 +1198,136 @@ class BrazilianDocumentOcrParser {
       }
     }
 
+    // 5. Fallback Estrutural da Zona Superior (CNH / CIN / RG):
+    //    Quando o rótulo minúsculo "2 e 1 NOME E SOBRENOME" ou "NOME" foi omitido
+    //    ou corrompido pelo OCR sobre o fundo guilloché, mas o cabeçalho oficial
+    //    está presente e o nome impresso em CAIXA ALTA aparece na metade superior
+    //    (sempre ACIMA de FILIAÇÃO/PAI/MÃE, sem dígitos e sem palavras-chave).
+    if (docType != OfficialDocumentType.cpf && frontText.trim().isNotEmpty) {
+      final String frontUpper = _toAsciiUpper(frontText);
+      final bool hasFrontHeader = _hasOfficialBrazilianHeader(
+        asciiUpper: frontUpper,
+        mrzValid: false,
+        hasQr: false,
+      );
+      if (hasFrontHeader) {
+        final List<String> orderedFrontLines = frontLines.isNotEmpty
+            ? (List<OcrTextLineBox>.from(frontLines)
+                  ..sort((a, b) => a.normTop.compareTo(b.normTop)))
+                .where((l) => l.normTop <= 0.60)
+                .map((l) => l.text.trim())
+                .where((t) => t.isNotEmpty)
+                .toList(growable: false)
+            : frontText
+                .split(RegExp(r'[\r\n]+'))
+                .map((l) => l.trim())
+                .where((l) => l.isNotEmpty)
+                .toList(growable: false);
+
+        final List<String> upperZoneCandidates = <String>[];
+        bool seenHeader = false;
+        bool prevWasNonNamePlaceLabel = false;
+
+        for (int idx = 0; idx < orderedFrontLines.length; idx++) {
+          final String rawLine = orderedFrontLines[idx];
+          final String up = _toAsciiUpper(rawLine);
+          if (up.contains('FILIACAO') ||
+              up.startsWith('PAI') ||
+              up.startsWith('MAE') ||
+              up.contains('OBSERVACOES') ||
+              up.contains('ASSINATURA')) {
+            break;
+          }
+          // Na CNH/CIN/RG o nome civil fica sempre acima de CPF / Data de Nascimento
+          if (upperZoneCandidates.isNotEmpty &&
+              (up.contains('CPF') ||
+                  up.contains('DATA NASC') ||
+                  up.contains('4A ') ||
+                  up.contains('4D '))) {
+            break;
+          }
+          if (_isNonNameHeaderOrNoiseLine(up) ||
+              up.contains('IDENTIDADE') ||
+              up.contains('HABILITACAO')) {
+            seenHeader = true;
+            prevWasNonNamePlaceLabel = false;
+            continue;
+          }
+          if (up.contains('LOCAL') ||
+              up.contains('NATURALIDADE') ||
+              up.contains('ORGAO') ||
+              up.contains('EMISSOR') ||
+              up.contains('EXPEDIDOR') ||
+              up.contains('DOC.')) {
+            prevWasNonNamePlaceLabel = true;
+            continue;
+          }
+          if (prevWasNonNamePlaceLabel) {
+            prevWasNonNamePlaceLabel = false;
+            continue;
+          }
+          if (!seenHeader) continue;
+          if (_looksLikeCityUfOrDateLine(rawLine)) continue;
+          if (_isFieldSectionBoundary(up)) continue;
+
+          // Exige formato civil impresso (palavras iniciadas em maiúscula no texto bruto).
+          final int titleOrUpperWords = RegExp(r'\b[A-ZÀ-Ÿ][A-Za-zÀ-ÿ]{1,}\b')
+              .allMatches(rawLine)
+              .length;
+          if (titleOrUpperWords < 1) continue;
+
+          final String cand = _cleanNameCandidate(rawLine);
+          if (cand.isEmpty || _containsNonNameKeyword(cand)) continue;
+
+          if (_isPlausibleCivilName(cand)) {
+            final String extended =
+                _tryExtendWrappedName(cand, orderedFrontLines, idx + 1) ?? cand;
+            upperZoneCandidates.add(extended);
+          } else if (titleOrUpperWords == 1 && idx + 1 < orderedFrontLines.length) {
+            final String? mergedWrap =
+                _tryExtendWrappedName(cand, orderedFrontLines, idx + 1);
+            if (mergedWrap != null && mergedWrap != cand) {
+              upperZoneCandidates.add(mergedWrap);
+            }
+          }
+        }
+
+        if (upperZoneCandidates.isNotEmpty) {
+          if (typedFullNameHint != null && typedFullNameHint.trim().isNotEmpty) {
+            String? bestHintMatch;
+            double bestHintScore = 0.0;
+            for (final c in upperZoneCandidates) {
+              final double sim =
+                  DocumentOcrAndLivenessService.computeCivilNameCompatibility(
+                typedFullNameHint,
+                c,
+              );
+              if (sim >= 0.80 && sim > bestHintScore) {
+                bestHintScore = sim;
+                bestHintMatch = c;
+              }
+            }
+            if (bestHintMatch != null) return bestHintMatch;
+          }
+          return upperZoneCandidates.first;
+        }
+      }
+    }
+
     return null;
   }
 
   static String _cleanNameCandidate(String raw) {
     final String firstLine = raw.split(RegExp(r'[\r\n]')).first;
-    final String stripped = firstLine
+    String stripped = firstLine
         .replaceAll(RegExp(r"[^A-Za-zÀ-ÿ\s']"), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim()
         .toUpperCase();
+    // Remove badge "BRA" da CNH 2022 caso colada no final da linha do nome
+    if (stripped.endsWith(' BRA') && stripped.split(' ').length >= 3) {
+      stripped = stripped.substring(0, stripped.length - 4).trim();
+    }
     return stripped;
   }
 
@@ -743,11 +1337,32 @@ class BrazilianDocumentOcrParser {
         .where((t) => t.isNotEmpty)
         .toList(growable: false);
     if (tokens.isEmpty) return true;
-    int badHits = 0;
+    final Set<String> tokenSet = tokens.toSet();
+
     for (final t in tokens) {
-      if (_nonNameKeywords.contains(t)) badHits++;
+      if (_nonNameKeywords.contains(t)) return true;
     }
-    return badHits > 0;
+
+    // "NASCIMENTO" e "BRASIL" são sobrenomes brasileiros reais, mas rejeitamos
+    // quando compõem rótulos/cabeçalhos ("DATA NASCIMENTO", "REPUBLICA ... BRASIL").
+    if (tokenSet.contains('NASCIMENTO')) {
+      const Set<String> birthLabelCtx = <String>{
+        'DATA', 'DT', 'LOCAL', 'UF', 'MUNICIPIO', 'PAIS', 'NATURALIDADE',
+      };
+      if (tokens.any(birthLabelCtx.contains) || tokens.length < 2) {
+        return true;
+      }
+    }
+    if (tokenSet.contains('BRASIL')) {
+      const Set<String> headerBrasilCtx = <String>{
+        'REPUBLICA', 'FEDERATIVA', 'GOVERNO', 'RECEITA', 'MINISTERIO',
+        'CARTEIRA', 'IDENTIDADE', 'TERRITORIO', 'ORDEM', 'PROGRESSO', 'BANCO',
+      };
+      if (tokens.any(headerBrasilCtx.contains) || tokens.length < 2) {
+        return true;
+      }
+    }
+    return false;
   }
 
   static bool _isPlausibleCivilName(String cleanUpper) {
@@ -756,9 +1371,14 @@ class BrazilianDocumentOcrParser {
     }
     if (RegExp(r'\d').hasMatch(cleanUpper)) return false;
     if (_containsNonNameKeyword(cleanUpper)) return false;
-    final List<String> words = cleanUpper.split(RegExp(r'\s+'));
+    final List<String> words = cleanUpper
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList(growable: false);
     if (words.length < 2 || words.length > 8) return false;
-    return true;
+    const Set<String> stop = <String>{'DE', 'DA', 'DO', 'DOS', 'DAS', 'E'};
+    final int meaningful = words.where((w) => !stop.contains(w) && w.length >= 2).length;
+    return meaningful >= 2;
   }
 
   /// Extração cirúrgica de Data de Nascimento em 5 prioridades com score de confiança:
@@ -991,7 +1611,7 @@ class BrazilianDocumentOcrParser {
       ...combinedRaw.split(RegExp(r'[\r\n]+')),
     ];
     final RegExp cityUfSuffixRe = RegExp(
-      r'([A-ZÀ-Ÿ][A-ZÀ-Ÿ\s\-\.]{1,36})\s*[/\-]\s*([A-Z]{2})\b',
+      r'([A-ZÀ-Ÿ][A-ZÀ-Ÿ\s\-\.]{2,36})\s*[,/\-\s]+\s*([A-Z]{2})\b',
     );
     for (final rawLine in allStructuralLines) {
       final String trimmed = rawLine.trim();
@@ -1007,9 +1627,11 @@ class BrazilianDocumentOcrParser {
         final String uf = cityMatch.group(2)!;
         final String prefixCity = cityMatch.group(1)!.trim();
         if (_ufCodes.contains(uf) &&
+            prefixCity.replaceAll(RegExp(r'[^A-Z]'), '').length >= 3 &&
             !prefixCity.contains('DETRAN') &&
             !prefixCity.contains('SSP') &&
-            !prefixCity.contains('SENATRAN')) {
+            !prefixCity.contains('SENATRAN') &&
+            !prefixCity.contains('DENATRAN')) {
           return (date: birthDates.first, confidence: 0.97);
         }
       }
@@ -1280,6 +1902,8 @@ class DocumentRealOcrEngine {
   static Future<RawDocumentOcrExtraction> extractRawFromImages({
     required Uint8List frontImageBytes,
     required Uint8List backImageBytes,
+    OfficialDocumentType? expectedDocumentType,
+    String? typedFullNameHint,
     String? rawOcrFrontTextOverride,
     String? rawOcrBackTextOverride,
     List<String>? qrPayloadsOverride,
@@ -1299,6 +1923,8 @@ class DocumentRealOcrEngine {
         await platform_ocr.extractDocumentOcrOnDevice(
       frontImageBytes: frontImageBytes,
       backImageBytes: backImageBytes,
+      expectedDocumentType: expectedDocumentType,
+      typedFullNameHint: typedFullNameHint,
     );
 
     return RawDocumentOcrExtraction(
@@ -1338,6 +1964,8 @@ class DocumentRealOcrEngine {
     final RawDocumentOcrExtraction raw = await extractRawFromImages(
       frontImageBytes: frontImageBytes,
       backImageBytes: backImageBytes,
+      expectedDocumentType: expectedDocumentType,
+      typedFullNameHint: typedFullNameHint,
       rawOcrFrontTextOverride: rawOcrFrontTextOverride,
       rawOcrBackTextOverride: rawOcrBackTextOverride,
       qrPayloadsOverride: qrPayloadsOverride,
@@ -1352,6 +1980,7 @@ class DocumentRealOcrEngine {
       backLines: backLinesOverride ?? raw.backLines,
       sourceEngine: raw.sourceEngine,
       detectedRotationDegrees: raw.frontRotationDegrees,
+      typedFullNameHint: typedFullNameHint,
     );
 
     if (parsed.hasHighConfidenceCoreFields) {
@@ -1385,8 +2014,14 @@ class DocumentRealOcrEngine {
           fallbackType: expectedDocumentType,
           existing: parsed,
         );
-        if (fromEdge != null && fromEdge.hasRequiredIdentityFields) {
-          return fromEdge;
+        if (fromEdge != null) {
+          if (fromEdge.hasRequiredIdentityFields) {
+            return fromEdge;
+          }
+          if (fromEdge.edgeGuidanceMessage != null &&
+              fromEdge.edgeGuidanceMessage!.isNotEmpty) {
+            return fromEdge;
+          }
         }
       } catch (_) {
         // Sem conexão ou Edge indisponível: retorna o resultado local honesto
@@ -1430,9 +2065,8 @@ class DocumentRealOcrEngine {
     final Object? qgObj = resp['quality_gate'];
     final Map<String, dynamic> qg =
         qgObj is Map ? Map<String, dynamic>.from(qgObj) : const <String, dynamic>{};
-    if (qg['is_readable'] == false || resp['ready_for_serpro_and_carbon'] == false) {
-      return null;
-    }
+    final String rawGuidance =
+        (resp['user_friendly_retake_guidance'] ?? '').toString().trim();
 
     final String edgeName = (resp['extracted_full_name'] ?? '').toString().trim();
     final String edgeCpf = DocumentOcrAndLivenessService.digitsOnly(
@@ -1456,7 +2090,63 @@ class DocumentRealOcrEngine {
             ? edgeCpf
             : existing.cpfDigits;
 
-    if (finalName == null || finalCpf == null) return null;
+    // Se a IA declarou ilegível E não extraiu ambos Nome+CPF, preserva apenas
+    // a orientação humana da Edge para diagnosticar ao usuário sem perder erro real.
+    if (qg['is_readable'] == false) {
+      if (rawGuidance.isEmpty) return null;
+      return ParsedBrazilianDocumentOcr(
+        detectedDocumentType: existing.detectedDocumentType,
+        fullName: existing.fullName,
+        cpfDigits: existing.cpfDigits,
+        documentNumber: existing.documentNumber,
+        birthDate: existing.birthDate,
+        birthDateConfidence: existing.birthDateConfidence,
+        issuingAuthority: existing.issuingAuthority,
+        renach: existing.renach,
+        cnhSecurityCode11: existing.cnhSecurityCode11,
+        mrzLines: existing.mrzLines,
+        mrzChecksumValid: existing.mrzChecksumValid,
+        mrzOrQrPresent: existing.mrzOrQrPresent,
+        qrCodeDetected: existing.qrCodeDetected,
+        qrCodeRawPayload: existing.qrCodeRawPayload,
+        officialHeaderDetected: existing.officialHeaderDetected,
+        estimatedConfidence: existing.estimatedConfidence,
+        rawFrontText: existing.rawFrontText,
+        rawBackText: existing.rawBackText,
+        sourceEngine: existing.sourceEngine,
+        detectedRotationDegrees: existing.detectedRotationDegrees,
+        edgeGuidanceMessage: rawGuidance,
+      );
+    }
+
+    if (finalName == null || finalCpf == null) {
+      if (resp['ready_for_serpro_and_carbon'] == false && rawGuidance.isNotEmpty) {
+        return ParsedBrazilianDocumentOcr(
+          detectedDocumentType: existing.detectedDocumentType,
+          fullName: finalName,
+          cpfDigits: finalCpf,
+          documentNumber: existing.documentNumber,
+          birthDate: existing.birthDate,
+          birthDateConfidence: existing.birthDateConfidence,
+          issuingAuthority: existing.issuingAuthority,
+          renach: existing.renach,
+          cnhSecurityCode11: existing.cnhSecurityCode11,
+          mrzLines: existing.mrzLines,
+          mrzChecksumValid: existing.mrzChecksumValid,
+          mrzOrQrPresent: existing.mrzOrQrPresent,
+          qrCodeDetected: existing.qrCodeDetected,
+          qrCodeRawPayload: existing.qrCodeRawPayload,
+          officialHeaderDetected: existing.officialHeaderDetected,
+          estimatedConfidence: existing.estimatedConfidence,
+          rawFrontText: existing.rawFrontText,
+          rawBackText: existing.rawBackText,
+          sourceEngine: 'edge_vision_gate',
+          detectedRotationDegrees: existing.detectedRotationDegrees,
+          edgeGuidanceMessage: rawGuidance,
+        );
+      }
+      return null;
+    }
 
     DateTime? parsedBirth = existing.birthDate;
     double birthConf = existing.birthDateConfidence;
@@ -1477,6 +2167,9 @@ class DocumentRealOcrEngine {
         ? (qg['canonical_rotation_deg'] as num).toInt()
         : existing.detectedRotationDegrees;
 
+    final bool mrzValidFromEdge = resp['mrz_checksums_valid'] == true;
+    final bool mrzExplicitlyInvalid = resp['mrz_checksums_valid'] == false;
+
     return ParsedBrazilianDocumentOcr(
       detectedDocumentType: OfficialDocumentType.fromCode(edgeTypeCode),
       fullName: finalName,
@@ -1489,9 +2182,11 @@ class DocumentRealOcrEngine {
       renach: existing.renach,
       cnhSecurityCode11: existing.cnhSecurityCode11,
       mrzLines: existing.mrzLines,
-      mrzChecksumValid: resp['mrz_checksums_valid'] == true || existing.mrzChecksumValid,
+      mrzChecksumValid: mrzExplicitlyInvalid
+          ? false
+          : (mrzValidFromEdge || existing.mrzChecksumValid),
       mrzOrQrPresent:
-          resp['mrz_checksums_valid'] == true || existing.mrzOrQrPresent,
+          mrzValidFromEdge || existing.mrzOrQrPresent,
       qrCodeDetected: existing.qrCodeDetected,
       qrCodeRawPayload: existing.qrCodeRawPayload,
       officialHeaderDetected: true,
@@ -1500,6 +2195,7 @@ class DocumentRealOcrEngine {
       rawBackText: existing.rawBackText,
       sourceEngine: 'edge_vision_gate',
       detectedRotationDegrees: rot,
+      edgeGuidanceMessage: rawGuidance.isNotEmpty ? rawGuidance : null,
     );
   }
 }

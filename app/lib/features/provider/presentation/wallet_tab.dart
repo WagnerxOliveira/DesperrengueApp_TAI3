@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/models/marketplace_models.dart';
+import '../../../core/models/user_profile.dart';
 import '../../../core/services/job_service.dart';
+import '../../../core/services/profile_service.dart';
 import '../../../core/services/provider_service.dart';
 import '../../../core/state/privacy_mode.dart';
 import '../../../core/ui/design_system/design_system.dart';
@@ -70,11 +72,20 @@ class _WalletTabState extends State<WalletTab> {
       AppSnackbar.show(context, 'Você não tem saldo disponível para transferir.');
       return;
     }
+    UserProfile? myProfile;
+    if (widget.loader == null) {
+      try {
+        myProfile = await ProfileService().fetchCurrent();
+      } catch (_) {}
+    }
+    if (!mounted) return;
     final done = await Navigator.of(context).push<bool>(
       AppRoute(
         builder: (_) => PixWithdrawScreen(
           available: available,
           hasOpenDispute: hasOpenDispute,
+          verifiedCpfHash: myProfile?.cpfHash,
+          verifiedHolderName: myProfile?.displayName,
         ),
       ),
     );

@@ -750,6 +750,15 @@ class _ClientSetupScreenState extends State<ClientSetupScreen> {
           _error = KycHumanFeedbackTranslator.translateError(e);
           _analyzingOcr = false;
         });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scrollController.hasClients) {
+            _scrollController.animateTo(
+              _scrollController.position.maxScrollExtent,
+              duration: AppMotion.d(context, const Duration(milliseconds: 220)),
+              curve: Curves.easeOutCubic,
+            );
+          }
+        });
       }
     }
   }

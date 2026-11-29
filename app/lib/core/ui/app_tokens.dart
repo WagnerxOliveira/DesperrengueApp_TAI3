@@ -97,8 +97,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   /// Cor de sombra. No escuro é transparente: sombra some sobre o fundo escuro.
   final Color shadow;
-  /// Acento do MODO ativo (cliente = laranja, profissional = azul, sem modo =
-  /// marca). Use para PREENCHIMENTO (botões, barras, indicadores).
+  /// Acento do MODO ativo (cliente = Turquesa Guardião, profissional = azul
+  /// marinho, sem modo = marca). Use para PREENCHIMENTO (botões, barras,
+  /// indicadores).
   final Color accent;
 
   /// Acento para TEXTO/ÍCONE/LINK (>= 4,5:1 sobre ackground, card,
@@ -111,7 +112,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// Tinta suave do acento (fundos de chip/ícone/seleção).
   final Color accentSoft;
 
-  /// Tinta de texto do acento cliente (laranja escurecido no claro).
+  /// Tinta de texto do acento cliente (Teal Profundo AAA no claro; Água-Marinha no escuro).
   final Color clientAccentInk;
 
   /// Tinta de texto do acento profissional.
@@ -224,7 +225,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     border: Color(0xFFE6EAF0),
     brand: Color(0xFF003366),
     providerAccent: Color(0xFF1B3A78),
-    clientAccent: Color(0xFFEF6514),
+    clientAccent: Color(0xFF0F766E), // Turquesa Guardião / Teal Imperial (5,47:1 c/ #FFFFFF)
     success: Color(0xFF127E50),
     successSoft: Color(0xFFECFDF5),
     successInk: Color(0xFF0E6440),
@@ -238,14 +239,14 @@ class AppTokens extends ThemeExtension<AppTokens> {
     security: Color(0xFF1D7A82),
     securitySoft: Color(0xFFE1F4F4),
     providerSoft: Color(0xFFE8F0FC),
-    clientSoft: Color(0xFFFFEFE6),
+    clientSoft: Color(0xFFE6F7F5), // Porcelana Acqua (16,04:1 text · 6,86:1 clientAccentInk)
     star: Color(0xFF9E6500),
     shadow: Color(0x0A0F172A),
     accent: Color(0xFF003366),
     accentInk: Color(0xFF003366),
     onAccent: Color(0xFFFFFFFF),
     accentSoft: Color(0xFFE6F0FC),
-    clientAccentInk: Color(0xFFA83E06),
+    clientAccentInk: Color(0xFF115E59), // Teal Profundo AAA (7,32:1 bg · 7,58:1 card)
     providerAccentInk: Color(0xFF1B3A78),
     dangerInk: Color(0xFFA11D23),
     surfaceInset: Color(0xFFEEF1F6),
@@ -259,8 +260,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   static AppTokens _buildDark() {
     // Paleta "Obsidian Atelier": base obsidiana profunda (#090A0D), superfícies neutras
-    // sem azul-cinza lavado, acento âmbar-coral refinado e tintas translúcidas limpas
-    // (eliminando tons marrom-lama e blocos verde-musgo chapados). Contraste WCAG AA+/AAA.
+    // sem azul-cinza lavado, acento Turquesa Guardião luminoso (#2DD4BF) e tintas
+    // translúcidas limpas (eliminando 100% dos tons laranja e marrom-lama). Contraste WCAG AA+/AAA.
     const base = Color(0xFF090A0D);
     return AppTokens(
       brightness: Brightness.dark,
@@ -273,7 +274,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
       border: const Color(0xFF262B36),
       brand: const Color(0xFF7DB2FF),
       providerAccent: const Color(0xFF78ACFF),
-      clientAccent: const Color(0xFFFF7A38),
+      clientAccent: const Color(0xFF2DD4BF), // Turquesa Guardião Luminoso (9,45:1 card · 5,61:1 dialog tonal)
       success: const Color(0xFF22C58B),
       successSoft: const Color(0xFF0F241D),
       successInk: const Color(0xFF5CE0AE),
@@ -287,14 +288,14 @@ class AppTokens extends ThemeExtension<AppTokens> {
       security: const Color(0xFF38BDC8),
       securitySoft: const Color(0xFF102428),
       providerSoft: const Color(0xFF131E33),
-      clientSoft: const Color(0xFF241914),
+      clientSoft: const Color(0xFF0D2422), // Obsidiana Teal (15,14:1 text · 8,73:1 accent)
       star: const Color(0xFFF4C650),
       shadow: const Color(0x00000000),
       accent: const Color(0xFF7DB2FF),
       accentInk: const Color(0xFF7DB2FF),
       onAccent: const Color(0xFF111827),
       accentSoft: const Color(0xFF121E30),
-      clientAccentInk: const Color(0xFFFF945C),
+      clientAccentInk: const Color(0xFF5EEAD4), // Água-Marinha AAA (11,89:1 card · 10,98:1 soft)
       providerAccentInk: const Color(0xFF85B6FF),
       dangerInk: const Color(0xFFFCA5A5),
       surfaceInset: const Color(0xFF0D0F14),

@@ -8,6 +8,7 @@ import '../models/marketplace_models.dart';
 import '../models/smart_triage_models.dart';
 import '../services/smart_triage_service.dart';
 import '../storage/local_prefs.dart';
+import '../utils/structured_voice_brief.dart';
 
 const String _kTriageStorageKey = 'triagens_inteligentes_por_pedido_v1';
 
@@ -116,6 +117,7 @@ class SmartTriageController extends Notifier<SmartTriageResult?> {
     required String rawText,
     List<String> mediaAttachments = const [],
     String? currentCategory,
+    StructuredVoiceBrief? aiBrief,
   }) {
     final previous = state;
     var fresh = SmartTriageService.instance.analyze(
@@ -123,6 +125,7 @@ class SmartTriageController extends Notifier<SmartTriageResult?> {
       mediaAttachments: mediaAttachments,
       currentCategory: currentCategory,
     );
+    fresh = SmartTriageService.instance.enrichWithAiBrief(fresh, aiBrief);
 
     if (previous != null) {
       final ownedIds = {

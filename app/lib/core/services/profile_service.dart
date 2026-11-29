@@ -8,6 +8,7 @@ import '../services/document_ocr_and_liveness_service.dart';
 import '../storage/local_prefs.dart';
 import 'app_session.dart';
 import 'criminal_background_service.dart';
+import 'instant_image_cache_engine.dart';
 import 'legal_mandate_service.dart';
 import 'media_service.dart';
 
@@ -273,14 +274,10 @@ class ProfileService {
         },
       );
     } on PostgrestException catch (e) {
-      if (e.code == '42501' ||
-          e.code == 'P0001' ||
-          e.code == '22023' ||
-          e.code == '23505' ||
-          e.code == '28000' ||
-          e.message.contains('ERR_')) {
+      if (e.code != 'PGRST202' || e.message.contains('ERR_')) {
         rethrow;
       }
+      // Fallback apenas em ambiente de teste mockado sem a RPC registrada (PGRST202):
       await updateProfile({
         'full_name': typedFullName.trim(),
         'phone': phone.trim(),
@@ -512,6 +509,8 @@ class ProfileService {
   Future<void> signOut() async {
     await _client.auth.signOut();
     AppSession.instance.reset();
+    MediaService.clearSignedCache();
+    await InstantImageCacheEngine.instance.purgeAllUserImages();
     // O perfil em cache é do usuário que saiu (dado pessoal): não fica no aparelho.
     await LocalPrefs.remove(LocalPrefs.keyProfileCache);
   }

@@ -1344,29 +1344,52 @@ class DocumentOcrAndLivenessService {
 
   /// Versão nomeada para o modal de scanner guiado ISO ID-1 (suporta orientação
   /// horizontal ou vertical e retângulo exato projetado do viewport para o sensor).
+  ///
+  /// [bleedRatio] aplica uma margem de respiro simétrica opcional ao redor do
+  /// retângulo projetado (padrão `0.0` para recorte exato) para garantir que
+  /// cabeçalhos e linhas de CPF próximas da borda não sejam cortados.
   static Uint8List cropDocumentToGuidedFrameNamed({
     required Uint8List fullCameraFrameBytes,
     bool isVerticalOrientation = false,
     Rect? normalizedCropRect,
+    double bleedRatio = 0.0,
   }) {
+    final double safeBleed = bleedRatio.clamp(0.0, 0.15);
     if (normalizedCropRect != null &&
         normalizedCropRect.width > 0.12 &&
         normalizedCropRect.height > 0.12) {
+      final double padW = normalizedCropRect.width * safeBleed;
+      final double padH = normalizedCropRect.height * safeBleed;
+      final double left = (normalizedCropRect.left - padW).clamp(0.0, 0.85);
+      final double top = (normalizedCropRect.top - padH).clamp(0.0, 0.85);
+      final double right = (normalizedCropRect.right + padW).clamp(left + 0.12, 1.0);
+      final double bottom = (normalizedCropRect.bottom + padH).clamp(top + 0.12, 1.0);
       return _cropDocumentGuidedInternal(
         rawCameraBytes: fullCameraFrameBytes,
-        leftRatio: normalizedCropRect.left,
-        topRatio: normalizedCropRect.top,
-        widthRatio: normalizedCropRect.width,
-        heightRatio: normalizedCropRect.height,
+        leftRatio: left,
+        topRatio: top,
+        widthRatio: right - left,
+        heightRatio: bottom - top,
         allowExactSensorBounds: true,
       );
     }
+    final double baseLeft = isVerticalOrientation ? 0.13 : 0.06;
+    final double baseTop = isVerticalOrientation ? 0.16 : 0.22;
+    final double baseW = isVerticalOrientation ? 0.74 : 0.88;
+    final double baseH = isVerticalOrientation ? 0.68 : 0.56;
+    final double padW = baseW * safeBleed;
+    final double padH = baseH * safeBleed;
+    final double left = (baseLeft - padW).clamp(0.0, 0.85);
+    final double top = (baseTop - padH).clamp(0.0, 0.85);
+    final double right = (baseLeft + baseW + padW).clamp(left + 0.12, 1.0);
+    final double bottom = (baseTop + baseH + padH).clamp(top + 0.12, 1.0);
     return _cropDocumentGuidedInternal(
       rawCameraBytes: fullCameraFrameBytes,
-      leftRatio: isVerticalOrientation ? 0.13 : 0.06,
-      topRatio: isVerticalOrientation ? 0.16 : 0.22,
-      widthRatio: isVerticalOrientation ? 0.74 : 0.88,
-      heightRatio: isVerticalOrientation ? 0.68 : 0.56,
+      leftRatio: left,
+      topRatio: top,
+      widthRatio: right - left,
+      heightRatio: bottom - top,
+      allowExactSensorBounds: safeBleed > 0.0,
     );
   }
 
@@ -1757,6 +1780,7 @@ class DocumentOcrAndLivenessService {
             frontText: rawOcrFrontTextOverride,
             backText: rawOcrBackTextOverride,
             documentType: documentType,
+            typedFullNameHint: typedFullName,
           )
         : _extractStructuredOcrFields(
             frontText: rawOcrFrontTextOverride,
@@ -1842,18 +1866,37 @@ class DocumentOcrAndLivenessService {
     required String? frontText,
     required String? backText,
     required OfficialDocumentType documentType,
+    String? typedFullNameHint,
   }) {
     final ParsedBrazilianDocumentOcr parsed = parsedOverride ??
         BrazilianDocumentOcrParser.parse(
           frontText: frontText ?? '',
           backText: backText ?? '',
           expectedDocumentType: documentType,
+          typedFullNameHint: typedFullNameHint,
         );
 
     if (!parsed.hasRequiredIdentityFields) {
-      throw StateError(
-        'ERR_OCR_UNREADABLE_DOCUMENT: Não conseguimos ler com clareza o nome completo ou o CPF no documento. Apoie o documento em local bem iluminado, sem reflexos, e fotografe novamente.',
-      );
+      final bool hasName = parsed.fullName != null &&
+          isValidCivilFullName(parsed.fullName!);
+      final bool hasCpf =
+          parsed.cpfDigits != null && isValidCpfMod11(parsed.cpfDigits!);
+      final String? edgeGuidance = parsed.edgeGuidanceMessage?.trim();
+
+      final String detailMessage;
+      if (edgeGuidance != null && edgeGuidance.isNotEmpty) {
+        detailMessage = edgeGuidance;
+      } else if (!hasName && hasCpf) {
+        detailMessage =
+            'Conseguimos ler o CPF, mas não conseguimos ler com clareza o nome completo no documento. Apoie a frente do documento em local bem iluminado, sem reflexos, e fotografe novamente.';
+      } else if (hasName && !hasCpf) {
+        detailMessage =
+            'Conseguimos ler o nome, mas não conseguimos ler com clareza o CPF no documento. Apoie o documento em local bem iluminado, sem reflexos sobre os números, e fotografe novamente.';
+      } else {
+        detailMessage =
+            'Não conseguimos ler com clareza o nome completo e o CPF no documento. Apoie o documento em local bem iluminado, sem reflexos, e fotografe novamente.';
+      }
+      throw StateError('ERR_OCR_UNREADABLE_DOCUMENT: $detailMessage');
     }
 
     final String effectiveDocNum = (parsed.documentNumber ?? '').trim().isNotEmpty

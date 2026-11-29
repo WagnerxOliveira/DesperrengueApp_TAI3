@@ -6,6 +6,7 @@ import '../../../core/services/app_version_and_update_service.dart';
 import '../../../core/services/instant_image_cache_engine.dart';
 import '../../../core/services/job_service.dart';
 import '../../../core/ui/app_scaffold.dart';
+import '../../../core/ui/client_atmosphere.dart';
 import '../../../core/ui/design_system/design_system.dart';
 import '../../../core/ui/widgets.dart';
 import '../../../core/utils/format.dart';
@@ -93,37 +94,44 @@ class _ClientShellState extends State<ClientShell> with SingleTickerProviderStat
         if (!didPop) _selectTab(0);
       },
       child: AppScaffold(
-        body: SafeArea(
-          child: reduced
-              ? IndexedStack(index: _index, children: pages)
-              : FadeTransition(
-                  opacity: _tabOpacity,
-                  child: IndexedStack(index: _index, children: pages),
-                ),
+        body: ClientAmbientBackdrop(
+          child: SafeArea(
+            child: reduced
+                ? IndexedStack(index: _index, children: pages)
+                : FadeTransition(
+                    opacity: _tabOpacity,
+                    child: IndexedStack(index: _index, children: pages),
+                  ),
+          ),
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: _selectTab,
-          animationDuration: reduced ? Duration.zero : const Duration(milliseconds: 180),
-          backgroundColor: tk.isDark ? tk.surface : tk.background,
-          indicatorColor: tk.accentSoft,
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.home_outlined),
-              selectedIcon: _ActiveNavIcon(icon: Icons.home_rounded, active: _index == 0),
-              label: 'Início',
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.receipt_long_outlined),
-              selectedIcon: _ActiveNavIcon(icon: Icons.receipt_long_rounded, active: _index == 1),
-              label: 'Meus Pedidos',
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.person_outline),
-              selectedIcon: _ActiveNavIcon(icon: Icons.person_rounded, active: _index == 2),
-              label: 'Perfil',
-            ),
-          ],
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: tk.border)),
+          ),
+          child: NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: _selectTab,
+            animationDuration: reduced ? Duration.zero : const Duration(milliseconds: 180),
+            backgroundColor: tk.isDark ? tk.surface : tk.card,
+            indicatorColor: tk.accentSoft,
+            destinations: [
+              NavigationDestination(
+                icon: const Icon(Icons.home_outlined),
+                selectedIcon: _ActiveNavIcon(icon: Icons.home_rounded, active: _index == 0),
+                label: 'Início',
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.receipt_long_outlined),
+                selectedIcon: _ActiveNavIcon(icon: Icons.receipt_long_rounded, active: _index == 1),
+                label: 'Meus Pedidos',
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.person_outline),
+                selectedIcon: _ActiveNavIcon(icon: Icons.person_rounded, active: _index == 2),
+                label: 'Perfil',
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -379,21 +387,40 @@ class _ActiveJobCard extends StatelessWidget {
     };
   }
 
+  AppTone get _tone {
+    if ((job.isEmergency && job.status == JobStatus.open) || job.status == JobStatus.disputed) {
+      return AppTone.danger;
+    }
+    return switch (job.status) {
+      JobStatus.awaitingPayment || JobStatus.awaitingApproval => AppTone.warning,
+      JobStatus.inProgress => AppTone.success,
+      _ => AppTone.info,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final tk = context.tk;
     final (isUrgent, title, body, cta) = _copy;
+    final tone = _tone;
+    final (bg, ink) = tone.resolve(tk);
+    final pulseColor = switch (tone) {
+      AppTone.danger => tk.danger,
+      AppTone.warning => tk.warning,
+      AppTone.success => tk.success,
+      _ => tk.info,
+    };
     return AppCard(
       variant: AppCardVariant.elevated,
-      color: tk.accentSoft,
-      borderColor: tk.accent.withValues(alpha: 0.45),
+      color: bg,
+      borderColor: pulseColor.withValues(alpha: tk.isDark ? 0.45 : 0.34),
       onTap: onTap,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: AppSpace.s4),
-            child: _PulseDot(),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.s4),
+            child: _PulseDot(color: pulseColor),
           ),
           const SizedBox(width: AppSpace.s12),
           Expanded(
@@ -403,7 +430,7 @@ class _ActiveJobCard extends StatelessWidget {
                 Row(
                   children: [
                     if (isUrgent) ...[
-                      Icon(Icons.bolt_rounded, size: 18, color: tk.accentInk),
+                      Icon(Icons.bolt_rounded, size: 18, color: ink),
                       const SizedBox(width: AppSpace.s4),
                     ],
                     Expanded(
@@ -420,10 +447,10 @@ class _ActiveJobCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Flexible(
-                      child: Text(cta, style: AppType.bodyStrong.copyWith(color: tk.accentInk)),
+                      child: Text(cta, style: AppType.bodyStrong.copyWith(color: ink)),
                     ),
                     const SizedBox(width: AppSpace.s4),
-                    Icon(Icons.arrow_forward_rounded, size: 16, color: tk.accentInk),
+                    Icon(Icons.arrow_forward_rounded, size: 16, color: ink),
                   ],
                 ),
               ],
@@ -436,7 +463,9 @@ class _ActiveJobCard extends StatelessWidget {
 }
 
 class _PulseDot extends StatefulWidget {
-  const _PulseDot();
+  const _PulseDot({this.color});
+
+  final Color? color;
 
   @override
   State<_PulseDot> createState() => _PulseDotState();
@@ -473,7 +502,10 @@ class _PulseDotState extends State<_PulseDot> with SingleTickerProviderStateMixi
           child: Container(
             width: 12,
             height: 12,
-            decoration: BoxDecoration(color: context.tk.accent, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: widget.color ?? context.tk.accent,
+              shape: BoxShape.circle,
+            ),
           ),
         ),
       );
@@ -487,55 +519,71 @@ class _OpenJobBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tk = context.tk;
-    return AppCard(
-      variant: AppCardVariant.hero,
-      color: tk.accentSoft,
-      borderColor: tk.accent.withValues(alpha: 0.28),
+    final radius = BorderRadius.circular(AppGeometry.heroRadius);
+    return AppPressable(
       onTap: onTap,
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Resolva seu "desperrengue"!',
-                  style: AppType.title.copyWith(color: tk.text),
-                ),
-                const SizedBox(height: AppSpace.s8),
-                Text(
-                  'Descreva o problema e receba até 3 orçamentos de profissionais verificados.',
-                  style: AppType.bodySm.copyWith(color: tk.text),
-                ),
-                const SizedBox(height: AppSpace.s12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s8),
-                  decoration: BoxDecoration(
-                    color: tk.accent,
-                    borderRadius: BorderRadius.circular(AppGeometry.pillRadius),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          'Pedir orçamentos grátis',
-                          style: AppType.bodyStrong.copyWith(color: tk.onAccent),
-                        ),
+      borderRadius: radius,
+      child: DecoratedBox(
+        decoration: ClientAtmosphere.heroCardDecoration(tk),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.cardLarge),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Resolva seu "desperrengue"!',
+                      style: AppType.title.copyWith(color: tk.text),
+                    ),
+                    const SizedBox(height: AppSpace.s8),
+                    Text(
+                      'Descreva o problema e receba até 3 orçamentos de profissionais verificados.',
+                      style: AppType.bodySm.copyWith(color: tk.textMuted),
+                    ),
+                    const SizedBox(height: AppSpace.s16),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s12 - 2),
+                      decoration: BoxDecoration(
+                        color: tk.accent,
+                        borderRadius: BorderRadius.circular(AppGeometry.pillRadius),
                       ),
-                      const SizedBox(width: AppSpace.s4),
-                      Icon(Icons.arrow_forward_rounded, size: 16, color: tk.onAccent),
-                    ],
-                  ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Pedir orçamentos grátis',
+                              style: AppType.bodyStrong.copyWith(color: tk.onAccent),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.s4),
+                          Icon(Icons.arrow_forward_rounded, size: 16, color: tk.onAccent),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: AppSpace.s12),
+              ExcludeSemantics(
+                child: Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: tk.accent.withValues(alpha: tk.isDark ? 0.16 : 0.11),
+                    border: Border.all(
+                      color: tk.accent.withValues(alpha: tk.isDark ? 0.32 : 0.22),
+                    ),
+                  ),
+                  child: Icon(Icons.home_repair_service_rounded, size: 34, color: tk.accentInk),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpace.s12),
-          ExcludeSemantics(
-            child: Icon(Icons.home_repair_service_rounded, size: 56, color: tk.accentInk),
-          ),
-        ],
+        ),
       ),
     );
   }

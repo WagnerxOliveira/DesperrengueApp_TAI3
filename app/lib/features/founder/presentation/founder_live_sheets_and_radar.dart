@@ -689,36 +689,12 @@ class _FounderLiveGeoRadarCardState extends State<FounderLiveGeoRadarCard> {
   Widget _buildFilterChip(String key, String label) {
     final active = _statusFilter == key;
     final dotColor = _semanticDotForFilterKey(key);
-    return ChoiceChip(
-      avatar: dotColor == null
-          ? null
-          : Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                color: dotColor,
-                shape: BoxShape.circle,
-              ),
-            ),
-      label: Text(label),
+    return FounderFilterPill(
+      label: label,
       selected: active,
-      showCheckmark: dotColor == null,
-      onSelected: (_) => _setFilter(key),
-      selectedColor: FounderSovereignTokens.imperialGoldSoft,
-      backgroundColor: FounderSovereignTokens.obsidianSurface,
-      side: BorderSide(
-        color: active
-            ? FounderSovereignTokens.imperialGold
-            : FounderSovereignTokens.crispBorder,
-      ),
-      labelStyle: TextStyle(
-        color: active
-            ? FounderSovereignTokens.imperialGoldBright
-            : FounderSovereignTokens.mutedInk,
-        fontSize: 12,
-        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-      ),
-      visualDensity: VisualDensity.compact,
+      compact: true,
+      dotColor: dotColor,
+      onTap: () => _setFilter(key),
     );
   }
 }
@@ -1398,53 +1374,13 @@ class _FounderFullScreenMapModalState extends State<FounderFullScreenMapModal> {
   Widget _buildOverlayFilterChip(String code, String label) {
     final active = _statusFilter == code;
     final dotCol = _semanticDotForFilterKey(code);
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() => _statusFilter = code);
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
-        decoration: BoxDecoration(
-          color: active
-              ? FounderSovereignTokens.imperialGold
-              : FounderSovereignTokens.obsidianBackground
-                  .withValues(alpha: 0.88),
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(
-            color: active
-                ? FounderSovereignTokens.imperialGoldBright
-                : FounderSovereignTokens.crispBorderStrong,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            if (dotCol != null) ...<Widget>[
-              Container(
-                width: 6.5,
-                height: 6.5,
-                decoration: BoxDecoration(
-                  color: active ? const Color(0xFF0B0E13) : dotCol,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                color: active
-                    ? const Color(0xFF0B0E13)
-                    : FounderSovereignTokens.primaryInk,
-                fontSize: 12,
-                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return FounderFilterPill(
+      label: label,
+      selected: active,
+      filledGold: true,
+      compact: true,
+      dotColor: dotCol,
+      onTap: () => setState(() => _statusFilter = code),
     );
   }
 }
@@ -2069,10 +2005,7 @@ class FounderOrderForensicSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: FounderSovereignTokens.obsidianBackground,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (_) => FractionallySizedBox(
         heightFactor: 0.90,
         child: FounderOrderForensicSheet(
@@ -2104,135 +2037,104 @@ class _FounderOrderForensicSheetState extends State<FounderOrderForensicSheet> {
   Widget build(BuildContext context) {
     final codeSuffix = (widget.initialOrderCode ?? '').trim();
     final safeBottom = FounderSovereignTokens.safeBottomInset(context);
-    return Column(
+    return FounderSheetChrome(
       key: const ValueKey<String>('ceo-order-forensic-sheet'),
-      children: <Widget>[
-        const SizedBox(height: 10),
-        Container(
-          width: 40,
-          height: 4,
-          decoration: BoxDecoration(
-            color: FounderSovereignTokens.crispBorderStrong,
-            borderRadius: BorderRadius.circular(999),
+      title: codeSuffix.isEmpty
+          ? 'Detalhes do Pedido'
+          : 'Detalhes do Pedido $codeSuffix',
+      glyph: FounderIconGlyph.navOrders,
+      maxHeightFactor: 1.0,
+      trailingHeaderActions: <Widget>[
+        IconButton(
+          tooltip: 'Atualizar informações',
+          onPressed: _reload,
+          style: IconButton.styleFrom(
+            backgroundColor: FounderSovereignTokens.obsidianCard,
+            side: const BorderSide(color: FounderSovereignTokens.crispBorder),
+            minimumSize: const Size(38, 38),
+            padding: EdgeInsets.zero,
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
-          child: Row(
-            children: <Widget>[
-              const FounderPrecisionBadge(
-                FounderIconGlyph.navOrders,
-                boxSize: 36,
-                iconSize: 17,
-                tintColor: FounderSovereignTokens.imperialGoldBright,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  codeSuffix.isEmpty
-                      ? 'Detalhes do Pedido'
-                      : 'Detalhes do Pedido $codeSuffix',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: FounderSovereignTokens.titleStyle(fontSize: 17),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Atualizar informações',
-                onPressed: _reload,
-                icon: const FounderPrecisionIcon(
-                  FounderIconGlyph.refreshArc,
-                  size: 17,
-                  color: FounderSovereignTokens.mutedInk,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Fechar',
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const FounderPrecisionIcon(
-                  FounderIconGlyph.closeCross,
-                  size: 17,
-                  color: FounderSovereignTokens.mutedInk,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1, color: FounderSovereignTokens.crispBorder),
-        Expanded(
-          child: FutureBuilder<CeoOrderForensicsDossier>(
-            future: _future,
-            builder: (context, snap) {
-              if (snap.connectionState == ConnectionState.waiting) {
-                return const Center(
-                  child: CircularProgressIndicator(
-                    color: FounderSovereignTokens.imperialGoldBright,
-                  ),
-                );
-              }
-              if (snap.hasError || !snap.hasData) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        const FounderPrecisionIcon(
-                          FounderIconGlyph.warningTriangle,
-                          color: FounderSovereignTokens.crimsonAlert,
-                          size: 32,
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          snap.error?.toString() ??
-                              'Não foi possível carregar os detalhes deste pedido agora.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: FounderSovereignTokens.primaryInk,
-                            fontSize: 13,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        FilledButton.icon(
-                          onPressed: _reload,
-                          icon: const FounderPrecisionIcon(
-                            FounderIconGlyph.refreshArc,
-                            size: 15,
-                            color: Color(0xFF0B0E13),
-                          ),
-                          label: const Text('Tentar novamente'),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-
-              final d = snap.data!;
-              return ListView(
-                padding: EdgeInsets.fromLTRB(16, 16, 16, 20 + safeBottom),
-                children: <Widget>[
-                  _buildHeaderSection(d),
-                  const SizedBox(height: 12),
-                  _buildUnitProfitBreakdownCard(d),
-                  const SizedBox(height: 12),
-                  _buildTimelineSection(d),
-                  const SizedBox(height: 12),
-                  _buildActorsSection(d),
-                  const SizedBox(height: 12),
-                  _buildLocationAndCheckinSection(d),
-                  const SizedBox(height: 12),
-                  _buildQuotesSection(d),
-                  const SizedBox(height: 12),
-                  _buildPaymentsAndLedgerSection(d),
-                  const SizedBox(height: 12),
-                  _buildFiscalAndReviewsSection(d),
-                ],
-              );
-            },
+          icon: const FounderPrecisionIcon(
+            FounderIconGlyph.refreshArc,
+            size: 16,
+            color: FounderSovereignTokens.secondaryInk,
           ),
         ),
       ],
+      body: FutureBuilder<CeoOrderForensicsDossier>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const SizedBox(
+              height: 240,
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: FounderSovereignTokens.imperialGoldBright,
+                ),
+              ),
+            );
+          }
+          if (snap.hasError || !snap.hasData) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const FounderPrecisionIcon(
+                      FounderIconGlyph.warningTriangle,
+                      color: FounderSovereignTokens.crimsonAlert,
+                      size: 32,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      snap.error?.toString() ??
+                          'Não foi possível carregar os detalhes deste pedido agora.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: FounderSovereignTokens.primaryInk,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      onPressed: _reload,
+                      icon: const FounderPrecisionIcon(
+                        FounderIconGlyph.refreshArc,
+                        size: 15,
+                        color: FounderSovereignTokens.obsidianBackground,
+                      ),
+                      label: const Text('Tentar novamente'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final d = snap.data!;
+          return ListView(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 20 + safeBottom),
+            children: <Widget>[
+              _buildHeaderSection(d),
+              const SizedBox(height: 12),
+              _buildUnitProfitBreakdownCard(d),
+              const SizedBox(height: 12),
+              _buildTimelineSection(d),
+              const SizedBox(height: 12),
+              _buildActorsSection(d),
+              const SizedBox(height: 12),
+              _buildLocationAndCheckinSection(d),
+              const SizedBox(height: 12),
+              _buildQuotesSection(d),
+              const SizedBox(height: 12),
+              _buildPaymentsAndLedgerSection(d),
+              const SizedBox(height: 12),
+              _buildFiscalAndReviewsSection(d),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -3133,15 +3035,15 @@ class _FounderRealExpenseModalState extends State<FounderRealExpenseModal> {
       constraints: BoxConstraints(maxHeight: maxModalHeight),
       child: Container(
         decoration: const BoxDecoration(
-          color: FounderSovereignTokens.obsidianBackground,
+          color: Color(0xFF0C1018),
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           border: Border(
             top: BorderSide(color: FounderSovereignTokens.crispBorderStrong),
           ),
           boxShadow: <BoxShadow>[
             BoxShadow(
-              color: Color(0x88000000),
-              blurRadius: 32,
+              color: Color(0x90000000),
+              blurRadius: 36,
               offset: Offset(0, -10),
             ),
           ],
@@ -3155,14 +3057,14 @@ class _FounderRealExpenseModalState extends State<FounderRealExpenseModal> {
               children: <Widget>[
                 // Zona 1: Cabeçalho fixo
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 14, 12),
+                  padding: const EdgeInsets.fromLTRB(20, 10, 14, 10),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Center(
                         child: Container(
-                          width: 40,
+                          width: 36,
                           height: 4,
                           decoration: BoxDecoration(
                             color: FounderSovereignTokens.crispBorderStrong,
@@ -3170,7 +3072,7 @@ class _FounderRealExpenseModalState extends State<FounderRealExpenseModal> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       Row(
                         children: <Widget>[
                           const FounderPrecisionBadge(
@@ -3208,10 +3110,19 @@ class _FounderRealExpenseModalState extends State<FounderRealExpenseModal> {
                           IconButton(
                             tooltip: 'Fechar',
                             onPressed: () => Navigator.of(context).pop(false),
+                            style: IconButton.styleFrom(
+                              backgroundColor:
+                                  FounderSovereignTokens.obsidianCard,
+                              side: const BorderSide(
+                                color: FounderSovereignTokens.crispBorder,
+                              ),
+                              minimumSize: const Size(36, 36),
+                              padding: EdgeInsets.zero,
+                            ),
                             icon: const FounderPrecisionIcon(
                               FounderIconGlyph.closeCross,
-                              size: 16,
-                              color: FounderSovereignTokens.mutedInk,
+                              size: 15.5,
+                              color: FounderSovereignTokens.secondaryInk,
                             ),
                           ),
                         ],
@@ -3225,10 +3136,10 @@ class _FounderRealExpenseModalState extends State<FounderRealExpenseModal> {
                   color: FounderSovereignTokens.crispBorder,
                 ),
 
-                // Zona 2: Formulário rolável enxuto (1 linha por faixa de chips!)
+                // Zona 2: Formulário rolável enxuto (1 linha por faixa de pills!)
                 Flexible(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3258,63 +3169,30 @@ class _FounderRealExpenseModalState extends State<FounderRealExpenseModal> {
                           clipBehavior: Clip.none,
                           child: Row(
                             children: <Widget>[
-                              ChoiceChip(
+                              FounderFilterPill(
                                 key: const ValueKey<String>(
                                   'ceo-expense-status-paid-chip',
                                 ),
-                                label: const Text('Já pago'),
+                                label: 'Já pago',
+                                compact: true,
                                 selected: _paymentStatus == 'PAID',
-                                onSelected: (_) =>
+                                accentColor:
+                                    FounderSovereignTokens.solvencyEmerald,
+                                onTap: () =>
                                     setState(() => _paymentStatus = 'PAID'),
-                                selectedColor:
-                                    FounderSovereignTokens.solvencyEmeraldSoft,
-                                backgroundColor:
-                                    FounderSovereignTokens.obsidianSurface,
-                                side: BorderSide(
-                                  color: _paymentStatus == 'PAID'
-                                      ? FounderSovereignTokens.solvencyEmerald
-                                      : FounderSovereignTokens.crispBorder,
-                                ),
-                                labelStyle: TextStyle(
-                                  color: _paymentStatus == 'PAID'
-                                      ? FounderSovereignTokens.solvencyEmerald
-                                      : FounderSovereignTokens.mutedInk,
-                                  fontSize: 12,
-                                  fontWeight: _paymentStatus == 'PAID'
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                ),
-                                visualDensity: VisualDensity.compact,
                               ),
                               const SizedBox(width: 8),
-                              ChoiceChip(
+                              FounderFilterPill(
                                 key: const ValueKey<String>(
                                   'ceo-expense-status-scheduled-chip',
                                 ),
-                                label: const Text('Agendado (a pagar)'),
+                                label: 'Agendado (a pagar)',
+                                compact: true,
                                 selected: _paymentStatus == 'SCHEDULED',
-                                onSelected: (_) => setState(
+                                accentColor: FounderSovereignTokens.warmAmber,
+                                onTap: () => setState(
                                   () => _paymentStatus = 'SCHEDULED',
                                 ),
-                                selectedColor:
-                                    FounderSovereignTokens.warmAmberSoft,
-                                backgroundColor:
-                                    FounderSovereignTokens.obsidianSurface,
-                                side: BorderSide(
-                                  color: _paymentStatus == 'SCHEDULED'
-                                      ? FounderSovereignTokens.warmAmber
-                                      : FounderSovereignTokens.crispBorder,
-                                ),
-                                labelStyle: TextStyle(
-                                  color: _paymentStatus == 'SCHEDULED'
-                                      ? FounderSovereignTokens.warmAmber
-                                      : FounderSovereignTokens.mutedInk,
-                                  fontSize: 12,
-                                  fontWeight: _paymentStatus == 'SCHEDULED'
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                ),
-                                visualDensity: VisualDensity.compact,
                               ),
                             ],
                           ),
@@ -3329,23 +3207,12 @@ class _FounderRealExpenseModalState extends State<FounderRealExpenseModal> {
                                   i < _kQuickCategorySuggestions.length;
                                   i++) ...<Widget>[
                                 if (i > 0) const SizedBox(width: 6),
-                                ActionChip(
-                                  label: Text(
-                                    _kQuickCategorySuggestions[i],
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      color:
-                                          FounderSovereignTokens.secondaryInk,
-                                    ),
-                                  ),
-                                  backgroundColor:
-                                      FounderSovereignTokens.obsidianSurface,
-                                  side: const BorderSide(
-                                    color: FounderSovereignTokens.crispBorder,
-                                  ),
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: () {
-                                    HapticFeedback.selectionClick();
+                                FounderFilterPill(
+                                  label: _kQuickCategorySuggestions[i],
+                                  compact: true,
+                                  selected: _categoryCtrl.text.trim() ==
+                                      _kQuickCategorySuggestions[i],
+                                  onTap: () {
                                     setState(
                                       () => _categoryCtrl.text =
                                           _kQuickCategorySuggestions[i],
@@ -3544,7 +3411,7 @@ class _FounderRealExpenseModalState extends State<FounderRealExpenseModal> {
                 Container(
                   padding: EdgeInsets.fromLTRB(20, 10, 20, safeFooterBottom),
                   decoration: const BoxDecoration(
-                    color: FounderSovereignTokens.obsidianBackground,
+                    color: Color(0xFF0C1018),
                     border: Border(
                       top: BorderSide(
                         color: FounderSovereignTokens.crispBorder,
@@ -3559,7 +3426,8 @@ class _FounderRealExpenseModalState extends State<FounderRealExpenseModal> {
                       onPressed: _saving ? null : _submit,
                       style: FilledButton.styleFrom(
                         backgroundColor: FounderSovereignTokens.imperialGold,
-                        foregroundColor: const Color(0xFF0B0E14),
+                        foregroundColor:
+                            FounderSovereignTokens.obsidianBackground,
                         minimumSize: const Size.fromHeight(50),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -3571,14 +3439,15 @@ class _FounderRealExpenseModalState extends State<FounderRealExpenseModal> {
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Color(0xFF0B0E14),
+                                color: FounderSovereignTokens.obsidianBackground,
                               ),
                             )
                           : const FounderPrecisionIcon(
                               FounderIconGlyph.checkValid,
                               size: 17,
-                              color: Color(0xFF0B0E14),
-                              accentColor: Color(0xFF0B0E14),
+                              color: FounderSovereignTokens.obsidianBackground,
+                              accentColor:
+                                  FounderSovereignTokens.obsidianBackground,
                               duotoneAlpha: 0.0,
                             ),
                       label: const Text(
@@ -3587,7 +3456,7 @@ class _FounderRealExpenseModalState extends State<FounderRealExpenseModal> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -3603,25 +3472,11 @@ class _FounderRealExpenseModalState extends State<FounderRealExpenseModal> {
 
   Widget _buildKindChip(String code, String label) {
     final selected = _expenseKind == code;
-    return ChoiceChip(
-      label: Text(label),
+    return FounderFilterPill(
+      label: label,
+      compact: true,
       selected: selected,
-      onSelected: (_) => setState(() => _expenseKind = code),
-      selectedColor: FounderSovereignTokens.imperialGoldSoft,
-      backgroundColor: FounderSovereignTokens.obsidianSurface,
-      side: BorderSide(
-        color: selected
-            ? FounderSovereignTokens.imperialGold
-            : FounderSovereignTokens.crispBorder,
-      ),
-      labelStyle: TextStyle(
-        color: selected
-            ? FounderSovereignTokens.imperialGoldBright
-            : FounderSovereignTokens.mutedInk,
-        fontSize: 12,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-      ),
-      visualDensity: VisualDensity.compact,
+      onTap: () => setState(() => _expenseKind = code),
     );
   }
 }
@@ -4038,25 +3893,11 @@ class _FounderUsersCrmDirectoryCardState
 
   Widget _buildRoleChip(String code, String label) {
     final active = _roleFilter == code;
-    return ChoiceChip(
-      label: Text(label),
+    return FounderFilterPill(
+      label: label,
+      compact: true,
       selected: active,
-      onSelected: (_) => _setRoleFilter(code),
-      selectedColor: FounderSovereignTokens.imperialGoldSoft,
-      backgroundColor: FounderSovereignTokens.obsidianSurface,
-      side: BorderSide(
-        color: active
-            ? FounderSovereignTokens.imperialGold
-            : FounderSovereignTokens.crispBorder,
-      ),
-      labelStyle: TextStyle(
-        color: active
-            ? FounderSovereignTokens.imperialGoldBright
-            : FounderSovereignTokens.mutedInk,
-        fontSize: 12,
-        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-      ),
-      visualDensity: VisualDensity.compact,
+      onTap: () => _setRoleFilter(code),
     );
   }
 }
@@ -4096,239 +3937,201 @@ class FounderUserDetailSheet extends StatelessWidget {
       context,
       extraWhenKeyboardClosed: 20,
     );
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.90;
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: FounderSovereignTokens.obsidianBackground,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-          border: Border(
-            top: BorderSide(color: FounderSovereignTokens.crispBorderStrong),
-          ),
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 540),
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(20, 12, 20, safeBottom),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: FounderSovereignTokens.crispBorderStrong,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
+    return FounderSheetChrome(
+      title: user.fullName,
+      subtitle:
+          '${user.roleLabelPt} · ${user.city.isNotEmpty ? user.city : "Cidade não informada"}',
+      glyph: FounderIconGlyph.navPeople,
+      badgeColor: user.isClient && user.isProvider
+          ? FounderSovereignTokens.imperialGoldBright
+          : (user.isProvider
+              ? FounderSovereignTokens.cyberCyan
+              : FounderSovereignTokens.secondaryInk),
+      maxHeightFactor: 0.90,
+      body: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 14, 20, safeBottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                FounderUltraHdImage(
+                  imageUrl: user.avatarUrl,
+                  logicalWidth: 54,
+                  logicalHeight: 54,
+                  borderRadius: 27,
+                  fallbackLabel: user.fullName,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      FounderUltraHdImage(
-                        imageUrl: user.avatarUrl,
-                        logicalWidth: 54,
-                        logicalHeight: 54,
-                        borderRadius: 27,
-                        fallbackLabel: user.fullName,
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: <Widget>[
+                          _StatusTag(
+                            label: user.roleLabelPt,
+                            color: user.isClient && user.isProvider
+                                ? FounderSovereignTokens.imperialGoldBright
+                                : (user.isProvider
+                                    ? FounderSovereignTokens.cyberCyan
+                                    : FounderSovereignTokens.secondaryInk),
+                          ),
+                          _StatusTag(
+                            label: user.isKycApproved
+                                ? 'Documentos aprovados'
+                                : 'Documentos pendentes',
+                            color: user.isKycApproved
+                                ? FounderSovereignTokens.solvencyEmerald
+                                : FounderSovereignTokens.warmAmber,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              user.fullName,
-                              style:
-                                  FounderSovereignTokens.titleStyle(fontSize: 18),
-                            ),
-                            const SizedBox(height: 4),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              children: <Widget>[
-                                _StatusTag(
-                                  label: user.roleLabelPt,
-                                  color: user.isClient && user.isProvider
-                                      ? FounderSovereignTokens
-                                          .imperialGoldBright
-                                      : (user.isProvider
-                                          ? FounderSovereignTokens.cyberCyan
-                                          : FounderSovereignTokens.secondaryInk),
-                                ),
-                                _StatusTag(
-                                  label: user.isKycApproved
-                                      ? 'Documentos aprovados'
-                                      : 'Documentos pendentes',
-                                  color: user.isKycApproved
-                                      ? FounderSovereignTokens.solvencyEmerald
-                                      : FounderSovereignTokens.warmAmber,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Fechar',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const FounderPrecisionIcon(
-                          FounderIconGlyph.closeCross,
-                          size: 16,
-                          color: FounderSovereignTokens.mutedInk,
+                      const SizedBox(height: 6),
+                      Text(
+                        'Cadastro em ${_formatDateBrShort(user.createdAt)}',
+                        style: FounderSovereignTokens.subtitleStyle(
+                          fontSize: 11.5,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  FounderGlassCard(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            FounderGlassCard(
+              variant: FounderCardVariant.elevated,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        Text(
-                          'Cidade: ${user.city.isNotEmpty ? user.city : "Não informada"} · Cadastro em ${_formatDateBrShort(user.createdAt)}',
-                          style: FounderSovereignTokens.subtitleStyle(
-                            color: FounderSovereignTokens.secondaryInk,
+                        Expanded(
+                          child: _MoneyKpiMini(
+                            label: 'Saldo disponível cliente',
+                            cents: user.clientWalletAvailableCents,
+                            privacyBlurActive: privacyBlurActive,
+                            color: FounderSovereignTokens.primaryInk,
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              Expanded(
-                                child: _MoneyKpiMini(
-                                  label: 'Saldo disponível cliente',
-                                  cents: user.clientWalletAvailableCents,
-                                  privacyBlurActive: privacyBlurActive,
-                                  color: FounderSovereignTokens.primaryInk,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _MoneyKpiMini(
-                                  label: 'Em serviço (protegido)',
-                                  cents: user.clientWalletEscrowCents,
-                                  privacyBlurActive: privacyBlurActive,
-                                  color: FounderSovereignTokens
-                                      .imperialGoldBright,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              Expanded(
-                                child: _MoneyKpiMini(
-                                  label: 'Carteira profissional',
-                                  cents: user.providerWalletCents,
-                                  privacyBlurActive: privacyBlurActive,
-                                  color: FounderSovereignTokens.solvencyEmerald,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 10,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: FounderSovereignTokens
-                                        .obsidianSurface
-                                        .withValues(alpha: 0.78),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: <Widget>[
-                                      const Text(
-                                        'Histórico na plataforma',
-                                        style: TextStyle(
-                                          color:
-                                              FounderSovereignTokens.mutedInk,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        '${user.clientJobsCount} pedidos · ${user.jobsDone} atendimentos',
-                                        style:
-                                            FounderSovereignTokens.monoMetric(
-                                              fontSize: 12.5,
-                                              color: FounderSovereignTokens
-                                                  .primaryInk,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _MoneyKpiMini(
+                            label: 'Em serviço (protegido)',
+                            cents: user.clientWalletEscrowCents,
+                            privacyBlurActive: privacyBlurActive,
+                            color: FounderSovereignTokens.imperialGoldBright,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  if (user.specialties.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 14),
-                    Text(
-                      'Profissões atendidas',
-                      style: FounderSovereignTokens.titleStyle(fontSize: 14.5),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: user.specialties.map((spec) {
-                        return Container(
-                          padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
-                          decoration: BoxDecoration(
-                            color: FounderSovereignTokens.obsidianCard,
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(
-                              color: FounderSovereignTokens.crispBorder,
+                  const SizedBox(height: 10),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Expanded(
+                          child: _MoneyKpiMini(
+                            label: 'Carteira profissional',
+                            cents: user.providerWalletCents,
+                            privacyBlurActive: privacyBlurActive,
+                            color: FounderSovereignTokens.solvencyEmerald,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: FounderSovereignTokens.obsidianSurface
+                                  .withValues(alpha: 0.78),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: <Widget>[
+                                const Text(
+                                  'Histórico na plataforma',
+                                  style: TextStyle(
+                                    color: FounderSovereignTokens.mutedInk,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${user.clientJobsCount} pedidos · ${user.jobsDone} atendimentos',
+                                  style: FounderSovereignTokens.monoMetric(
+                                    fontSize: 12.5,
+                                    color: FounderSovereignTokens.primaryInk,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              CategoryBrandEmblem(
-                                categoryName: spec,
-                                size: 22,
-                                showCornerBadge: false,
-                              ),
-                              const SizedBox(width: 7),
-                              Text(
-                                spec,
-                                style: const TextStyle(
-                                  color: FounderSovereignTokens.primaryInk,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }).toList(growable: false),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
-          ),
+            if (user.specialties.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 14),
+              Text(
+                'Profissões atendidas',
+                style: FounderSovereignTokens.titleStyle(fontSize: 14.5),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: user.specialties.map((spec) {
+                  return Container(
+                    padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+                    decoration: BoxDecoration(
+                      color: FounderSovereignTokens.obsidianCard,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: FounderSovereignTokens.crispBorder,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        CategoryBrandEmblem(
+                          categoryName: spec,
+                          size: 22,
+                          showCornerBadge: false,
+                        ),
+                        const SizedBox(width: 7),
+                        Text(
+                          spec,
+                          style: const TextStyle(
+                            color: FounderSovereignTokens.primaryInk,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(growable: false),
+              ),
+            ],
+          ],
         ),
       ),
     );

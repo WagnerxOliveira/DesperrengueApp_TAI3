@@ -432,8 +432,10 @@ class ExtractedDocumentDossierArgon(BaseModel):
 
         # 2. Validação determinística do MRZ ICAO Doc 9303 (pesos 7-3-1) quando presente
         if self.mrz_raw_lines is not None:
-            mrz_ok = validate_icao_mrz_lines(self.mrz_raw_lines)
-            object.__setattr__(self, "mrz_checksums_valid", mrz_ok)
+            cleaned_mrz = [str(line).strip() for line in self.mrz_raw_lines if str(line or "").strip()]
+            if cleaned_mrz:
+                mrz_ok = validate_icao_mrz_lines(cleaned_mrz)
+                object.__setattr__(self, "mrz_checksums_valid", mrz_ok)
 
         # 3. Garantia estrita de 3 fatores de explicabilidade LGPD Art. 20
         factors = [str(f).strip() for f in (self.shap_top_3_explainability_factors or []) if str(f).strip()]

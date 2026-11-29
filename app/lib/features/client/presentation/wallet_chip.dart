@@ -35,9 +35,11 @@ class WalletChip extends ConsumerWidget {
                   vertical: AppSpace.s8,
                 ),
                 decoration: BoxDecoration(
-                  color: tk.clientSoft,
+                  color: tk.successSoft,
                   borderRadius: BorderRadius.circular(AppGeometry.pillRadius),
-                  border: Border.all(color: tk.border),
+                  border: Border.all(
+                    color: tk.success.withValues(alpha: tk.isDark ? 0.36 : 0.28),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -45,7 +47,7 @@ class WalletChip extends ConsumerWidget {
                     Icon(
                       Icons.account_balance_wallet_rounded,
                       size: 18,
-                      color: tk.clientAccentInk,
+                      color: tk.successInk,
                     ),
                     const SizedBox(width: AppSpace.s8),
                     if (cents == null)

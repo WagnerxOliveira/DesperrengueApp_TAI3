@@ -193,17 +193,19 @@ class _FounderNeighborhoodBivariateHeatmapWidgetState
                   HapticFeedback.selectionClick();
                   setState(() => _selectedCellIdx = i);
                 },
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 170),
+                  curve: const Cubic(0.22, 1.0, 0.36, 1.0),
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 11, vertical: 8.5),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? col.withValues(alpha: 0.22)
+                        ? col.withValues(alpha: 0.18)
                         : FounderSovereignTokens.obsidianSurface,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(11),
                     border: Border.all(
-                      color: isSelected ? col : col.withValues(alpha: 0.45),
-                      width: isSelected ? 1.6 : 1.0,
+                      color: isSelected ? col : col.withValues(alpha: 0.38),
+                      width: isSelected ? 1.5 : 1.0,
                     ),
                   ),
                   child: Column(
@@ -218,7 +220,7 @@ class _FounderNeighborhoodBivariateHeatmapWidgetState
                           color: FounderSovereignTokens.primaryInk,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 2.5),
                       Text(
                         'Procura ${c.demandScore} · Profissionais ${c.supplyScore}',
                         style: FounderSovereignTokens.monoMetric(
@@ -959,17 +961,17 @@ class _FounderMonteCarloSimulatorWidgetState
           ),
         ),
         SizedBox(
-          height: 28,
+          height: 36,
           child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              trackHeight: 3.0,
+              trackHeight: 3.5,
               activeTrackColor: FounderSovereignTokens.imperialGold,
               inactiveTrackColor: FounderSovereignTokens.obsidianRaised,
               thumbColor: FounderSovereignTokens.imperialGoldBright,
               overlayColor:
-                  FounderSovereignTokens.imperialGold.withValues(alpha: 0.14),
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 13.0),
+                  FounderSovereignTokens.imperialGold.withValues(alpha: 0.16),
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7.0),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14.0),
             ),
             child: Slider(
               key: sliderKey,
@@ -990,6 +992,34 @@ class _MonteCarloFanChartPainter extends CustomPainter {
 
   final FounderMonteCarloResult result;
 
+  Path _smoothPath(List<Offset> pts, double minY, double maxY) {
+    final path = Path();
+    if (pts.isEmpty) return path;
+    path.moveTo(pts.first.dx, pts.first.dy);
+    if (pts.length <= 2) {
+      for (var i = 1; i < pts.length; i++) {
+        path.lineTo(pts[i].dx, pts[i].dy);
+      }
+      return path;
+    }
+    double clampY(double y) => y.clamp(minY, maxY).toDouble();
+    for (var i = 0; i < pts.length - 1; i++) {
+      final p0 = i > 0 ? pts[i - 1] : pts[i];
+      final p1 = pts[i];
+      final p2 = pts[i + 1];
+      final p3 = i + 2 < pts.length ? pts[i + 2] : pts[i + 1];
+      path.cubicTo(
+        p1.dx + (p2.dx - p0.dx) / 6.0,
+        clampY(p1.dy + (p2.dy - p0.dy) / 6.0),
+        p2.dx - (p3.dx - p1.dx) / 6.0,
+        clampY(p2.dy - (p3.dy - p1.dy) / 6.0),
+        p2.dx,
+        p2.dy,
+      );
+    }
+    return path;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final n = result.p50CashCents.length;
@@ -1002,14 +1032,26 @@ class _MonteCarloFanChartPainter extends CustomPainter {
       maxVal = math.max(maxVal, result.p90CashCents[i]);
     }
     final span = math.max(1, maxVal - minVal);
+    const topPad = 10.0;
+    final bottomPad = size.height - 10.0;
+    final plotH = math.max(1.0, bottomPad - topPad);
     double xAt(int i) => 12 + (i / (n - 1)) * (size.width - 24);
     double yAt(int v) =>
-        10 + (size.height - 20) * (1.0 - ((v - minVal) / span).clamp(0.0, 1.0));
+        topPad + plotH * (1.0 - ((v - minVal) / span).clamp(0.0, 1.0));
+
+    // Subtle horizontal grid
+    final gridPaint = Paint()
+      ..color = FounderSovereignTokens.primaryInk.withValues(alpha: 0.055)
+      ..strokeWidth = 0.7;
+    for (var g = 0; g <= 4; g++) {
+      final gy = topPad + plotH * (g / 4);
+      canvas.drawLine(Offset(12, gy), Offset(size.width - 12, gy), gridPaint);
+    }
 
     if (minVal <= 0 && maxVal >= 0) {
       final zeroY = yAt(0);
       final zeroPaint = Paint()
-        ..color = FounderSovereignTokens.imperialGold.withValues(alpha: 0.35)
+        ..color = FounderSovereignTokens.imperialGold.withValues(alpha: 0.42)
         ..strokeWidth = 1.0;
       for (var x = 12.0; x < size.width - 12.0; x += 8.0) {
         canvas.drawLine(
@@ -1020,24 +1062,19 @@ class _MonteCarloFanChartPainter extends CustomPainter {
       }
     }
 
-    final fanPath = Path();
-    final upperEdge = Path();
-    final lowerEdge = Path();
-    for (var i = 0; i < n; i++) {
-      final ptTop = Offset(xAt(i), yAt(result.p90CashCents[i]));
-      final ptBot = Offset(xAt(i), yAt(result.p10CashCents[i]));
-      if (i == 0) {
-        fanPath.moveTo(ptTop.dx, ptTop.dy);
-        upperEdge.moveTo(ptTop.dx, ptTop.dy);
-        lowerEdge.moveTo(ptBot.dx, ptBot.dy);
-      } else {
-        fanPath.lineTo(ptTop.dx, ptTop.dy);
-        upperEdge.lineTo(ptTop.dx, ptTop.dy);
-        lowerEdge.lineTo(ptBot.dx, ptBot.dy);
-      }
-    }
+    final upperPts = <Offset>[
+      for (var i = 0; i < n; i++) Offset(xAt(i), yAt(result.p90CashCents[i])),
+    ];
+    final lowerPts = <Offset>[
+      for (var i = 0; i < n; i++) Offset(xAt(i), yAt(result.p10CashCents[i])),
+    ];
+    final medianPts = <Offset>[
+      for (var i = 0; i < n; i++) Offset(xAt(i), yAt(result.p50CashCents[i])),
+    ];
+
+    final fanPath = _smoothPath(upperPts, topPad, bottomPad);
     for (var i = n - 1; i >= 0; i--) {
-      fanPath.lineTo(xAt(i), yAt(result.p10CashCents[i]));
+      fanPath.lineTo(lowerPts[i].dx, lowerPts[i].dy);
     }
     fanPath.close();
 
@@ -1048,8 +1085,8 @@ class _MonteCarloFanChartPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: <Color>[
-            FounderSovereignTokens.solvencyEmerald.withValues(alpha: 0.22),
-            FounderSovereignTokens.cyberCyan.withValues(alpha: 0.10),
+            FounderSovereignTokens.solvencyEmerald.withValues(alpha: 0.24),
+            FounderSovereignTokens.cyberCyan.withValues(alpha: 0.08),
           ],
         ).createShader(Offset.zero & size),
     );
@@ -1057,19 +1094,11 @@ class _MonteCarloFanChartPainter extends CustomPainter {
     final edgePaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0
-      ..color = FounderSovereignTokens.cyberCyan.withValues(alpha: 0.42);
-    canvas.drawPath(upperEdge, edgePaint);
-    canvas.drawPath(lowerEdge, edgePaint);
+      ..color = FounderSovereignTokens.cyberCyan.withValues(alpha: 0.44);
+    canvas.drawPath(_smoothPath(upperPts, topPad, bottomPad), edgePaint);
+    canvas.drawPath(_smoothPath(lowerPts, topPad, bottomPad), edgePaint);
 
-    final p50Path = Path();
-    for (var i = 0; i < n; i++) {
-      final pt = Offset(xAt(i), yAt(result.p50CashCents[i]));
-      if (i == 0) {
-        p50Path.moveTo(pt.dx, pt.dy);
-      } else {
-        p50Path.lineTo(pt.dx, pt.dy);
-      }
-    }
+    final p50Path = _smoothPath(medianPts, topPad, bottomPad);
     final medianColor = result.p50CashCents.last < 0
         ? FounderSovereignTokens.crimsonAlert
         : FounderSovereignTokens.solvencyEmerald;
@@ -1077,14 +1106,37 @@ class _MonteCarloFanChartPainter extends CustomPainter {
       p50Path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
+        ..strokeWidth = 5.5
+        ..strokeCap = StrokeCap.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4)
+        ..color = medianColor.withValues(alpha: 0.28),
+    );
+    canvas.drawPath(
+      p50Path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
         ..strokeCap = StrokeCap.round
         ..color = medianColor,
     );
+    final endPt = medianPts.last;
     canvas.drawCircle(
-      Offset(xAt(n - 1), yAt(result.p50CashCents.last)),
-      4.0,
+      endPt,
+      8.5,
+      Paint()..color = medianColor.withValues(alpha: 0.22),
+    );
+    canvas.drawCircle(
+      endPt,
+      4.2,
       Paint()..color = medianColor,
+    );
+    canvas.drawCircle(
+      endPt,
+      4.2,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = FounderSovereignTokens.primaryInk,
     );
   }
 
@@ -1169,30 +1221,12 @@ class _FounderExecutiveCopilotWidgetState
             spacing: 6,
             runSpacing: 6,
             children: List<Widget>.generate(questions.length, (i) {
-              return InkWell(
+              return FounderFilterPill(
                 key: ValueKey<String>('copilot-chip-$i'),
-                borderRadius: BorderRadius.circular(8),
+                label: questions[i],
+                compact: true,
+                selected: false,
                 onTap: () => _ask(questions[i]),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: FounderSovereignTokens.obsidianSurface,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: FounderSovereignTokens.imperialGold
-                          .withValues(alpha: 0.45),
-                    ),
-                  ),
-                  child: Text(
-                    questions[i],
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: FounderSovereignTokens.imperialGoldBright,
-                    ),
-                  ),
-                ),
               );
             }),
           ),
@@ -1255,47 +1289,66 @@ class _FounderExecutiveCopilotWidgetState
           const SizedBox(height: 10),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: FounderSovereignTokens.obsidianSurface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: FounderSovereignTokens.cyberCyan.withValues(alpha: 0.55),
-              ),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: FounderSovereignTokens.crispBorder),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  _currentResponse.headline,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: FounderSovereignTokens.imperialGoldBright,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                for (final b in _currentResponse.bulletInsights)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      '• $b',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: FounderSovereignTokens.primaryInk,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Container(
+                    width: 3,
+                    decoration: const BoxDecoration(
+                      color: FounderSovereignTokens.cyberCyan,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(13),
+                        bottomLeft: Radius.circular(13),
                       ),
                     ),
                   ),
-                const SizedBox(height: 4),
-                Text(
-                  'Recomendação Executiva: ${_currentResponse.recommendedAction}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: FounderSovereignTokens.solvencyEmerald,
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(13),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            _currentResponse.headline,
+                            style: FounderSovereignTokens.titleStyle(
+                              fontSize: 13.5,
+                              color: FounderSovereignTokens.imperialGoldBright,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          for (final b in _currentResponse.bulletInsights)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Text(
+                                '• $b',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: FounderSovereignTokens.primaryInk,
+                                  height: 1.38,
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'Recomendação Executiva: ${_currentResponse.recommendedAction}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: FounderSovereignTokens.solvencyEmerald,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -1575,20 +1628,21 @@ class _FounderAccountantPackExporterWidgetState
                 key: const ValueKey<String>('export-cpc47-pack-btn'),
                 onPressed: _generating ? null : _exportPack,
                 style: FilledButton.styleFrom(
-                  backgroundColor: FounderSovereignTokens.solvencyEmerald,
-                  foregroundColor: const Color(0xFF0B0E14),
+                  backgroundColor: FounderSovereignTokens.imperialGold,
+                  foregroundColor: FounderSovereignTokens.obsidianBackground,
                   minimumSize: const Size(0, 38),
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                 ),
                 icon: const FounderPrecisionIcon(
                   FounderIconGlyph.accountingPackPdf,
                   size: 16,
-                  color: Color(0xFF0B0E14),
-                  accentColor: Color(0xFF0B0E14),
+                  color: FounderSovereignTokens.obsidianBackground,
+                  accentColor: FounderSovereignTokens.obsidianBackground,
+                  duotoneAlpha: 0.0,
                 ),
                 label: Text(
                   _generating ? 'Preparando…' : 'Baixar fechamento',
@@ -2006,23 +2060,10 @@ class _MicroChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: FounderSovereignTokens.obsidianCard,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
-      ),
-      child: Text(
-        '$label: $value',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: FounderSovereignTokens.monoMetric(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
-      ),
+    return FounderMetricTag(
+      label: label,
+      valueText: value,
+      color: color,
     );
   }
 }

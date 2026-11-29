@@ -9,6 +9,7 @@ import '../../../core/services/social_service.dart';
 import '../../../core/state/anti_bypass_fintech_controller.dart';
 import '../../../core/state/provider_portfolio_controller.dart';
 import '../../../core/ui/app_scaffold.dart';
+import '../../../core/ui/client_atmosphere.dart';
 import '../../../core/ui/design_system/design_system.dart';
 import '../../../core/ui/image_picking.dart';
 import '../../../core/ui/widgets.dart' show BannerTone, BrandLogo, InfoBanner, friendlyError;
@@ -85,27 +86,29 @@ class _CompletionScreenState extends State<CompletionScreen> {
         ),
         titleWidget: const BrandLogo(),
       ),
-      body: AppSkeletonSwitcher(
-        loading: !_loaded,
-        skeleton: AppSkeletonList(
-          count: 3,
-          padding: EdgeInsets.all(margin),
-        ),
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            margin,
-            AppSpace.s12,
-            margin,
-            AppSpace.s24 + MediaQuery.viewPaddingOf(context).bottom,
+      body: ClientAmbientBackdrop(
+        intense: true,
+        child: AppSkeletonSwitcher(
+          loading: !_loaded,
+          skeleton: AppSkeletonList(
+            count: 3,
+            padding: EdgeInsets.all(margin),
           ),
-          children: [
-            const Center(child: _PeakEndCheckHero()),
-            const SizedBox(height: AppSpace.s16),
-            Text(
-              'Serviço Concluído!',
-              textAlign: TextAlign.center,
-              style: AppType.display.copyWith(color: tk.brand),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              margin,
+              AppSpace.s12,
+              margin,
+              AppSpace.s24 + MediaQuery.viewPaddingOf(context).bottom,
             ),
+            children: [
+              const Center(child: _PeakEndCheckHero()),
+              const SizedBox(height: AppSpace.s16),
+              Text(
+                'Serviço Concluído!',
+                textAlign: TextAlign.center,
+                style: AppType.display.copyWith(color: tk.text),
+              ),
             const SizedBox(height: AppSpace.s4),
             Text(
               'Seu desperrengue foi resolvido!',
@@ -158,9 +161,8 @@ class _CompletionScreenState extends State<CompletionScreen> {
             AppSection(
               title: 'Resumo do serviço',
               child: AppCard(
-                variant: AppCardVariant.tonal,
-                color: tk.infoSoft,
-                borderColor: tk.border,
+                variant: AppCardVariant.elevated,
+                borderColor: tk.success.withValues(alpha: tk.isDark ? 0.34 : 0.24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -287,6 +289,7 @@ class _CompletionScreenState extends State<CompletionScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -551,7 +554,7 @@ class _RatingScreenState extends State<RatingScreen> {
           Text(
             'Como foi o serviço do ${firstName(p.fullName)}?',
             textAlign: TextAlign.center,
-            style: AppType.headline.copyWith(color: tk.brand),
+            style: AppType.headline.copyWith(color: tk.text),
           ),
           const SizedBox(height: AppSpace.s12),
           Center(

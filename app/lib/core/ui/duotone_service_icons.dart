@@ -75,7 +75,7 @@ extension ServiceMetaIconKindX on ServiceMetaIconKind {
         ServiceMetaIconKind.finishedAt => tk.successInk,
         ServiceMetaIconKind.quotes => tk.info,
         ServiceMetaIconKind.location => tk.clientAccentInk,
-        ServiceMetaIconKind.requestDescription => tk.brand,
+        ServiceMetaIconKind.requestDescription => tk.accentInk,
         ServiceMetaIconKind.photos => tk.clientAccentInk,
         ServiceMetaIconKind.provider => tk.providerAccentInk,
         ServiceMetaIconKind.paymentAmount => tk.successInk,
@@ -459,6 +459,15 @@ class SmartOrderHeadlineFormatter {
         .firstMatch(raw);
     if (m != null) {
       final extracted = m.group(1)?.trim() ?? '';
+      if (extracted.isNotEmpty) return extracted;
+    }
+    final fallbackHeader = RegExp(
+      r'^(?:SERVI[ÇC]O\s+SOLICITADO|AN[ÁA]LISE\s+DA\s+IMAGEM|LOCAL\s+E\s+EQUIPAMENTO|SINTOMAS)\s*:\s*(.+)$',
+      caseSensitive: false,
+      multiLine: true,
+    ).firstMatch(raw);
+    if (fallbackHeader != null) {
+      final extracted = fallbackHeader.group(1)?.trim() ?? '';
       if (extracted.isNotEmpty) return extracted;
     }
     return raw;

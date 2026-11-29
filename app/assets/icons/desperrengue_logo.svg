@@ -6,8 +6,8 @@
       <stop offset="100%" stop-color="#0F172A"/>
     </radialGradient>
     <linearGradient id="orangeAccent" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FF6D00"/>
-      <stop offset="100%" stop-color="#FF8524"/>
+      <stop offset="0%" stop-color="#14B8A6"/>
+      <stop offset="100%" stop-color="#2DD4BF"/>
     </linearGradient>
   </defs>
   <!-- Background Quiet Luxury Fintech Navy -->

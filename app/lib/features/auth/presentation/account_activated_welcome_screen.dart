@@ -130,7 +130,7 @@ class _AccountActivatedWelcomeScreenState
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: AppTheme.onboarding(Theme.of(context).brightness),
+      data: AppTheme.forMode(widget.mode, Theme.of(context).brightness),
       child: Builder(builder: _buildScaffold),
     );
   }
@@ -187,7 +187,7 @@ class _AccountActivatedWelcomeScreenState
     return AppScaffold(
       backgroundColor: tk.background,
       body: KycAmbientBackdrop(
-        isProviderMode: false,
+        isProviderMode: isProvider,
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, c) {

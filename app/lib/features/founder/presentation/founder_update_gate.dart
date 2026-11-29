@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -832,31 +833,37 @@ class _FounderFloatingUpdateCard extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       label: 'Nova atualização direta do Desperrengue CEO disponível',
-      child: Material(
+      child: Container(
         key: const ValueKey<String>('founder-floating-ota-card'),
-        color: const Color(0xFF111622),
-        elevation: 12,
-        shadowColor: Colors.black.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: <Color>[
-                Color(0xFF17130A),
-                Color(0xFF0E131D),
-              ],
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: const <BoxShadow>[
+            BoxShadow(
+              color: Color(0x90000000),
+              blurRadius: 28,
+              offset: Offset(0, 12),
             ),
-            border: Border.all(
-              color: phase == FounderOtaInstallPhase.error
-                  ? FounderSovereignTokens.crimsonAlert.withValues(alpha: 0.75)
-                  : FounderSovereignTokens.imperialGold.withValues(alpha: 0.65),
-              width: 1.2,
-            ),
-          ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(15, 13, 13, 13),
+                decoration: BoxDecoration(
+                  color: FounderSovereignTokens.obsidianGlass,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: phase == FounderOtaInstallPhase.error
+                        ? FounderSovereignTokens.crimsonAlert
+                            .withValues(alpha: 0.65)
+                        : FounderSovereignTokens.goldHairline,
+                    width: 1.15,
+                  ),
+                ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -966,7 +973,8 @@ class _FounderFloatingUpdateCard extends StatelessWidget {
                         key: const ValueKey<String>('founder-ota-install-btn'),
                         style: FilledButton.styleFrom(
                           backgroundColor: FounderSovereignTokens.imperialGold,
-                          foregroundColor: const Color(0xFF111827),
+                          foregroundColor:
+                              FounderSovereignTokens.obsidianBackground,
                           minimumSize: const Size(0, 36),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -977,9 +985,10 @@ class _FounderFloatingUpdateCard extends StatelessWidget {
                         icon: const FounderPrecisionIcon(
                           FounderIconGlyph.otaDirectUpdate,
                           size: 16,
-                          color: Color(0xFF111827),
-                          accentColor: Color(0xFF111827),
-                          duotoneAlpha: 0.14,
+                          color: FounderSovereignTokens.obsidianBackground,
+                          accentColor:
+                              FounderSovereignTokens.obsidianBackground,
+                          duotoneAlpha: 0.0,
                         ),
                         label: Text(
                           phase == FounderOtaInstallPhase.error
@@ -987,7 +996,7 @@ class _FounderFloatingUpdateCard extends StatelessWidget {
                               : 'Atualizar',
                           style: const TextStyle(
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -999,7 +1008,8 @@ class _FounderFloatingUpdateCard extends StatelessWidget {
                         ),
                         style: FilledButton.styleFrom(
                           backgroundColor: FounderSovereignTokens.imperialGold,
-                          foregroundColor: const Color(0xFF111827),
+                          foregroundColor:
+                              FounderSovereignTokens.obsidianBackground,
                           minimumSize: const Size(0, 34),
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                         ),
@@ -1008,7 +1018,7 @@ class _FounderFloatingUpdateCard extends StatelessWidget {
                           'Abrir Instalador',
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -1016,6 +1026,9 @@ class _FounderFloatingUpdateCard extends StatelessWidget {
                 ),
               ),
             ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

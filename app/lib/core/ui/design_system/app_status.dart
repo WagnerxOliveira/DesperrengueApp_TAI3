@@ -10,7 +10,7 @@ import 'tokens/app_type.dart';
 
 /// Tom semântico de chips/selos. Psicologia de cor (§2.3): verde = segurança /
 /// dinheiro protegido · âmbar = atenção · vermelho SÓ para erro/risco real ·
-/// azul = informação/profissional · laranja = ação/cliente.
+/// azul = informação/profissional · turquesa guardião = ação/cliente.
 enum AppTone { neutral, info, success, warning, danger, accent }
 
 /// Par (fundo, texto) legível (>= 4,5:1) para um [AppTone].
@@ -212,7 +212,7 @@ class AppRating extends StatelessWidget {
             half: value < i && value >= i - 0.5,
             size: size,
             interactive: interactive,
-            color: value >= i - 0.5 ? tk.star : tk.border,
+            color: value >= i - 0.5 ? tk.star : tk.textMuted.withValues(alpha: 0.72),
             onTap: interactive ? () => onChanged!(i) : null,
             semanticLabel: '$i ${i == 1 ? 'estrela' : 'estrelas'}',
           ),

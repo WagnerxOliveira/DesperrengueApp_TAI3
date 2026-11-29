@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/boot/app_initialization_service.dart';
+import '../../../core/ui/design_system/tokens/app_type.dart';
 import 'founder_animations_and_shaders.dart';
 
 /// Fase 2 da Inicialização Soberana a 120 FPS do `Desperrengue CEO`.
@@ -134,6 +135,25 @@ class _FounderAnimatedSplashScreenState
                   ),
                 ),
 
+                // Aura radial suave sincronizada com o brasão
+                Container(
+                  width: 280,
+                  height: 280,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: <Color>[
+                        FounderSovereignTokens.imperialGold
+                            .withValues(alpha: 0.14 * glowWave),
+                        FounderSovereignTokens.cyberCyan
+                            .withValues(alpha: 0.05 * glowWave),
+                        Colors.transparent,
+                      ],
+                      stops: const <double>[0.0, 0.52, 1.0],
+                    ),
+                  ),
+                ),
+
                 // Partículas sutis de poeira de Ouro 24k
                 RepaintBoundary(
                   child: CustomPaint(
@@ -157,14 +177,14 @@ class _FounderAnimatedSplashScreenState
                           ),
                           BoxShadow(
                             color: FounderSovereignTokens.cyberCyan
-                                .withValues(alpha: 0.14 * glowWave),
+                                .withValues(alpha: 0.12 * glowWave),
                             blurRadius: 28 * glowWave + 1,
                           ),
                         ],
                       ),
                       child: RepaintBoundary(
                         child: CustomPaint(
-                          size: const Size(118, 118),
+                          size: const Size(122, 122),
                           painter: _AnimatedSovereignCrestStrokePainter(
                             strokeProgress: strokeProgress,
                             diamondProgress: diamondProgress.clamp(0.0, 1.15),
@@ -172,7 +192,7 @@ class _FounderAnimatedSplashScreenState
                         ),
                       ),
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 24),
                     Opacity(
                       opacity: textProgress,
                       child: Transform.scale(
@@ -183,33 +203,36 @@ class _FounderAnimatedSplashScreenState
                             const Text(
                               'Desperrengue',
                               style: TextStyle(
-                                color: Color(0xFFF8FAFC),
-                                fontSize: 28,
+                                fontFamily: AppFonts.jakarta,
+                                fontFamilyFallback: AppFonts.fallback,
+                                color: FounderSovereignTokens.primaryInk,
+                                fontSize: 30,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: -0.6,
-                                height: 1.1,
+                                letterSpacing: -0.75,
+                                height: 1.08,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 10),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 4,
+                                horizontal: 14,
+                                vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF1E170A),
+                                color: FounderSovereignTokens.imperialGoldSoft,
                                 borderRadius: BorderRadius.circular(999),
                                 border: Border.all(
-                                  color: FounderSovereignTokens.imperialGold
-                                      .withValues(alpha: 0.65),
+                                  color: FounderSovereignTokens.goldHairline,
                                 ),
                               ),
                               child: const Text(
                                 'PAINEL EXCLUSIVO DO CEO',
                                 style: TextStyle(
+                                  fontFamily: AppFonts.inter,
+                                  fontFamilyFallback: AppFonts.fallback,
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.4,
+                                  letterSpacing: 1.8,
                                   color:
                                       FounderSovereignTokens.imperialGoldBright,
                                 ),
@@ -529,54 +552,59 @@ class _FounderBootGateState extends State<FounderBootGate> {
       current = Scaffold(
         key: const ValueKey<String>('founder-boot-failed'),
         backgroundColor: FounderSovereignTokens.obsidianBackground,
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 380),
-                child: FounderGlassCard(
-                  accentTopBarColor: FounderSovereignTokens.crimsonAlert,
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      const FounderSovereignCrest(size: 56),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Conexão Segura Indisponível',
-                        textAlign: TextAlign.center,
-                        style: FounderSovereignTokens.monoMetric(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        errMsg,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: FounderSovereignTokens.mutedInk,
-                          fontSize: 13.5,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: _retryBoot,
-                          icon: const FounderPrecisionIcon(
-                            FounderIconGlyph.refreshArc,
-                            size: 17,
-                            color: Color(0xFF0B0E13),
-                            accentColor: Color(0xFF0B0E13),
-                            duotoneAlpha: 0.14,
+        body: FounderAmbientBackdrop(
+          child: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: FounderGlassCard(
+                    variant: FounderCardVariant.elevated,
+                    borderRadius: 24,
+                    showTopAccentBar: true,
+                    accentTopBarColor: FounderSovereignTokens.crimsonAlert,
+                    padding: const EdgeInsets.all(26),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const FounderSovereignCrest(size: 60),
+                        const SizedBox(height: 18),
+                        Text(
+                          'Conexão Segura Indisponível',
+                          textAlign: TextAlign.center,
+                          style: FounderSovereignTokens.titleStyle(
+                            fontSize: 18.5,
+                            fontWeight: FontWeight.w800,
                           ),
-                          label: const Text('Reconectar ao Kernel Soberano'),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        Text(
+                          errMsg,
+                          textAlign: TextAlign.center,
+                          style: FounderSovereignTokens.subtitleStyle(
+                            color: FounderSovereignTokens.secondaryInk,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: _retryBoot,
+                            icon: const FounderPrecisionIcon(
+                              FounderIconGlyph.refreshArc,
+                              size: 17,
+                              color: FounderSovereignTokens.obsidianBackground,
+                              accentColor:
+                                  FounderSovereignTokens.obsidianBackground,
+                              duotoneAlpha: 0.14,
+                            ),
+                            label: const Text('Reconectar ao Kernel Soberano'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

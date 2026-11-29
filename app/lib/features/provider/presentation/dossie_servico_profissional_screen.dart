@@ -12,9 +12,11 @@ import '../../../core/ui/design_system/design_system.dart';
 import '../../../core/ui/media_widgets.dart';
 import '../../../core/ui/widgets.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/utils/structured_voice_brief.dart';
 import '../../shared/presentation/chat_screen.dart';
 import '../../shared/presentation/geo_privacy_widgets.dart';
 import '../../shared/presentation/review_widgets.dart';
+import '../../shared/presentation/smart_triage_widgets.dart';
 
 /// Carrega o dossiê de um serviço (padrão: RPC `provider_job_dossier`).
 typedef DossierLoader = Future<ProviderJobDossier?> Function(String jobId);
@@ -367,7 +369,37 @@ class _DossieServicoProfissionalScreenState extends State<DossieServicoProfissio
             },
           ),
           const SizedBox(height: AppSpace.s16),
-          _LabeledText(icon: Icons.description_rounded, label: 'Descrição original do pedido', text: d.description ?? 'Sem descrição.'),
+          if (d.description != null &&
+              StructuredVoiceBrief.tryParseStructuredText(d.description!) != null)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.description_rounded, size: 20, color: tk.accentInk),
+                const SizedBox(width: AppSpace.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Descrição original do pedido',
+                        style: AppType.caption.copyWith(
+                          color: tk.textMuted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.s4),
+                      StructuredClientBriefView(description: d.description!),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          else
+            _LabeledText(
+              icon: Icons.description_rounded,
+              label: 'Descrição original do pedido',
+              text: d.description ?? 'Sem descrição.',
+            ),
           if (d.photoPaths.isNotEmpty) ...[
             const SizedBox(height: AppSpace.s16),
             Text('Fotos do pedido', style: AppType.caption.copyWith(color: tk.textMuted, fontWeight: FontWeight.w700)),

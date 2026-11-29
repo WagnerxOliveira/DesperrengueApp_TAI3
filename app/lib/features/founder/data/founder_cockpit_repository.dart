@@ -784,8 +784,10 @@ class FounderCockpitRepository {
     if (_cachedDeviceHashHex != null) return _cachedDeviceHashHex!;
 
     String? seed;
+    var secureStorageAvailable = false;
     try {
       seed = await _secureStorage.read(key: _deviceSeedStorageKey);
+      secureStorageAvailable = true;
     } catch (_) {}
 
     if (seed == null || seed.length < 32) {
@@ -796,6 +798,8 @@ class FounderCockpitRepository {
           seed = mirrored;
           try {
             await _secureStorage.write(key: _deviceSeedStorageKey, value: seed);
+            secureStorageAvailable = true;
+            await prefs.remove(_deviceSeedMirrorPrefsKey);
           } catch (_) {}
         }
       } catch (_) {}
@@ -807,15 +811,20 @@ class FounderCockpitRepository {
       seed = base64UrlEncode(bytes);
       try {
         await _secureStorage.write(key: _deviceSeedStorageKey, value: seed);
-      } catch (_) {}
+        secureStorageAvailable = true;
+      } catch (_) {
+        secureStorageAvailable = false;
+      }
     }
 
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (prefs.getString(_deviceSeedMirrorPrefsKey) != seed) {
-        await prefs.setString(_deviceSeedMirrorPrefsKey, seed);
-      }
-    } catch (_) {}
+    if (!secureStorageAvailable) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (prefs.getString(_deviceSeedMirrorPrefsKey) != seed) {
+          await prefs.setString(_deviceSeedMirrorPrefsKey, seed);
+        }
+      } catch (_) {}
+    }
 
     _cachedDeviceHashHex = sha256
         .convert(utf8.encode('DSP_CEO_DEVICE_FP_V1:$seed'))

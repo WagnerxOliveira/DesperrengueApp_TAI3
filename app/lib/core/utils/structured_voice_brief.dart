@@ -1,31 +1,65 @@
-/// Motor semântico de estruturação extrema de áudio -> texto em PT-BR.
+/// Motor semântico de estruturação multimodal (áudio + imagem + categoria) -> texto em PT-BR.
 ///
 /// Combina:
 ///  1. **Restauração fonética técnica** (`repairTechnicalSpeech`): corrige ruídos
-///     comuns do reconhecimento de voz no domínio de manutenção residencial;
-///  2. **Extração estruturada determinística** (`structureLocally`): organiza
-///     fala coloquial em blocos objetivos (`RESUMO`, `LOCAL E EQUIPAMENTO`,
-///     `SINTOMAS`, `HISTÓRICO`, `OBSERVAÇÕES`, `URGÊNCIA / HORÁRIO`) sem nunca
-///     inventar fatos que o cliente não disse;
+///     comuns do reconhecimento de voz no domínio de serviços residenciais;
+///  2. **Extração estruturada determinística** (`structureLocally` e
+///     `structureFromPhotosLocally`): organiza fala coloquial e notas reais de
+///     fotos em blocos objetivos (`RESUMO`, `SERVIÇO SOLICITADO`,
+///     `LOCAL E EQUIPAMENTO`, `ANÁLISE DA IMAGEM`, `SINTOMAS`, `HISTÓRICO`,
+///     `OBSERVAÇÕES`, `URGÊNCIA / HORÁRIO`) sem nunca inventar fatos ausentes;
 ///  3. **Parser reverso** (`StructuredVoiceBrief.tryParseStructuredText`): lê o
 ///     texto estruturado (inclusive com notas `Foto N:`) para exibição rica
-///     na tela do profissional e resumo do cliente.
+///     nas telas do cliente e do profissional.
 ///
 /// Tudo Dart puro, testável, determinístico e 100% resiliente offline.
 library;
 
 import 'package:flutter/foundation.dart';
 
+import '../models/marketplace_models.dart';
+import 'provider_filters.dart';
 import 'smart_transcript_formatter.dart';
 import 'tag_normalizer.dart' show normalizeTag;
+
+@immutable
+class AiPhotoSummary {
+  const AiPhotoSummary({
+    required this.photoIndex,
+    required this.caption,
+    this.suggestedAction,
+  });
+
+  final int photoIndex;
+  final String caption;
+  final String? suggestedAction;
+}
+
+@immutable
+class AiMaterialHint {
+  const AiMaterialHint({
+    required this.name,
+    required this.technicalSpec,
+    required this.estimatedQuantity,
+    this.isOptional = true,
+  });
+
+  final String name;
+  final String technicalSpec;
+  final String estimatedQuantity;
+  final bool isOptional;
+}
 
 @immutable
 class StructuredVoiceBrief {
   const StructuredVoiceBrief({
     required this.headline,
     required this.problemSummary,
+    this.serviceScope,
     this.locationAndEquipment,
     this.observedSymptoms = const [],
+    this.visualFindings = const [],
+    this.photoSummaries = const [],
     this.timelineAndContext,
     this.clientActionsOrNotes,
     this.urgencyAndAvailability,
@@ -33,13 +67,27 @@ class StructuredVoiceBrief {
     this.safetyRisk = 'none',
     this.rawTranscript = '',
     this.source = 'local_semantic',
+    this.analysisMode = 'local_semantic',
+    this.audioTranscript,
+    this.clientGuidance,
+    this.probableRootCause,
+    this.estimatedDurationRange,
+    this.estimatedComplexity,
+    this.probableMaterials = const [],
+    this.recommendedTools = const [],
+    this.clarifyingQuestions = const [],
+    this.confidenceScore,
+    this.photoQualityTip,
     this.photoNotes = const [],
   });
 
   final String headline;
   final String problemSummary;
+  final String? serviceScope;
   final String? locationAndEquipment;
   final List<String> observedSymptoms;
+  final List<String> visualFindings;
+  final List<AiPhotoSummary> photoSummaries;
   final String? timelineAndContext;
   final String? clientActionsOrNotes;
   final String? urgencyAndAvailability;
@@ -49,39 +97,170 @@ class StructuredVoiceBrief {
   final String safetyRisk;
   final String rawTranscript;
 
-  /// `'ai_groq' | 'ai_gemini' | 'ai_openrouter' | 'local_semantic'`
+  /// `'ai_gemini' | 'ai_groq' | 'ai_openai' | 'ai_openrouter' | 'local_semantic' | 'parsed'`
   final String source;
+
+  /// `'photo_pre_audio' | 'audio_with_context' | 'multimodal_fusion' | 'text_structure' | 'local_semantic'`
+  final String analysisMode;
+  final String? audioTranscript;
+  final String? clientGuidance;
+  final String? probableRootCause;
+  final String? estimatedDurationRange;
+  final String? estimatedComplexity;
+  final List<AiMaterialHint> probableMaterials;
+  final List<String> recommendedTools;
+  final List<String> clarifyingQuestions;
+  final double? confidenceScore;
+  final String? photoQualityTip;
   final List<String> photoNotes;
 
   bool get isRemoteAiSource => source.startsWith('ai_');
 
+  bool get isPhotoPreAudio => analysisMode == 'photo_pre_audio';
+
+  bool get hasVisualAnalysis =>
+      visualFindings.isNotEmpty || photoSummaries.isNotEmpty;
+
+  bool get hasDiagnosticEnrichment =>
+      (probableRootCause?.trim().isNotEmpty ?? false) ||
+      probableMaterials.isNotEmpty ||
+      recommendedTools.isNotEmpty ||
+      (estimatedDurationRange?.trim().isNotEmpty ?? false);
+
   bool get hasExtraStructure =>
+      (serviceScope?.trim().isNotEmpty ?? false) ||
       (locationAndEquipment?.trim().isNotEmpty ?? false) ||
       observedSymptoms.isNotEmpty ||
+      visualFindings.isNotEmpty ||
       (timelineAndContext?.trim().isNotEmpty ?? false) ||
       (clientActionsOrNotes?.trim().isNotEmpty ?? false) ||
       (urgencyAndAvailability?.trim().isNotEmpty ?? false);
 
+  StructuredVoiceBrief copyWith({
+    String? headline,
+    String? problemSummary,
+    String? serviceScope,
+    String? locationAndEquipment,
+    List<String>? observedSymptoms,
+    List<String>? visualFindings,
+    List<AiPhotoSummary>? photoSummaries,
+    String? timelineAndContext,
+    String? clientActionsOrNotes,
+    String? urgencyAndAvailability,
+    String? suggestedCategory,
+    String? safetyRisk,
+    String? rawTranscript,
+    String? source,
+    String? analysisMode,
+    String? audioTranscript,
+    String? clientGuidance,
+    String? probableRootCause,
+    String? estimatedDurationRange,
+    String? estimatedComplexity,
+    List<AiMaterialHint>? probableMaterials,
+    List<String>? recommendedTools,
+    List<String>? clarifyingQuestions,
+    double? confidenceScore,
+    String? photoQualityTip,
+    List<String>? photoNotes,
+  }) {
+    return StructuredVoiceBrief(
+      headline: headline ?? this.headline,
+      problemSummary: problemSummary ?? this.problemSummary,
+      serviceScope: serviceScope ?? this.serviceScope,
+      locationAndEquipment: locationAndEquipment ?? this.locationAndEquipment,
+      observedSymptoms: observedSymptoms ?? this.observedSymptoms,
+      visualFindings: visualFindings ?? this.visualFindings,
+      photoSummaries: photoSummaries ?? this.photoSummaries,
+      timelineAndContext: timelineAndContext ?? this.timelineAndContext,
+      clientActionsOrNotes: clientActionsOrNotes ?? this.clientActionsOrNotes,
+      urgencyAndAvailability:
+          urgencyAndAvailability ?? this.urgencyAndAvailability,
+      suggestedCategory: suggestedCategory ?? this.suggestedCategory,
+      safetyRisk: safetyRisk ?? this.safetyRisk,
+      rawTranscript: rawTranscript ?? this.rawTranscript,
+      source: source ?? this.source,
+      analysisMode: analysisMode ?? this.analysisMode,
+      audioTranscript: audioTranscript ?? this.audioTranscript,
+      clientGuidance: clientGuidance ?? this.clientGuidance,
+      probableRootCause: probableRootCause ?? this.probableRootCause,
+      estimatedDurationRange:
+          estimatedDurationRange ?? this.estimatedDurationRange,
+      estimatedComplexity: estimatedComplexity ?? this.estimatedComplexity,
+      probableMaterials: probableMaterials ?? this.probableMaterials,
+      recommendedTools: recommendedTools ?? this.recommendedTools,
+      clarifyingQuestions: clarifyingQuestions ?? this.clarifyingQuestions,
+      confidenceScore: confidenceScore ?? this.confidenceScore,
+      photoQualityTip: photoQualityTip ?? this.photoQualityTip,
+      photoNotes: photoNotes ?? this.photoNotes,
+    );
+  }
+
+  /// Normaliza nomes/aliases de categoria vindos de IA para uma das 33 categorias
+  /// oficiais de [kCategories].
+  static String? normalizeCategoryName(String? raw) {
+    final trimmed = (raw ?? '').trim();
+    if (trimmed.isEmpty) return null;
+    final norm = normalizeTag(trimmed);
+    if (norm.isEmpty || norm == 'null' || norm == 'nao informado') return null;
+
+    final direct = categoryNameForTerm(trimmed);
+    if (direct != null) return direct;
+
+    const extraAliases = <String, String>{
+      'telhado / calha': 'Telhados e Calhas',
+      'telhado calha': 'Telhados e Calhas',
+      'marido de aluguel': 'Pequenos Reparos',
+      'eletricista': 'Elétrica',
+      'hidraulica': 'Encanador',
+      'pintor': 'Pintura',
+      'montador': 'Montagem',
+      'ar condicionado': 'Ar-condicionado',
+    };
+    final aliased = extraAliases[norm];
+    if (aliased != null) return aliased;
+
+    for (final c in kCategories) {
+      if (normalizeTag(c.name) == norm) return c.name;
+    }
+    return null;
+  }
+
   /// Emite o texto canônico estruturado respeitando [maxLength] sem cortar
   /// palavras no meio.
-  String toStructuredText({int maxLength = 900}) {
+  String toStructuredText({int maxLength = 1200}) {
     final summary = problemSummary.trim();
     if (summary.isEmpty) return rawTranscript.trim();
 
     // Para falas curtíssimas (< 5 palavras e sem campos extras), evita inflar
-    // artificialmente com cabeçalhos redundantes.
+    // artificialmente com cabeçalhos redundantes (exceto quando há análise de foto).
     final rawWords = rawTranscript.trim().isNotEmpty
         ? rawTranscript.trim().split(RegExp(r'\s+')).length
         : summary.split(RegExp(r'\s+')).length;
-    if (rawWords < 5 && !hasExtraStructure) {
+    if (!isPhotoPreAudio && rawWords < 5 && !hasExtraStructure) {
       return _clampCleanly(summary, maxLength);
     }
 
     final lines = <String>['RESUMO: ${_ensurePeriod(summary)}'];
 
+    final scope = serviceScope?.trim();
+    if (scope != null &&
+        scope.isNotEmpty &&
+        normalizeTag(scope) != normalizeTag(summary)) {
+      lines.add('SERVIÇO SOLICITADO: ${_ensurePeriod(scope)}');
+    }
+
     final loc = locationAndEquipment?.trim();
     if (loc != null && loc.isNotEmpty) {
       lines.add('LOCAL E EQUIPAMENTO: $loc');
+    }
+
+    final cleanVisual = visualFindings
+        .map((s) => s.trim().replaceAll(RegExp(r'[.;]+$'), ''))
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (cleanVisual.isNotEmpty) {
+      lines.add('ANÁLISE DA IMAGEM: ${cleanVisual.join('; ')}.');
     }
 
     final cleanSymptoms = observedSymptoms
@@ -135,30 +314,83 @@ class StructuredVoiceBrief {
     Map<String, dynamic> map, {
     required String rawTranscript,
     String source = 'ai_groq',
+    String? fallbackAnalysisMode,
   }) {
     String? optStr(String key) {
       final v = map[key];
       if (v is! String) return null;
       final t = v.trim();
+      final lower = t.toLowerCase();
       if (t.isEmpty ||
-          t.toLowerCase() == 'null' ||
-          t.toLowerCase() == 'não informado' ||
-          t.toLowerCase() == 'nao informado') {
+          lower == 'null' ||
+          lower == 'não informado' ||
+          lower == 'nao informado' ||
+          lower == 'n/a') {
         return null;
       }
       return t;
     }
 
+    List<String> optStringList(String snakeKey, String camelKey) {
+      final rawList = map[snakeKey] ?? map[camelKey];
+      if (rawList is! List) return const [];
+      final out = <String>[];
+      final seen = <String>{};
+      for (final item in rawList) {
+        if (item is! String) continue;
+        final trimmed = item.trim();
+        if (trimmed.isEmpty) continue;
+        final key = normalizeTag(trimmed);
+        if (seen.contains(key)) continue;
+        seen.add(key);
+        out.add(trimmed);
+      }
+      return out;
+    }
+
+    final audioTranscript =
+        optStr('audio_transcript') ?? optStr('audioTranscript');
+    final effectiveRaw = rawTranscript.trim().isNotEmpty
+        ? rawTranscript.trim()
+        : (audioTranscript ?? '');
+
     final summary = optStr('problem_summary') ??
         optStr('problemSummary') ??
-        rawTranscript.trim();
+        effectiveRaw;
     final headline = optStr('headline') ?? summary;
-    final rawSymptoms = map['observed_symptoms'] ?? map['observedSymptoms'];
-    final symptoms = <String>[
-      if (rawSymptoms is List)
-        for (final item in rawSymptoms)
-          if (item is String && item.trim().isNotEmpty) item.trim(),
-    ];
+    final symptoms = optStringList('observed_symptoms', 'observedSymptoms');
+    final visualFindings = optStringList('visual_findings', 'visualFindings');
+
+    final rawPhotoSummaries =
+        map['photo_summaries'] ?? map['photoSummaries'];
+    final photoSummaries = <AiPhotoSummary>[];
+    if (rawPhotoSummaries is List) {
+      for (var i = 0; i < rawPhotoSummaries.length; i++) {
+        final item = rawPhotoSummaries[i];
+        if (item is! Map) continue;
+        final rec = Map<String, dynamic>.from(item);
+        final caption = (rec['caption'] is String)
+            ? (rec['caption'] as String).trim()
+            : '';
+        if (caption.isEmpty) continue;
+        final rawIdx = rec['photo_index'] ?? rec['photoIndex'];
+        final photoIndex = rawIdx is num && rawIdx >= 1 ? rawIdx.round() : i + 1;
+        final sugRaw =
+            rec['suggested_action'] ?? rec['suggestedAction'];
+        final sug = sugRaw is String &&
+                sugRaw.trim().isNotEmpty &&
+                sugRaw.trim().toLowerCase() != 'null'
+            ? sugRaw.trim()
+            : null;
+        photoSummaries.add(
+          AiPhotoSummary(
+            photoIndex: photoIndex,
+            caption: _capitalizeFirst(caption),
+            suggestedAction: sug != null ? _capitalizeFirst(sug) : null,
+          ),
+        );
+      }
+    }
 
     final riskRaw = (optStr('safety_risk') ?? optStr('safetyRisk') ?? 'none')
         .toLowerCase();
@@ -166,23 +398,97 @@ class StructuredVoiceBrief {
         ? riskRaw
         : 'none';
 
+    final rawCategory =
+        optStr('suggested_category') ?? optStr('suggestedCategory');
+    final normalizedCategory =
+        normalizeCategoryName(rawCategory) ?? rawCategory;
+
+    final mode = optStr('analysis_mode') ??
+        optStr('analysisMode') ??
+        fallbackAnalysisMode ??
+        'audio_with_context';
+
+    final scope = optStr('service_scope') ?? optStr('serviceScope');
+    final guidance = optStr('client_guidance') ?? optStr('clientGuidance');
+    final rootCause =
+        optStr('probable_root_cause') ?? optStr('probableRootCause');
+    final duration = optStr('estimated_duration_range') ??
+        optStr('estimatedDurationRange');
+    final complexity =
+        optStr('estimated_complexity') ?? optStr('estimatedComplexity');
+    final qualityTip =
+        optStr('photo_quality_tip') ?? optStr('photoQualityTip');
+    final rawConf = map['confidence_score'] ?? map['confidenceScore'];
+    final confidenceScore =
+        rawConf is num ? rawConf.toDouble().clamp(0.25, 0.99) : null;
+
+    final rawMaterials =
+        map['probable_materials'] ?? map['probableMaterials'];
+    final probableMaterials = <AiMaterialHint>[];
+    if (rawMaterials is List) {
+      for (final item in rawMaterials) {
+        if (item is! Map) continue;
+        final rec = Map<String, dynamic>.from(item);
+        final name = (rec['name'] is String) ? (rec['name'] as String).trim() : '';
+        if (name.isEmpty) continue;
+        final specRaw = rec['technical_spec'] ?? rec['technicalSpec'];
+        final qtyRaw = rec['estimated_quantity'] ?? rec['estimatedQuantity'];
+        final optRaw = rec['is_optional'] ?? rec['isOptional'];
+        probableMaterials.add(
+          AiMaterialHint(
+            name: _capitalizeFirst(name),
+            technicalSpec: specRaw is String && specRaw.trim().isNotEmpty
+                ? _capitalizeFirst(specRaw.trim())
+                : 'Verificação e eventual reposição no local',
+            estimatedQuantity: qtyRaw is String && qtyRaw.trim().isNotEmpty
+                ? qtyRaw.trim()
+                : '1 un',
+            isOptional: optRaw is bool ? optRaw : true,
+          ),
+        );
+        if (probableMaterials.length >= 5) break;
+      }
+    }
+
+    final recommendedTools =
+        optStringList('recommended_tools', 'recommendedTools')
+            .take(4)
+            .toList();
+    final clarifyingQuestions =
+        optStringList('clarifying_questions', 'clarifyingQuestions')
+            .take(3)
+            .toList();
+
     return StructuredVoiceBrief(
       headline: _capitalizeFirst(headline),
       problemSummary: _capitalizeFirst(summary),
+      serviceScope: scope != null ? _capitalizeFirst(scope) : null,
       locationAndEquipment:
           optStr('location_and_equipment') ?? optStr('locationAndEquipment'),
       observedSymptoms: symptoms,
+      visualFindings: visualFindings,
+      photoSummaries: photoSummaries,
       timelineAndContext:
           optStr('timeline_and_context') ?? optStr('timelineAndContext'),
       clientActionsOrNotes:
           optStr('client_actions_or_notes') ?? optStr('clientActionsOrNotes'),
       urgencyAndAvailability: optStr('urgency_and_availability') ??
           optStr('urgencyAndAvailability'),
-      suggestedCategory:
-          optStr('suggested_category') ?? optStr('suggestedCategory'),
+      suggestedCategory: normalizedCategory,
       safetyRisk: risk,
-      rawTranscript: rawTranscript,
+      rawTranscript: effectiveRaw,
       source: source,
+      analysisMode: mode,
+      audioTranscript: audioTranscript,
+      clientGuidance: guidance,
+      probableRootCause: rootCause != null ? _capitalizeFirst(rootCause) : null,
+      estimatedDurationRange: duration,
+      estimatedComplexity: complexity,
+      probableMaterials: probableMaterials,
+      recommendedTools: recommendedTools,
+      clarifyingQuestions: clarifyingQuestions,
+      confidenceScore: confidenceScore,
+      photoQualityTip: qualityTip,
     );
   }
 
@@ -194,7 +500,9 @@ class StructuredVoiceBrief {
     if (text.isEmpty) return null;
 
     String? summary;
+    String? serviceScope;
     String? location;
+    List<String> visualFindings = const [];
     List<String> symptoms = const [];
     String? timeline;
     String? notes;
@@ -204,7 +512,7 @@ class StructuredVoiceBrief {
 
     final photoRe = RegExp(r'^Foto\s+\d+\s*:\s*(.+)$', caseSensitive: false);
     final labelRe = RegExp(
-      r'^(RESUMO|LOCAL E EQUIPAMENTO|SINTOMAS|HIST[ÓO]RICO|OBSERVA[ÇC][ÕO]ES|URG[ÊE]NCIA\s*/\s*HOR[ÁA]RIO)\s*:\s*(.+)$',
+      r'^(RESUMO|SERVI[ÇC]O\s+SOLICITADO|LOCAL E EQUIPAMENTO|AN[ÁA]LISE\s+DA\s+IMAGEM|SINTOMAS|HIST[ÓO]RICO|OBSERVA[ÇC][ÕO]ES|URG[ÊE]NCIA\s*/\s*HOR[ÁA]RIO)\s*:\s*(.+)$',
       caseSensitive: false,
     );
 
@@ -227,8 +535,16 @@ class StructuredVoiceBrief {
 
       if (key.startsWith('RESUMO')) {
         summary = val;
+      } else if (key.startsWith('SERVICO')) {
+        serviceScope = val;
       } else if (key.startsWith('LOCAL')) {
         location = val;
+      } else if (key.startsWith('ANALISE')) {
+        visualFindings = val
+            .split(RegExp(r'\s*;\s*'))
+            .map((e) => e.replaceAll(RegExp(r'[.]+$'), '').trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
       } else if (key.startsWith('SINTOMAS')) {
         symptoms = val
             .split(RegExp(r'\s*;\s*'))
@@ -245,7 +561,9 @@ class StructuredVoiceBrief {
     }
 
     if (summary == null &&
+        serviceScope == null &&
         location == null &&
+        visualFindings.isEmpty &&
         symptoms.isEmpty &&
         timeline == null &&
         notes == null &&
@@ -261,14 +579,19 @@ class StructuredVoiceBrief {
     return StructuredVoiceBrief(
       headline: effectiveSummary,
       problemSummary: effectiveSummary,
+      serviceScope: serviceScope,
       locationAndEquipment: location,
       observedSymptoms: symptoms,
+      visualFindings: visualFindings,
       timelineAndContext: timeline,
       clientActionsOrNotes: notes,
       urgencyAndAvailability: urgency,
       safetyRisk: safetyRisk,
       rawTranscript: text,
       source: 'parsed',
+      analysisMode: visualFindings.isNotEmpty && symptoms.isEmpty
+          ? 'photo_pre_audio'
+          : 'parsed',
       photoNotes: photos,
     );
   }
@@ -340,6 +663,45 @@ class StructuredVoiceBriefEngine {
       ),
       '__VOLTAGE__',
     ),
+    (
+      RegExp(
+        r'\b(\d{4,5})\s*btus?\b',
+        caseSensitive: false,
+      ),
+      '__BTU__',
+    ),
+    (
+      RegExp(r'\b(?:fiacao|fiassao)\b', caseSensitive: false),
+      'fiação',
+    ),
+    (
+      RegExp(r'\b(?:interrupitor|enterruptor)\b', caseSensitive: false),
+      'interruptor',
+    ),
+    (
+      RegExp(r'\b(?:vasamento|vazamentu)\b', caseSensitive: false),
+      'vazamento',
+    ),
+    (
+      RegExp(r'\b(?:vedacao|vedassao)\b', caseSensitive: false),
+      'vedação',
+    ),
+    (
+      RegExp(r'\brejunti\b', caseSensitive: false),
+      'rejunte',
+    ),
+    (
+      RegExp(r'\bmicroondas\b', caseSensitive: false),
+      'micro-ondas',
+    ),
+    (
+      RegExp(r'\bguarda\s+roupa\b', caseSensitive: false),
+      'guarda-roupa',
+    ),
+    (
+      RegExp(r'\bblindex\b', caseSensitive: false),
+      'Blindex',
+    ),
   ];
 
   /// Corrige erros fonéticos comuns do STT Android/Web em termos técnicos PT-BR.
@@ -348,11 +710,12 @@ class StructuredVoiceBriefEngine {
     for (final (re, repl) in _phoneticRepairs) {
       if (repl == '__VOLTAGE__') {
         out = out.replaceAllMapped(re, (m) => '${m.group(1)}V');
+      } else if (repl == '__BTU__') {
+        out = out.replaceAllMapped(re, (m) => '${m.group(1)} BTUs');
       } else {
         out = out.replaceAll(re, repl);
       }
     }
-    // Preserva capitalização se começou com maiúscula
     return out;
   }
 
@@ -440,6 +803,10 @@ class StructuredVoiceBriefEngine {
     (RegExp(r"\bcaixa\s+d'?[áa]gua\b", caseSensitive: false), "Caixa d'água"),
     (RegExp(r'\bport[ãa]o\b', caseSensitive: false), 'Portão'),
     (RegExp(r'\bquadro\s+(?:de\s+luz|el[ée]trico|de\s+distribui[çc][ãa]o)\b', caseSensitive: false), 'Quadro elétrico'),
+    (RegExp(r'\bsacada\b', caseSensitive: false), 'Sacada'),
+    (RegExp(r'\bterra[çc]o\b', caseSensitive: false), 'Terraço'),
+    (RegExp(r'\bforro(?:\s+de\s+gesso)?\b', caseSensitive: false), 'Forro'),
+    (RegExp(r'\bpiscina\b', caseSensitive: false), 'Piscina'),
   ];
 
   static final List<(RegExp, String)> _equipmentLexicon = [
@@ -453,25 +820,31 @@ class StructuredVoiceBriefEngine {
     (RegExp(r'\bcaixa\s+acoplada\b', caseSensitive: false), 'Caixa acoplada'),
     (RegExp(r'\bv[áa]lvula\s+hydra\b|\bhydra\b', caseSensitive: false), 'Válvula Hydra'),
     (RegExp(r'\bregistro(?:\s+geral|\s+de\s+gaveta|\s+de\s+press[ãa]o)?\b', caseSensitive: false), 'Registro'),
-    (RegExp(r'\bdisjuntor\b', caseSensitive: false), 'Disjuntor'),
+    (RegExp(r'\bdisjuntor(?:\s+bipolar|\s+monopolar)?\b', caseSensitive: false), 'Disjuntor'),
     (RegExp(r'\btomada\b', caseSensitive: false), 'Tomada'),
     (RegExp(r'\binterruptor\b', caseSensitive: false), 'Interruptor'),
     (RegExp(r'\bar[- ]?condicionado(?:\s+split)?\b', caseSensitive: false), 'Ar-condicionado'),
     (RegExp(r'\bevaporadora\b', caseSensitive: false), 'Evaporadora'),
     (RegExp(r'\bcondensadora\b', caseSensitive: false), 'Condensadora'),
     (RegExp(r'\baquecedor(?:\s+a\s+g[áa]s)?\b', caseSensitive: false), 'Aquecedor'),
-    (RegExp(r'\bfog[ãa]o\b', caseSensitive: false), 'Fogão'),
+    (RegExp(r'\bfog[ãa]o(?:\s+cooktop)?\b|\bcooktop\b', caseSensitive: false), 'Fogão'),
     (RegExp(r'\bbotij[ãa]o\b', caseSensitive: false), 'Botijão GLP'),
     (RegExp(r'\bfechadura\b', caseSensitive: false), 'Fechadura'),
-    (RegExp(r'\bmotor\s+do?\s+port[ãa]o\b', caseSensitive: false), 'Motor do portão'),
+    (RegExp(r'\bmotor\s+do?\s+port[ãa]o\b|\bport[ãa]o\s+eletr[ôo]nico\b', caseSensitive: false), 'Motor do portão'),
     (RegExp(r'\btelha\b', caseSensitive: false), 'Telha'),
     (RegExp(r'\bcalha\b', caseSensitive: false), 'Calha'),
-    (RegExp(r'\bm[áa]quina\s+de\s+lavar\b', caseSensitive: false), 'Máquina de lavar'),
+    (RegExp(r'\bm[áa]quina\s+de\s+lavar\b|\blava\s+e\s+seca\b', caseSensitive: false), 'Máquina de lavar'),
     (RegExp(r'\bgeladeira\b', caseSensitive: false), 'Geladeira'),
+    (RegExp(r'\bmicro-ondas\b', caseSensitive: false), 'Micro-ondas'),
+    (RegExp(r'\bguarda-roupa\b', caseSensitive: false), 'Guarda-roupa'),
+    (RegExp(r'\binterfone\b', caseSensitive: false), 'Interfone'),
+    (RegExp(r'\broteador\b', caseSensitive: false), 'Roteador Wi-Fi'),
+    (RegExp(r'\bbox\b|\bblindex\b', caseSensitive: false), 'Box de vidro'),
+    (RegExp(r'\bral[oo]\b', caseSensitive: false), 'Ralo'),
   ];
 
   static final RegExp _brandRe = RegExp(
-    r'\b(Lorenzetti|Hydra|Deca|Docol|Tigre|Amanco|Electrolux|Brastemp|Consul|Samsung|LG|Midea|Springer|Carrier|Gree|Daikin|Intelbras|Papaiz|Pado|Stam|Steck|Schneider|Siemens)\b',
+    r'\b(Lorenzetti|Hydra|Deca|Docol|Tigre|Amanco|Electrolux|Brastemp|Consul|Samsung|LG|Midea|Springer|Carrier|Gree|Daikin|Fujitsu|Elgin|Philco|Rinnai|Komeco|Rheem|Bosch|Makita|Tramontina|Intelbras|Papaiz|Pado|Stam|Steck|Schneider|Siemens)\b',
     caseSensitive: false,
   );
 
@@ -480,9 +853,100 @@ class StructuredVoiceBriefEngine {
     caseSensitive: false,
   );
 
+  /// Gera uma pré-estruturação honesta a partir das anotações reais das fotos
+  /// + categoria quando a IA remota estiver indisponível antes do áudio.
+  ///
+  /// Nunca inventa achados visuais para foto crua sem legenda/sugestão.
+  static StructuredVoiceBrief? structureFromPhotosLocally({
+    required List<({String? caption, String? actionSuggestion, bool hasFocalPoint})> photos,
+    String? currentCategory,
+  }) {
+    if (photos.isEmpty) return null;
+
+    final captions = <String>[];
+    final suggestions = <String>[];
+    final visualFindings = <String>[];
+    final summaries = <AiPhotoSummary>[];
+    var anyFocal = false;
+
+    for (var i = 0; i < photos.length; i++) {
+      final p = photos[i];
+      final cap = (p.caption ?? '').trim();
+      final sug = (p.actionSuggestion ?? '').trim();
+      if (p.hasFocalPoint) anyFocal = true;
+
+      if (cap.isNotEmpty) {
+        final cleanCap = _capitalizeFirst(cap);
+        captions.add(cleanCap);
+        visualFindings.add(cleanCap);
+        summaries.add(
+          AiPhotoSummary(
+            photoIndex: i + 1,
+            caption: cleanCap,
+            suggestedAction: sug.isEmpty ? null : _capitalizeFirst(sug),
+          ),
+        );
+      } else if (sug.isNotEmpty) {
+        final cleanSug = _capitalizeFirst(sug);
+        summaries.add(
+          AiPhotoSummary(
+            photoIndex: i + 1,
+            caption: cleanSug,
+          ),
+        );
+      }
+      if (sug.isNotEmpty) {
+        suggestions.add(_capitalizeFirst(sug));
+      }
+    }
+
+    if (captions.isEmpty && suggestions.isEmpty) {
+      // Sem IA na nuvem e sem legendas reais na foto, não inventa fatos visuais.
+      return null;
+    }
+
+    if (anyFocal && visualFindings.isNotEmpty) {
+      visualFindings.add('Ponto específico de atenção marcado na imagem pelo cliente');
+    }
+
+    final normCat = StructuredVoiceBrief.normalizeCategoryName(currentCategory);
+    final combinedRaw = [...captions, ...suggestions].join('. ');
+    final locEquip = _extractLocationAndEquipment(combinedRaw);
+    final safetyRisk = _classifySafetyRisk(normalizeTag(combinedRaw));
+
+    final primaryCaption = captions.isNotEmpty ? captions.first : suggestions.first;
+    final summary = normCat != null
+        ? 'Solicitação na categoria $normCat: ${_decapitalizeForJoin(primaryCaption)}'
+        : primaryCaption;
+    final scope = suggestions.isNotEmpty ? suggestions.join('; ') : null;
+
+    final localClarifying = _buildLocalClarifyingQuestions(
+      norm: normalizeTag(combinedRaw),
+      category: normCat,
+    );
+
+    return StructuredVoiceBrief(
+      headline: _capitalizeFirst(_clampCleanly(summary, 64)),
+      problemSummary: _capitalizeFirst(summary),
+      serviceScope: scope != null ? _capitalizeFirst(scope) : null,
+      locationAndEquipment: locEquip,
+      visualFindings: visualFindings.take(4).toList(),
+      photoSummaries: summaries,
+      suggestedCategory: normCat ?? currentCategory,
+      safetyRisk: safetyRisk,
+      rawTranscript: '',
+      source: 'local_semantic',
+      analysisMode: 'photo_pre_audio',
+      clientGuidance:
+          'Se quiser, grave ou envie um áudio contando há quanto tempo começou ou o melhor horário.',
+      clarifyingQuestions: localClarifying,
+    );
+  }
+
   static StructuredVoiceBrief structureLocally(
     String input, {
     String? currentCategory,
+    List<String> photoNotes = const [],
   }) {
     final cleanedSpeech = repairTechnicalSpeech(
       SmartTranscriptFormatter.format(input),
@@ -502,54 +966,7 @@ class StructuredVoiceBriefEngine {
         withoutOpeners.isNotEmpty ? withoutOpeners : cleanedSpeech;
     final norm = normalizeTag(effective);
 
-    // 1. Cômodos / locais
-    final rooms = <String>[];
-    for (final (re, label) in _roomLexicon) {
-      if (re.hasMatch(effective) && !rooms.contains(label)) {
-        rooms.add(label);
-      }
-    }
-    final floorMatch = RegExp(
-      r'\b(\d+[º°]?\s*andar|t[ée]rreo|apartamento|ap\.?\s*\d+|sobrado|casa)\b',
-      caseSensitive: false,
-    ).firstMatch(effective);
-    if (floorMatch != null) {
-      final f = _capitalizeFirst(floorMatch.group(1)!.trim());
-      if (!rooms.any((r) => r.toLowerCase() == f.toLowerCase())) {
-        rooms.add(f);
-      }
-    }
-
-    // 2. Equipamentos + marca + especificações técnicas
-    final equipments = <String>[];
-    for (final (re, label) in _equipmentLexicon) {
-      if (re.hasMatch(effective) && !equipments.contains(label)) {
-        equipments.add(label);
-      }
-    }
-    final brands = <String>{
-      for (final m in _brandRe.allMatches(effective))
-        _capitalizeFirst(m.group(1)!.trim()),
-    };
-    final specs = <String>{
-      for (final m in _specRe.allMatches(effective))
-        m.group(1)!.replaceAll(RegExp(r'\s+'), '').toUpperCase(),
-    };
-
-    final locEquipParts = <String>[];
-    if (equipments.isNotEmpty) {
-      final equipLabel = [
-        equipments.take(2).join(' / '),
-        if (brands.isNotEmpty) brands.first,
-        if (specs.isNotEmpty) specs.take(2).join(', '),
-      ].join(' · ');
-      locEquipParts.add(equipLabel);
-    }
-    if (rooms.isNotEmpty) {
-      locEquipParts.add(rooms.take(2).join(', '));
-    }
-    final locationAndEquipment =
-        locEquipParts.isEmpty ? null : locEquipParts.join(' — ');
+    final locationAndEquipment = _extractLocationAndEquipment(effective);
 
     // 3. Separar frases e cláusulas coloquiais para classificar sintomas, histórico, ações e disponibilidade
     final sentences = effective
@@ -609,7 +1026,6 @@ class StructuredVoiceBriefEngine {
       }
     }
 
-    // Remove o próprio problema se ficar exatamente igual ao summary único
     final summaryCandidate = _buildSummary(
       sentences: sentences,
       symptoms: symptoms,
@@ -624,6 +1040,17 @@ class StructuredVoiceBriefEngine {
         .take(5)
         .toList();
 
+    final cleanVisualNotes = <String>[];
+    final seenNotes = <String>{normalizeTag(summaryCandidate)};
+    for (final note in photoNotes) {
+      final trimmed = note.trim();
+      if (trimmed.isEmpty) continue;
+      final key = normalizeTag(trimmed);
+      if (seenNotes.add(key)) {
+        cleanVisualNotes.add(_capitalizeFirst(trimmed));
+      }
+    }
+
     final safetyRisk = _classifySafetyRisk(norm);
 
     String? urgencySummary;
@@ -633,6 +1060,11 @@ class StructuredVoiceBriefEngine {
       urgencySummary = 'Atenção imediata recomendada pelo risco relatado';
     }
 
+    final resolvedCategory =
+        StructuredVoiceBrief.normalizeCategoryName(currentCategory) ??
+            currentCategory ??
+            _inferCategoryLocally(norm);
+
     return StructuredVoiceBrief(
       headline: _capitalizeFirst(
         _clampCleanly(summaryCandidate, 68),
@@ -640,6 +1072,7 @@ class StructuredVoiceBriefEngine {
       problemSummary: _capitalizeFirst(summaryCandidate),
       locationAndEquipment: locationAndEquipment,
       observedSymptoms: filteredSymptoms,
+      visualFindings: cleanVisualNotes.take(4).toList(),
       timelineAndContext:
           timelineParts.isEmpty ? null : _capitalizeFirst(timelineParts.join('. ')),
       clientActionsOrNotes:
@@ -647,11 +1080,116 @@ class StructuredVoiceBriefEngine {
       urgencyAndAvailability: urgencySummary != null
           ? _capitalizeFirst(urgencySummary)
           : null,
-      suggestedCategory: currentCategory,
+      suggestedCategory: resolvedCategory,
       safetyRisk: safetyRisk,
       rawTranscript: cleanedSpeech,
       source: 'local_semantic',
+      analysisMode: cleanVisualNotes.isNotEmpty
+          ? 'multimodal_fusion'
+          : 'local_semantic',
+      clarifyingQuestions: _buildLocalClarifyingQuestions(
+        norm: norm,
+        category: resolvedCategory,
+      ),
     );
+  }
+
+  static String? _inferCategoryLocally(String norm) {
+    if (_hasAny(norm, const ['cheiro de gas', 'botijao', 'aquecedor a gas', 'vazamento de gas'])) {
+      return 'Gás e Aquecedores';
+    }
+    if (_hasAny(norm, const ['disjuntor', 'tomada', 'curto', 'faisca', 'chuveiro', 'fiacao'])) {
+      return 'Elétrica';
+    }
+    if (_hasAny(norm, const ['sifao', 'torneira', 'registro', 'cano', 'vazando', 'hydra'])) {
+      return 'Encanador';
+    }
+    if (_hasAny(norm, const ['ar condicionado', 'ar-condicionado', 'evaporadora', 'condensadora', 'split'])) {
+      return 'Ar-condicionado';
+    }
+    if (_hasAny(norm, const ['fechadura', 'chave quebrou', 'porta trancada', 'chaveiro'])) {
+      return 'Chaveiro';
+    }
+    if (_hasAny(norm, const ['telha', 'telhado', 'calha', 'goteira'])) {
+      return 'Telhados e Calhas';
+    }
+    if (_hasAny(norm, const ['pintar', 'pintura', 'tinta', 'massa corrida'])) {
+      return 'Pintura';
+    }
+    if (_hasAny(norm, const ['portao eletronico', 'motor do portao', 'interfone'])) {
+      return 'Portões e Interfones';
+    }
+    return null;
+  }
+
+  static List<String> _buildLocalClarifyingQuestions({
+    required String norm,
+    String? category,
+  }) {
+    final questions = <String>[];
+    final catNorm = normalizeTag(category ?? '');
+    if (catNorm == 'eletrica' &&
+        !_hasAny(norm, const ['110v', '127v', '220v', '380v'])) {
+      questions.add('A instalação ou aparelho é 127V ou 220V?');
+    } else if (catNorm == 'encanador' &&
+        !_hasAny(norm, const ['registro', 'fechei'])) {
+      questions.add('O vazamento para quando você fecha o registro do ambiente?');
+    } else if (catNorm == 'ar-condicionado' &&
+        !_hasAny(norm, const ['btu', 'andar', 'altura', 'escada'])) {
+      questions.add('A parte externa fica acessível ou precisa de escada alta?');
+    }
+    if (!_hasAny(norm, const ['hoje', 'amanha', 'urgente', 'manha', 'tarde', 'noite'])) {
+      questions.add('Qual o melhor dia ou horário para receber o profissional?');
+    }
+    return questions.take(2).toList();
+  }
+
+  static String? _extractLocationAndEquipment(String effective) {
+    final rooms = <String>[];
+    for (final (re, label) in _roomLexicon) {
+      if (re.hasMatch(effective) && !rooms.contains(label)) {
+        rooms.add(label);
+      }
+    }
+    final floorMatch = RegExp(
+      r'\b(\d+[º°]?\s*andar|t[ée]rreo|apartamento|ap\.?\s*\d+|sobrado|casa)\b',
+      caseSensitive: false,
+    ).firstMatch(effective);
+    if (floorMatch != null) {
+      final f = _capitalizeFirst(floorMatch.group(1)!.trim());
+      if (!rooms.any((r) => r.toLowerCase() == f.toLowerCase())) {
+        rooms.add(f);
+      }
+    }
+
+    final equipments = <String>[];
+    for (final (re, label) in _equipmentLexicon) {
+      if (re.hasMatch(effective) && !equipments.contains(label)) {
+        equipments.add(label);
+      }
+    }
+    final brands = <String>{
+      for (final m in _brandRe.allMatches(effective))
+        _capitalizeFirst(m.group(1)!.trim()),
+    };
+    final specs = <String>{
+      for (final m in _specRe.allMatches(effective))
+        m.group(1)!.replaceAll(RegExp(r'\s+'), '').toUpperCase(),
+    };
+
+    final locEquipParts = <String>[];
+    if (equipments.isNotEmpty) {
+      final equipLabel = [
+        equipments.take(2).join(' / '),
+        if (brands.isNotEmpty) brands.first,
+        if (specs.isNotEmpty) specs.take(2).join(', '),
+      ].join(' · ');
+      locEquipParts.add(equipLabel);
+    }
+    if (rooms.isNotEmpty) {
+      locEquipParts.add(rooms.take(2).join(', '));
+    }
+    return locEquipParts.isEmpty ? null : locEquipParts.join(' — ');
   }
 
   static String _buildSummary({
@@ -770,6 +1308,15 @@ String _capitalizeFirst(String s) {
   if (t.isEmpty) return t;
   final first = t[0].toUpperCase();
   return '$first${t.substring(1)}';
+}
+
+String _decapitalizeForJoin(String s) {
+  final t = s.trimLeft();
+  if (t.length < 2) return t.toLowerCase();
+  if (t[0] == t[0].toUpperCase() && t[1] == t[1].toLowerCase()) {
+    return '${t[0].toLowerCase()}${t.substring(1)}';
+  }
+  return t;
 }
 
 String _clampCleanly(String s, int maxLen) {

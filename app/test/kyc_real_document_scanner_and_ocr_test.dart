@@ -836,4 +836,343 @@ DATA DE NASCIMENTO: 09/02/1995
       }
     }
   });
+
+  group(
+    '5. Regressão Cirúrgica CNH Real — Viena 2022+, Ruído Bilíngue, Espacial 2D, Bleed Crop & Edge Gate',
+    () {
+      test(
+        'CNH 2022+ Padrão Viena sem dois-pontos, com DRIVER LICENSE/BRA e sobrenome NASCIMENTO extrai nome e CPF válidos',
+        () {
+          const String frontText = '''
+REPUBLICA FEDERATIVA DO BRASIL
+CARTEIRA NACIONAL DE HABILITACAO
+DRIVER LICENSE
+PERMISO DE CONDUCCION
+BRA
+2 e 1 NOME E SOBRENOME
+PROIBIDO PLASTIFICAR
+CARLOS EDUARDO DO NASCIMENTO
+3 DATA, LOCAL E UF DE NASCIMENTO
+14/07/1988, BELO HORIZONTE, MG
+4d CPF
+384.719.205-14
+5 N° REGISTRO
+04829173602
+9 CAT HAB
+AB
+''';
+          const String backText = '''
+OBSERVACOES
+EAR EXERCE ATIVIDADE REMUNERADA
+13/04/2026 DATA EMISSAO
+SENATRAN
+''';
+
+          final ParsedBrazilianDocumentOcr parsed =
+              BrazilianDocumentOcrParser.parse(
+            frontText: frontText,
+            backText: backText,
+            expectedDocumentType: OfficialDocumentType.cnh,
+          );
+
+          expect(parsed.fullName, 'CARLOS EDUARDO DO NASCIMENTO');
+          expect(parsed.cpfDigits, '38471920514');
+          expect(parsed.birthDate, DateTime.utc(1988, 7, 14));
+          expect(parsed.documentNumber, '04829173602');
+          expect(parsed.hasRequiredIdentityFields, isTrue);
+        },
+      );
+
+      test(
+        'CNH 2022+ quando ML Kit omite rótulo pequeno NOME usa fallback da zona superior com nome em 2 linhas e ignora FILIAÇÃO',
+        () {
+          const String frontText = '''
+REPUBLICA FEDERATIVA DO BRASIL
+MINISTERIO DA INFRAESTRUTURA
+SECRETARIA NACIONAL DE TRANSITO
+CARTEIRA NACIONAL DE HABILITACAO
+MARIANA FERREIRA
+DO NASCIMENTO
+3 DATA, LOCAL E UF DE NASCIMENTO
+22/08/1991, CAMPINAS, SP
+4a DATA HABILITACAO
+10/03/2014
+4c DOC IDENTIDADE / ORG EMISSOR / UF
+123456789 SSP SP
+4d CPF
+384,719 2O5-l4
+5 N REGISTRO
+04829173602
+FILIACAO
+JOAO DA SILVA FERREIRA
+ANA MARIA DO NASCIMENTO
+''';
+
+          final ParsedBrazilianDocumentOcr parsed =
+              BrazilianDocumentOcrParser.parse(
+            frontText: frontText,
+            backText: 'OBSERVACOES\nEXERCE ATIVIDADE REMUNERADA',
+            expectedDocumentType: OfficialDocumentType.cnh,
+          );
+
+          expect(parsed.fullName, 'MARIANA FERREIRA DO NASCIMENTO');
+          expect(parsed.fullName, isNot(contains('FILIACAO')));
+          expect(parsed.fullName, isNot(contains('JOAO')));
+          expect(parsed.cpfDigits, '38471920514');
+          expect(parsed.birthDate, DateTime.utc(1991, 8, 22));
+        },
+      );
+
+      test(
+        'CNH rótulo inline sem dois-pontos extrai só a linha do nome e rejeita palavras COMPLETO/SOCIAL isoladas',
+        () {
+          const String frontText = '''
+CARTEIRA NACIONAL DE HABILITACAO
+NOME PEDRO HENRIQUE ALMEIDA COSTA
+NOME SOCIAL COMPLETO
+FILIACAO
+ROBERTO ALMEIDA COSTA
+CPF 529.982.247-25
+DATA NASCIMENTO 05/09/1993
+''';
+
+          final ParsedBrazilianDocumentOcr parsed =
+              BrazilianDocumentOcrParser.parse(
+            frontText: frontText,
+            backText: '',
+            expectedDocumentType: OfficialDocumentType.cnh,
+          );
+
+          expect(parsed.fullName, 'PEDRO HENRIQUE ALMEIDA COSTA');
+          expect(parsed.cpfDigits, '52998224725');
+          expect(parsed.birthDate, DateTime.utc(1993, 9, 5));
+        },
+      );
+
+      test(
+        'Pareamento espacial 2D ancora 4d CPF e 5 Nº REGISTRO lado a lado sem trocar CPF por Nº de Registro e bloqueia nome de FILIAÇÃO se titular ausente',
+        () {
+          final List<OcrTextLineBox> spatialLines = <OcrTextLineBox>[
+            const OcrTextLineBox(
+              text: 'REPUBLICA FEDERATIVA DO BRASIL',
+              left: 80,
+              top: 40,
+              right: 760,
+              bottom: 72,
+            ),
+            const OcrTextLineBox(
+              text: 'CARTEIRA NACIONAL DE HABILITACAO',
+              left: 80,
+              top: 78,
+              right: 780,
+              bottom: 108,
+            ),
+            // Caixa 4d CPF à esquerda e 5 Nº REGISTRO à direita na mesma faixa
+            const OcrTextLineBox(
+              text: '4d CPF',
+              left: 340,
+              top: 390,
+              right: 490,
+              bottom: 416,
+            ),
+            const OcrTextLineBox(
+              text: '5 N° REGISTRO',
+              left: 600,
+              top: 390,
+              right: 850,
+              bottom: 416,
+            ),
+            // Valores logo abaixo em suas respectivas colunas
+            const OcrTextLineBox(
+              text: '741.852.963-55',
+              left: 340,
+              top: 424,
+              right: 540,
+              bottom: 456,
+            ),
+            const OcrTextLineBox(
+              text: '04829173602',
+              left: 600,
+              top: 424,
+              right: 840,
+              bottom: 456,
+            ),
+            // Apenas FILIACAO legível (nome do titular borrado)
+            const OcrTextLineBox(
+              text: 'FILIACAO',
+              left: 340,
+              top: 590,
+              right: 480,
+              bottom: 616,
+            ),
+            const OcrTextLineBox(
+              text: 'MARIA DE LOURDES SOUZA',
+              left: 340,
+              top: 622,
+              right: 760,
+              bottom: 650,
+            ),
+          ];
+
+          // String linearizada fora de ordem (rótulos juntos antes dos valores)
+          const String scrambledText = '''
+REPUBLICA FEDERATIVA DO BRASIL
+CARTEIRA NACIONAL DE HABILITACAO
+4d CPF
+5 N° REGISTRO
+741.852.963-55
+04829173602
+FILIACAO
+MARIA DE LOURDES SOUZA
+''';
+
+          final ParsedBrazilianDocumentOcr parsed =
+              BrazilianDocumentOcrParser.parse(
+            frontText: scrambledText,
+            backText: '',
+            expectedDocumentType: OfficialDocumentType.cnh,
+            frontLines: spatialLines,
+          );
+
+          // Deve extrair o CPF correto ancorado em 4d CPF, nunca o Nº REGISTRO
+          expect(parsed.cpfDigits, '74185296355');
+          expect(parsed.documentNumber, '04829173602');
+          // Antropometria/anti-fraude: nome de FILIAÇÃO não pode vazar como titular
+          expect(parsed.fullName, isNull);
+          expect(parsed.hasRequiredIdentityFields, isFalse);
+        },
+      );
+
+      test(
+        'cropDocumentToGuidedFrameNamed preserva ROI exato com bleedRatio=0 e amplia margem com bleedRatio=0.06 sem sair dos limites',
+        () {
+          final Uint8List frame = _buildSyntheticCameraFrame();
+          const Rect roi = Rect.fromLTWH(0.06, 0.22, 0.88, 0.56);
+
+          final Uint8List tightCrop =
+              DocumentOcrAndLivenessService.cropDocumentToGuidedFrameNamed(
+            fullCameraFrameBytes: frame,
+            normalizedCropRect: roi,
+          );
+          final Uint8List bleedCrop =
+              DocumentOcrAndLivenessService.cropDocumentToGuidedFrameNamed(
+            fullCameraFrameBytes: frame,
+            normalizedCropRect: roi,
+            bleedRatio: 0.06,
+          );
+
+          final img.Image tightImg = img.decodeImage(tightCrop)!;
+          final img.Image bleedImg = img.decodeImage(bleedCrop)!;
+
+          expect(tightImg.width, lessThan(bleedImg.width));
+          expect(tightImg.height, lessThan(bleedImg.height));
+          expect(bleedImg.width, lessThanOrEqualTo(240));
+          expect(bleedImg.height, lessThanOrEqualTo(180));
+        },
+      );
+
+      test(
+        'DocumentRealOcrEngine.extractAndParse aproveita Nome+CPF válidos do Edge Vision Gate mesmo com mrz_raw_lines vazia, ready_for_serpro_and_carbon=false e preserva user_friendly_retake_guidance sem jargão',
+        () async {
+          final Uint8List front = _buildSyntheticCameraFrame();
+          final Uint8List back = _buildSyntheticCameraFrame(isBackSide: true);
+
+          final ParsedBrazilianDocumentOcr result =
+              await DocumentRealOcrEngine.extractAndParse(
+            frontImageBytes: front,
+            backImageBytes: back,
+            expectedDocumentType: OfficialDocumentType.cnh,
+            rawOcrFrontTextOverride: 'REPUBLICA FEDERATIVA DO BRASIL\nCNH',
+            rawOcrBackTextOverride: 'SENATRAN',
+            typedFullNameHint: 'LUCAS ALMEIDA NASCIMENTO',
+            typedCpfHint: '74185296355',
+            edgeVisionGateInvoker: (Map<String, dynamic> payload) async {
+              return <String, dynamic>{
+                'mode': 'kyc_document',
+                'api_billed': true,
+                'ready_for_serpro_and_carbon': false,
+                'extracted_full_name': 'LUCAS ALMEIDA NASCIMENTO',
+                'extracted_cpf_11_digits': '74185296355',
+                'extracted_birth_date_iso': '1992-05-18',
+                'extracted_document_number': '04829173602',
+                'extracted_issuing_authority': 'DETRAN/SP',
+                'mrz_checksums_valid': null,
+                'quality_gate': <String, dynamic>{
+                  'is_readable': true,
+                  'detected_document_type': 'CNH',
+                },
+                'user_friendly_retake_guidance':
+                    'Conseguimos ler o nome e o CPF, mas a luz no topo da CNH ofuscou a validade. Se precisar repetir, incline levemente o documento.',
+              };
+            },
+          );
+
+          expect(result.fullName, 'LUCAS ALMEIDA NASCIMENTO');
+          expect(result.cpfDigits, '74185296355');
+          expect(result.birthDate, DateTime.utc(1992, 5, 18));
+          expect(result.hasRequiredIdentityFields, isTrue);
+          expect(result.hasHighConfidenceCoreFields, isTrue);
+          expect(result.securityCodesIntegrityOk, isTrue);
+          expect(result.edgeGuidanceMessage, isNotNull);
+          expect(
+            KycHumanFeedbackTranslator.containsBannedTechnicalJargon(
+              result.edgeGuidanceMessage!,
+            ),
+            isFalse,
+          );
+        },
+      );
+
+      test(
+        'DocumentRealOcrEngine.extractAndParse preserva leitura parcial de CPF + orientação amigável do Edge quando somente o nome falhou',
+        () async {
+          final Uint8List front = _buildSyntheticCameraFrame();
+          final Uint8List back = _buildSyntheticCameraFrame(isBackSide: true);
+
+          final ParsedBrazilianDocumentOcr result =
+              await DocumentRealOcrEngine.extractAndParse(
+            frontImageBytes: front,
+            backImageBytes: back,
+            expectedDocumentType: OfficialDocumentType.cnh,
+            rawOcrFrontTextOverride: 'REPUBLICA FEDERATIVA DO BRASIL\nCNH',
+            rawOcrBackTextOverride: 'SENATRAN',
+            typedFullNameHint: 'LUCAS ALMEIDA NASCIMENTO',
+            typedCpfHint: '74185296355',
+            edgeVisionGateInvoker: (Map<String, dynamic> payload) async {
+              return <String, dynamic>{
+                'mode': 'kyc_document',
+                'api_billed': true,
+                'ready_for_serpro_and_carbon': false,
+                'extracted_full_name': null,
+                'extracted_cpf_11_digits': '74185296355',
+                'extracted_birth_date_iso': '1992-05-18',
+                'extracted_document_number': '04829173602',
+                'mrz_checksums_valid': null,
+                'quality_gate': <String, dynamic>{
+                  'is_readable': true,
+                  'detected_document_type': 'CNH',
+                },
+                'user_friendly_retake_guidance':
+                    'Há reflexo bem sobre a linha do nome na parte superior da CNH. Afaste da lâmpada e tente novamente.',
+              };
+            },
+          );
+
+          expect(result.cpfDigits, '74185296355');
+          expect(result.fullName, isNull);
+          expect(result.hasRequiredIdentityFields, isFalse);
+          expect(
+            result.edgeGuidanceMessage,
+            'Há reflexo bem sobre a linha do nome na parte superior da CNH. Afaste da lâmpada e tente novamente.',
+          );
+          expect(
+            KycHumanFeedbackTranslator.containsBannedTechnicalJargon(
+              result.edgeGuidanceMessage!,
+            ),
+            isFalse,
+          );
+        },
+      );
+    },
+  );
 }

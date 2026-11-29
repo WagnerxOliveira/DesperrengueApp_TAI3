@@ -336,7 +336,7 @@ class _InstantCachedImageState extends State<InstantCachedImage> {
         child: Icon(
           Icons.photo_outlined,
           size: 20,
-          color: context.tk.textMuted.withValues(alpha: 0.38),
+          color: context.tk.textMuted.withValues(alpha: 0.72),
         ),
       ),
     );

@@ -20,10 +20,10 @@ class AppColors {
   // Marca / login
   static const navy = Color(0xFF003366);
 
-  // Modo cliente (protótipos da pasta `cliente`): laranja
-  static const clientAccent = Color(0xFFF26B0F);
-  static const clientSoft = Color(0xFFFDE8D8);
-  static const clientInk = Color(0xFF0B2A55);
+  // Modo cliente: Turquesa Guardião / Teal Arquitetônico (WCAG AA+/AAA, texto branco #FFFFFF)
+  static const clientAccent = Color(0xFF0F766E);
+  static const clientSoft = Color(0xFFE6F7F5);
+  static const clientInk = Color(0xFF115E59);
 
   // Modo profissional (protótipos da pasta `profissional`): azul
   static const providerAccent = Color(0xFF1B3A78);
@@ -163,6 +163,9 @@ class AppTheme {
       ).apply(bodyColor: tk.text, displayColor: tk.text);
 
   static ThemeData _build(Color lightAccent, Brightness brightness, UserMode? mode) {
+    if (mode == UserMode.client) {
+      return _buildClientLive(brightness);
+    }
     final base = brightness == Brightness.dark ? AppTokens.dark : AppTokens.light;
     final accent = switch (mode) {
       UserMode.client => base.clientAccent,
@@ -184,6 +187,69 @@ class AppTheme {
     };
     final tk = base.forAccent(accent: accent, accentInk: accentInk, accentSoft: accentSoft);
     return _buildFromTokens(seedColor: lightAccent, brightness: brightness, tk: tk);
+  }
+
+  /// Tema atmosférico exclusivo do **Modo Cliente Ativo** ("Santuário do Lar"):
+  ///  * **Claro — Porcelana Brisa Mineral & Turquesa Guardião**: fundo porcelana
+  ///    mineral `#F6FAF9` que reduz a rigidez clínica do cinza-frio, cartões
+  ///    `#FFFFFF` que flutuam com leveza, divisórias `#D6E4E1` harmonizadas e
+  ///    Turquesa Guardião (`#0F766E` / `#115E59` AAA) com texto branco puro.
+  ///  * **Escuro — Obsidiana Oceânica & Água-Marinha**: superfícies em degraus
+  ///    oceânicos profundos (`#080D0E` → `#0E1618` → `#141F22` → `#1B292D`,
+  ///    zero preto puro, zero halation) com Turquesa Luminoso (`#2DD4BF`) e
+  ///    tinta Água-Marinha AAA (`#5EEAD4`) conectada em `accentInk`.
+  static ThemeData _buildClientLive(Brightness brightness) {
+    final base = brightness == Brightness.dark ? AppTokens.dark : AppTokens.light;
+    final isDark = base.isDark;
+    final accent = base.clientAccent;
+    final accentInk = isDark ? const Color(0xFF5EEAD4) : const Color(0xFF115E59);
+    final accentSoft = isDark ? const Color(0xFF0C2624) : const Color(0xFFE2F5F2);
+
+    final tk = AppTokens(
+      brightness: base.brightness,
+      background: isDark ? const Color(0xFF080D0E) : const Color(0xFFF6FAF9),
+      surface: isDark ? const Color(0xFF0E1618) : const Color(0xFFEDF4F3),
+      card: isDark ? const Color(0xFF141F22) : const Color(0xFFFFFFFF),
+      raised: isDark ? const Color(0xFF1B292D) : const Color(0xFFFFFFFF),
+      text: isDark ? const Color(0xFFF2F7F6) : const Color(0xFF0F172A),
+      textMuted: isDark ? const Color(0xFF96AAB0) : const Color(0xFF4B5E63),
+      border: isDark ? const Color(0xFF233439) : const Color(0xFFD6E4E1),
+      brand: base.brand,
+      providerAccent: base.providerAccent,
+      clientAccent: accent,
+      success: base.success,
+      successSoft: isDark ? const Color(0xFF0D241C) : const Color(0xFFE7F8F0),
+      successInk: base.successInk,
+      warning: base.warning,
+      warningSoft: base.warningSoft,
+      warningInk: base.warningInk,
+      danger: base.danger,
+      dangerSoft: base.dangerSoft,
+      info: base.info,
+      infoSoft: isDark ? const Color(0xFF111E30) : base.infoSoft,
+      security: isDark ? base.security : const Color(0xFF176B73),
+      securitySoft: isDark ? const Color(0xFF0E2429) : const Color(0xFFDEF2F2),
+      providerSoft: isDark ? const Color(0xFF121E33) : base.providerSoft,
+      clientSoft: accentSoft,
+      star: base.star,
+      shadow: base.shadow,
+      accent: accent,
+      accentInk: accentInk,
+      onAccent: AppTokens.onColor(accent),
+      accentSoft: accentSoft,
+      clientAccentInk: accentInk,
+      providerAccentInk: base.providerAccentInk,
+      dangerInk: base.dangerInk,
+      surfaceInset: isDark ? const Color(0xFF0B1214) : const Color(0xFFE7F0EE),
+      scrim: base.scrim,
+      skeletonBase: isDark ? const Color(0xFF1B2A2E) : const Color(0xFFE0ECEA),
+      skeletonHighlight: isDark ? const Color(0xFF25383D) : const Color(0xFFF2F8F7),
+    );
+    return _buildFromTokens(
+      seedColor: AppColors.clientAccent,
+      brightness: brightness,
+      tk: tk,
+    );
   }
 
   static ThemeData _buildFromTokens({

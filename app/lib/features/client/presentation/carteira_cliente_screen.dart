@@ -5,6 +5,7 @@ import '../../../core/models/wallet_models.dart';
 import '../../../core/state/privacy_mode.dart';
 import '../../../core/state/wallet_providers.dart';
 import '../../../core/ui/app_scaffold.dart';
+import '../../../core/ui/client_atmosphere.dart';
 import '../../../core/ui/design_system/design_system.dart';
 import '../../../core/ui/widgets.dart' show BannerTone, InfoBanner;
 import '../../../core/utils/format.dart';
@@ -73,9 +74,10 @@ class _CarteiraClienteScreenState extends ConsumerState<CarteiraClienteScreen> {
     final margin = context.layout.margin;
     return AppScaffold(
       appBar: const AppAppBar(title: 'Minha carteira'),
-      body: ValueListenableBuilder<bool>(
-        valueListenable: PrivacyMode.instance.hidden,
-        builder: (context, hidden, _) => ListView(
+      body: ClientAmbientBackdrop(
+        child: ValueListenableBuilder<bool>(
+          valueListenable: PrivacyMode.instance.hidden,
+          builder: (context, hidden, _) => ListView(
           padding: EdgeInsets.fromLTRB(margin, AppSpace.s8, margin, AppSpace.s32),
           children: [
             _HeroCard(
@@ -146,6 +148,7 @@ class _CarteiraClienteScreenState extends ConsumerState<CarteiraClienteScreen> {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -171,86 +174,98 @@ class _HeroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tk = context.tk;
     String m(int c) => PrivacyMode.money(Money.brl(c), hidden: hidden);
-    return AppCard(
-      variant: AppCardVariant.hero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Saldo disponível',
-                  style: AppType.bodySm.copyWith(color: tk.textMuted),
+    return DecoratedBox(
+      decoration: ClientAtmosphere.walletHeroDecoration(tk),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.cardLarge),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.account_balance_wallet_outlined,
+                  size: 18,
+                  color: tk.accentInk,
                 ),
-              ),
-              AppIconButton(
-                tooltip: hidden ? 'Mostrar valores' : 'Ocultar valores',
-                onPressed: onToggle,
-                color: tk.textMuted,
-                icon: hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.s4),
-          AppSkeletonSwitcher(
-            loading: loading,
-            skeleton: const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpace.s8),
-              child: AppSkeleton(width: 190, height: 34, radius: 10),
-            ),
-            child: hidden
-                ? Text(
-                    m(wallet.availableCents),
-                    style: AppType.figureXl.copyWith(color: tk.text),
-                  )
-                : AppCountText(
-                    value: wallet.availableCents / 100,
-                    format: (v) => Money.brl((v * 100).round()),
-                    style: AppType.figureXl.copyWith(color: tk.text),
-                  ),
-          ),
-          const SizedBox(height: AppSpace.s12),
-          AppPressable(
-            onTap: onEscrow,
-            borderRadius: BorderRadius.circular(AppGeometry.itemRadius),
-            semanticLabel: 'Saiba mais sobre valor protegido em custódia',
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s12,
-                vertical: AppSpace.s12,
-              ),
-              decoration: BoxDecoration(
-                color: tk.successSoft,
-                borderRadius: BorderRadius.circular(AppGeometry.itemRadius),
-                border: Border.all(color: tk.success.withValues(alpha: 0.35)),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.verified_user_rounded, size: 18, color: tk.successInk),
-                  const SizedBox(width: AppSpace.s8),
-                  Expanded(
-                    child: Text(
-                      'Valor protegido em custódia: ${m(wallet.escrowCents)}',
-                      style: AppType.tabular(AppType.caption).copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: tk.successInk,
-                      ),
+                const SizedBox(width: AppSpace.s8),
+                Expanded(
+                  child: Text(
+                    'Saldo disponível',
+                    style: AppType.bodySm.copyWith(
+                      color: tk.textMuted,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: AppSpace.s8),
-                  Icon(Icons.info_outline_rounded, size: 16, color: tk.successInk),
-                ],
+                ),
+                AppIconButton(
+                  tooltip: hidden ? 'Mostrar valores' : 'Ocultar valores',
+                  onPressed: onToggle,
+                  color: tk.textMuted,
+                  icon: hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.s4),
+            AppSkeletonSwitcher(
+              loading: loading,
+              skeleton: const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpace.s8),
+                child: AppSkeleton(width: 190, height: 34, radius: 10),
+              ),
+              child: hidden
+                  ? Text(
+                      m(wallet.availableCents),
+                      style: AppType.figureXl.copyWith(color: tk.text),
+                    )
+                  : AppCountText(
+                      value: wallet.availableCents / 100,
+                      format: (v) => Money.brl((v * 100).round()),
+                      style: AppType.figureXl.copyWith(color: tk.text),
+                    ),
+            ),
+            const SizedBox(height: AppSpace.s12),
+            AppPressable(
+              onTap: onEscrow,
+              borderRadius: BorderRadius.circular(AppGeometry.itemRadius),
+              semanticLabel: 'Saiba mais sobre valor protegido em custódia',
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.s12,
+                  vertical: AppSpace.s12,
+                ),
+                decoration: BoxDecoration(
+                  color: tk.successSoft,
+                  borderRadius: BorderRadius.circular(AppGeometry.itemRadius),
+                  border: Border.all(color: tk.success.withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.verified_user_rounded, size: 18, color: tk.successInk),
+                    const SizedBox(width: AppSpace.s8),
+                    Expanded(
+                      child: Text(
+                        'Valor protegido em custódia: ${m(wallet.escrowCents)}',
+                        style: AppType.tabular(AppType.caption).copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: tk.successInk,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.s8),
+                    Icon(Icons.info_outline_rounded, size: 16, color: tk.successInk),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpace.s20),
-          AppButton(
-            label: 'Adicionar saldo',
-            icon: Icons.add_rounded,
-            onPressed: onAdd,
-          ),
-        ],
+            const SizedBox(height: AppSpace.s20),
+            AppButton(
+              label: 'Adicionar saldo',
+              icon: Icons.add_rounded,
+              onPressed: onAdd,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -269,8 +284,8 @@ class EntryTile extends StatelessWidget {
     final (IconData icon, Color iconColor, Color bgColor) = switch (entry.kind) {
       WalletEntryKind.topup => (Icons.add_circle_rounded, tk.successInk, tk.successSoft),
       WalletEntryKind.seed => (Icons.card_giftcard_rounded, tk.info, tk.infoSoft),
-      WalletEntryKind.hold => (Icons.lock_rounded, tk.warningInk, tk.warningSoft),
-      WalletEntryKind.release => (Icons.check_circle_rounded, tk.info, tk.infoSoft),
+      WalletEntryKind.hold => (Icons.lock_rounded, tk.security, tk.securitySoft),
+      WalletEntryKind.release => (Icons.check_circle_rounded, tk.accentInk, tk.accentSoft),
       WalletEntryKind.refund => (Icons.sync_rounded, tk.successInk, tk.successSoft),
     };
     final cents = entry.displayCents;

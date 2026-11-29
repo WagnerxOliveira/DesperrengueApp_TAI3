@@ -54,7 +54,7 @@ void main() {
       }
     }
 
-    test('clientAccentInk (≥ 4,5:1) corrige o contraste do laranja de marca sobre branco', () {
+    test('clientAccent e clientAccentInk (Turquesa Guardião) entregam AA+/AAA sobre claro', () {
       final light = AppTokens.light;
       final fill = contrastRatio(light.clientAccent, light.background);
       final ink = contrastRatio(light.clientAccentInk, light.background);
@@ -64,7 +64,8 @@ void main() {
         'GALERIA contraste acento/branco: fill=${fill.toStringAsFixed(2)}:1 '
         'clientAccentInk=${ink.toStringAsFixed(2)}:1 providerAccentInk=${provider.toStringAsFixed(2)}:1',
       );
-      expect(ink, greaterThanOrEqualTo(4.5));
+      expect(fill, greaterThanOrEqualTo(4.5));
+      expect(ink, greaterThanOrEqualTo(7.0));
       expect(provider, greaterThanOrEqualTo(4.5));
     });
   });

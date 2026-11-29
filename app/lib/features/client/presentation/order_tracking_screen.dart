@@ -235,7 +235,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
             header: true,
             child: Text(
               'Acompanhe seu Pedido',
-              style: AppType.display.copyWith(color: tk.brand),
+              style: AppType.display.copyWith(color: tk.text),
             ),
           ),
           const SizedBox(height: AppSpace.item),
@@ -630,12 +630,12 @@ class _TimelineTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final tk = context.tk;
     final color = switch (step.state) {
-      _State.done => tk.providerAccentInk,
+      _State.done => tk.successInk,
       _State.current => tk.accentInk,
       _State.pending => tk.border,
     };
     final lineColor = switch (step.state) {
-      _State.done => tk.providerAccent,
+      _State.done => tk.success,
       _State.current => tk.accent,
       _State.pending => tk.border,
     };
@@ -740,7 +740,7 @@ class _PinCard extends StatelessWidget {
                   ),
                   child: Text(
                     d,
-                    style: AppType.tabular(AppType.display).copyWith(color: tk.brand),
+                    style: AppType.tabular(AppType.display).copyWith(color: tk.accentInk),
                   ),
                 ),
             ],

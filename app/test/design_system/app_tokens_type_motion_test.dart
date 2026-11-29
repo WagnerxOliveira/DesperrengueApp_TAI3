@@ -1,6 +1,7 @@
 import 'package:desperrengue_app/core/models/user_profile.dart';
 import 'package:desperrengue_app/core/ui/app_theme.dart';
 import 'package:desperrengue_app/core/ui/app_tokens.dart';
+import 'package:desperrengue_app/core/ui/client_atmosphere.dart';
 import 'package:desperrengue_app/core/ui/design_system/tokens/app_breakpoints.dart';
 import 'package:desperrengue_app/core/ui/design_system/tokens/app_motion.dart';
 import 'package:desperrengue_app/core/ui/design_system/tokens/app_space.dart';
@@ -50,10 +51,70 @@ void main() {
       }
     }
 
-    test('o acento laranja de PREENCHIMENTO continua 3:1 em ícones/bordas e a tinta fica ≥ 4,5:1', () {
-      final tk = _tokens(UserMode.client, Brightness.light);
-      expect(AppTokens.contrast(tk.accent, tk.background), greaterThanOrEqualTo(3.0));
-      expect(AppTokens.contrast(tk.accentInk, tk.background), greaterThanOrEqualTo(4.5));
+    test('o acento Turquesa Guardião do cliente garante texto branco puro (≥ 4,5:1) no claro, AAA em tinta e zero laranja legado', () {
+      final lightClient = _tokens(UserMode.client, Brightness.light);
+      final darkClient = _tokens(UserMode.client, Brightness.dark);
+
+      expect(lightClient.accent, const Color(0xFF0F766E));
+      expect(lightClient.onAccent, Colors.white);
+      expect(AppTokens.contrast(lightClient.onAccent, lightClient.accent), greaterThanOrEqualTo(4.5));
+      expect(AppTokens.contrast(lightClient.accent, lightClient.background), greaterThanOrEqualTo(4.5));
+      expect(AppTokens.contrast(lightClient.accentInk, lightClient.background), greaterThanOrEqualTo(7.0));
+      expect(AppTokens.contrast(lightClient.accentInk, lightClient.accentSoft), greaterThanOrEqualTo(6.5));
+
+      expect(darkClient.accent, const Color(0xFF2DD4BF));
+      expect(darkClient.accentInk, const Color(0xFF5EEAD4));
+      const darkDialogTonal = Color(0xFF3A4049);
+      expect(AppTokens.contrast(darkClient.accent, darkDialogTonal), greaterThanOrEqualTo(5.0));
+      expect(AppTokens.contrast(darkClient.clientAccentInk, darkDialogTonal), greaterThanOrEqualTo(7.0));
+      expect(AppTokens.contrast(darkClient.accent, darkClient.accentSoft), greaterThanOrEqualTo(7.0));
+    });
+
+    test('paleta Santuário do Cliente Ativo (Porcelana Mineral / Obsidiana Oceânica) + ClientAtmosphere WCAG AA+/AAA', () {
+      final lightClient = _tokens(UserMode.client, Brightness.light);
+      final darkClient = _tokens(UserMode.client, Brightness.dark);
+
+      // Claro: Porcelana Brisa Mineral, superfícies distintas e segurança AA+
+      expect(lightClient.background, const Color(0xFFF6FAF9));
+      expect(lightClient.card, const Color(0xFFFFFFFF));
+      expect(AppTokens.contrast(lightClient.security, lightClient.securitySoft), greaterThanOrEqualTo(4.5));
+      expect(AppTokens.contrast(lightClient.textMuted, lightClient.surfaceInset), greaterThanOrEqualTo(5.5));
+
+      // Escuro: Obsidiana Oceânica em degraus estritamente crescentes (sem preto puro)
+      final darkSteps = [darkClient.background, darkClient.surface, darkClient.card, darkClient.raised]
+          .map((c) => c.computeLuminance())
+          .toList();
+      expect(darkSteps.first, greaterThan(0));
+      expect(darkSteps.first, lessThan(0.02));
+      for (var i = 1; i < darkSteps.length; i++) {
+        expect(darkSteps[i], greaterThan(darkSteps[i - 1]), reason: 'degrau escuro $i');
+      }
+      expect(AppTokens.contrast(darkClient.border, darkClient.card), inInclusiveRange(1.1, 3.0));
+
+      // Todas as paradas de gradiente editoriais atendem WCAG AA+/AAA
+      for (final tk in [lightClient, darkClient]) {
+        final heroColors = (ClientAtmosphere.heroCardDecoration(tk).gradient! as LinearGradient).colors;
+        for (final bg in heroColors) {
+          expect(AppTokens.contrast(tk.text, bg), greaterThanOrEqualTo(7.0));
+          expect(AppTokens.contrast(tk.textMuted, bg), greaterThanOrEqualTo(4.5));
+          expect(AppTokens.contrast(tk.accentInk, bg), greaterThanOrEqualTo(6.5));
+        }
+
+        final walletColors = (ClientAtmosphere.walletHeroDecoration(tk).gradient! as LinearGradient).colors;
+        for (final bg in walletColors) {
+          expect(AppTokens.contrast(tk.text, bg), greaterThanOrEqualTo(7.0));
+          expect(AppTokens.contrast(tk.textMuted, bg), greaterThanOrEqualTo(4.5));
+        }
+
+        final profileFg = ClientAtmosphere.profileBannerForeground(tk);
+        final profileColors = (ClientAtmosphere.profileBannerDecoration(tk).gradient! as LinearGradient).colors;
+        for (final bg in profileColors) {
+          expect(AppTokens.contrast(profileFg, bg), greaterThanOrEqualTo(4.5));
+        }
+
+        final bridgeBg = ClientAtmosphere.providerBridgeDecoration(tk).color!;
+        expect(AppTokens.contrast(tk.providerAccentInk, bridgeBg), greaterThanOrEqualTo(4.5));
+      }
     });
 
     test('star, success, warning e providerAccentInk escuro em dialog tonal atendem WCAG AA', () {

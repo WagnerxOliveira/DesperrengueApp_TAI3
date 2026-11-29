@@ -32,10 +32,26 @@ img.Image? convertCameraImageToUprightRgbNamed({
 }) {
   final cameraImage = image;
   if (cameraImage == null) return null;
-  final effectiveW = targetMaxDimension ?? targetWidth;
-  final effectiveH = targetMaxDimension != null
-      ? ((targetMaxDimension * 3) ~/ 4)
-      : targetHeight;
+  final int effectiveW;
+  final int effectiveH;
+  if (targetMaxDimension != null &&
+      cameraImage.width > 0 &&
+      cameraImage.height > 0) {
+    final int srcW0 = cameraImage.width;
+    final int srcH0 = cameraImage.height;
+    if (srcW0 >= srcH0) {
+      effectiveW = targetMaxDimension;
+      effectiveH =
+          ((targetMaxDimension * srcH0) / srcW0).round().clamp(48, targetMaxDimension);
+    } else {
+      effectiveH = targetMaxDimension;
+      effectiveW =
+          ((targetMaxDimension * srcW0) / srcH0).round().clamp(48, targetMaxDimension);
+    }
+  } else {
+    effectiveW = targetWidth;
+    effectiveH = targetHeight;
+  }
   try {
     final int srcW = cameraImage.width;
     final int srcH = cameraImage.height;

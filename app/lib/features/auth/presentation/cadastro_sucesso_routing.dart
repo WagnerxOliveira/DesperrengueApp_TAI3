@@ -23,8 +23,8 @@ class _CadastroSucessoRoutingScreenState
     extends State<CadastroSucessoRoutingScreen>
     with SingleTickerProviderStateMixin {
   static const Color _quietLuxuryNavy = DesperrengueBrandLogoPainter.navyDeep;
-  static const Color _brandOrangeAccent =
-      DesperrengueBrandLogoPainter.brandOrange;
+  static const Color _brandAccent =
+      DesperrengueBrandLogoPainter.brandAccent;
 
   late final AnimationController _pulseController;
 
@@ -108,7 +108,7 @@ class _CadastroSucessoRoutingScreenState
                       pulse: breathe,
                       emerald: emerald,
                       warmGold: warmGold,
-                      brandOrange: _brandOrangeAccent,
+                      brandAccent: _brandAccent,
                       navy: _quietLuxuryNavy,
                     ),
                   ),
@@ -191,7 +191,7 @@ class _CadastroSucessoRoutingScreenState
                                 border: Border.all(
                                   color: Color.lerp(
                                     emerald,
-                                    _brandOrangeAccent,
+                                    _brandAccent,
                                     t,
                                   )!.withValues(alpha: 0.52),
                                   width: 1.6,
@@ -248,7 +248,7 @@ class _CinematicBridgeHaloPainter extends CustomPainter {
     required this.pulse,
     required this.emerald,
     required this.warmGold,
-    required this.brandOrange,
+    required this.brandAccent,
     required this.navy,
   });
 
@@ -256,7 +256,7 @@ class _CinematicBridgeHaloPainter extends CustomPainter {
   final double pulse;
   final Color emerald;
   final Color warmGold;
-  final Color brandOrange;
+  final Color brandAccent;
   final Color navy;
 
   @override
@@ -279,7 +279,7 @@ class _CinematicBridgeHaloPainter extends CustomPainter {
     final innerHalo = Paint()
       ..shader = RadialGradient(
         colors: [
-          brandOrange.withValues(alpha: 0.16 * progress),
+          brandAccent.withValues(alpha: 0.16 * progress),
           emerald.withValues(alpha: 0.12),
           navy.withValues(alpha: 0.0),
         ],

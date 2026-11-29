@@ -74,6 +74,9 @@ class FiscalReceiptService {
     required bool fromQrUrl,
     required double amount,
     required int photoPhash,
+    bool emitterCnaeCompatible = true,
+    List<String> ncmCodes = const <String>[],
+    double elaTamperScore = 0,
   }) =>
       {
         'p_job_id': jobId,
@@ -83,11 +86,11 @@ class FiscalReceiptService {
         'p_access_key_44': key.key,
         'p_tp_amb': '1',
         'p_emitter_cnpj': key.emitterCnpj,
-        'p_emitter_cnae_compatible': true,
+        'p_emitter_cnae_compatible': emitterCnaeCompatible,
         'p_receipt_number': '${key.number}-${key.series}',
         'p_declared_material_amount': double.parse(amount.toStringAsFixed(2)),
-        'p_ncm_codes': <String>[],
-        'p_ela_tamper_score': 0,
+        'p_ncm_codes': List<String>.from(ncmCodes),
+        'p_ela_tamper_score': elaTamperScore,
         'p_receipt_photo_phash': photoPhash,
       };
 

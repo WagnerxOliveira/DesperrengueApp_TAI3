@@ -16,7 +16,7 @@ abstract final class AppShellColors {
   static const Color onBrand = Color(0xFFF8FAFC);
   static const Color onBrandMuted = Color(0xFFCBD5E1);
   static const Color benefitTrust = Color(0xFF3CCB8C);
-  static const Color benefitAccent = Color(0xFFFF8F52);
+  static const Color benefitAccent = Color(0xFF2DD4BF);
   static const Color benefitInfo = Color(0xFF74A7FF);
 }
 
@@ -163,7 +163,7 @@ class _DesktopBrandSidePanel extends StatelessWidget {
                 children: [
                   const DesperrengueBrandLogo(
                     size: 52,
-                    variant: DesperrengueLogoVariant.highRecallOrange,
+                    variant: DesperrengueLogoVariant.quietLuxuryNavy,
                     showShadow: false,
                   ),
                   const SizedBox(width: AppSpace.s16),

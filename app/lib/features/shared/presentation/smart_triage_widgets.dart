@@ -79,12 +79,54 @@ class StructuredClientBriefView extends StatelessWidget {
           brief.problemSummary,
           style: AppType.bodyStrong.copyWith(color: tk.text),
         ),
+        if (brief.serviceScope != null) ...[
+          const SizedBox(height: AppSpace.s8),
+          _BriefRow(
+            icon: Icons.checklist_rtl_rounded,
+            label: 'Serviço solicitado',
+            value: brief.serviceScope!,
+          ),
+        ],
         if (brief.locationAndEquipment != null) ...[
           const SizedBox(height: AppSpace.s8),
           _BriefRow(
             icon: Icons.home_repair_service_outlined,
             label: 'Local e equipamento',
             value: brief.locationAndEquipment!,
+          ),
+        ],
+        if (brief.visualFindings.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.s8),
+          _BriefRow(
+            icon: Icons.image_search_rounded,
+            label: 'Identificado nas imagens',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final item in brief.visualFindings)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.s2),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '• ',
+                          style: AppType.bodySm.copyWith(
+                            color: tk.accentInk,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            item,
+                            style: AppType.bodySm.copyWith(color: tk.text),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
         if (brief.observedSymptoms.isNotEmpty) ...[

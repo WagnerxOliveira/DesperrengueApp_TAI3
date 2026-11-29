@@ -124,14 +124,14 @@ enum ProfileMenuIconKind {
     'switch_to_client_mode',
     'Ir para o modo Cliente',
     'solar:home-angle-bold-duotone',
-    Color(0xFF38BDF8),
-    Color(0xFF10B981),
+    Color(0xFF2DD4BF),
+    Color(0xFF0F766E),
   ),
   switchToProviderMode(
     'switch_to_provider_mode',
     'Ir para o modo Profissional',
     'solar:case-minimalistic-bold-duotone',
-    Color(0xFFFF6D00),
+    Color(0xFF60A5FA),
     Color(0xFF38BDF8),
   );
 
@@ -179,8 +179,8 @@ const List<AchievementTrackVisualSpec> kAchievementTrackVisualSpecs = [
     name: '1º Pedido Realizado',
     baseIconifyId: 'solar:rocket-2-bold-duotone',
     evolvedIconifyId: 'solar:planet-3-bold-duotone',
-    primaryColor: Color(0xFFFF6D00),
-    secondaryColor: Color(0xFFF59E0B),
+    primaryColor: Color(0xFF2DD4BF),
+    secondaryColor: Color(0xFF0EA5E9),
     isClient: true,
   ),
   AchievementTrackVisualSpec(
@@ -206,7 +206,7 @@ const List<AchievementTrackVisualSpec> kAchievementTrackVisualSpecs = [
     name: 'Mestre do Lar',
     baseIconifyId: 'solar:buildings-3-bold-duotone',
     evolvedIconifyId: 'ph:sparkle-fill',
-    primaryColor: Color(0xFFF97316),
+    primaryColor: Color(0xFF14B8A6),
     secondaryColor: Color(0xFF8B5CF6),
     isClient: true,
   ),
