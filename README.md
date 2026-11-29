@@ -384,6 +384,7 @@ sequenceDiagram
 ├── Tratado_Completo_Desperrengue_v2.8.2.pdf                        # Compêndio Técnico-Científico Mestre (PDF Executivo)
 ├── Tratado_Completo_IA_Fintech_Inovacoes_Desperrengue_v2.8.6.pdf   # Tratado de Inteligência Artificial & 10 Inovações Fintech (PDF)
 ├── Tratado_Enciclopedico_Completo_Desperrengue_v2.11.0.pdf         # Tratado Enciclopédico Completo de Engenharia, CS, Segurança e Negócios (PDF v2.11.0)
+├── Desperrengue_Diagnostico_Auditoria_e_Plano_do_Que_Falta_PB_v1.0.pdf # Auditoria Profunda & Guia Completo do Que Falta Fazer (PDF 100% Preto e Branco Puro p/ Impressão, com Sumário e Índice Remissivo)
 ├── LICENSE.md                                                      # Governança Jurídica, Propriedade Intelectual e LGPD
 ├── .github/
 │   ├── workflows/                             # Pipelines CI/CD (ci.yml e beta-release.yml)
@@ -460,6 +461,7 @@ sequenceDiagram
 | `22` | [`Tratado_Completo_Desperrengue_v2.8.2.pdf`](Tratado_Completo_Desperrengue_v2.8.2.pdf) | Compêndio Mestre Completo de Engenharia, Segurança, Visão Computacional e Negócios (PDF) |
 | `23` | [`Tratado_Completo_IA_Fintech_Inovacoes_Desperrengue_v2.8.6.pdf`](Tratado_Completo_IA_Fintech_Inovacoes_Desperrengue_v2.8.6.pdf) | Tratado Completo de Inteligência Artificial Híbrida e 10 Inovações Fintech Inéditas Passo a Passo (PDF) |
 | `24` | [`Tratado_Enciclopedico_Completo_Desperrengue_v2.11.0.pdf`](Tratado_Enciclopedico_Completo_Desperrengue_v2.11.0.pdf) | Tratado Enciclopédico Completo de Engenharia de Software, Ciência da Computação, Segurança e Negócios (`v2.11.0`) — PDF Mestre A4 ([cópia canônica em `docs/`](docs/Tratado_Enciclopedico_Completo_Desperrengue_v2.11.0.pdf)) |
+| `25` | [`Desperrengue_Diagnostico_Auditoria_e_Plano_do_Que_Falta_PB_v1.0.pdf`](Desperrengue_Diagnostico_Auditoria_e_Plano_do_Que_Falta_PB_v1.0.pdf) | **Auditoria Profunda do Código (`v2.39.0`) e Guia Completo do Que Falta Fazer (`PSF v1.0`)** — Edição **100% Preto no Branco Puro (`DeviceGray`, zero cores e zero sombreados de fundo)** em Linguagem Simples com Sumário Geral, Índice de Tabelas e Índice Remissivo Completo ([cópia em `docs/`](docs/Desperrengue_Diagnostico_Auditoria_e_Plano_do_Que_Falta_PB_v1.0.pdf)) |
 
 ---
 
