@@ -1702,24 +1702,71 @@ def enforce_pure_device_gray_streams(pdf_path):
 
 def convert_presentation_pdf_to_bw(src_path):
     """
-    Converte também o PDF de apresentação (Desperrengue_Apresentacao_Banca.pdf)
-    para escala de cinza DeviceGray caso possua páginas coloridas, garantindo zero PDF
-    novo colorido no repositório.
+    Converte o PDF de apresentação (Desperrengue_Apresentacao_Banca.pdf) para
+    100% FUNDO BRANCO PURO (#FFFFFF) com texto e linhas PRETAS (#000000) em DeviceGray,
+    invertendo páginas de fundo escuro para economizar 100% de tinta/toner na impressão!
     """
     if not os.path.exists(src_path):
         return
     import pymupdf
+    from PIL import Image, ImageStat
+
     src = pymupdf.open(src_path)
     out = pymupdf.open()
     for page in src:
         pix = page.get_pixmap(dpi=160, colorspace=pymupdf.csGRAY, alpha=False)
+        im = Image.frombytes("L", (pix.width, pix.height), pix.samples)
+        mean_val = ImageStat.Stat(im).mean[0]
+        if mean_val < 160:
+            # Página com fundo escuro: inverte para FUNDO BRANCO PURO (255) e texto PRETO FORTE (0)
+            lut = []
+            for v in range(256):
+                inv = 255 - v
+                if inv >= 195:
+                    lut.append(255)  # Fundo 100% branco puro (zero tinta)
+                elif inv <= 75:
+                    lut.append(0)    # Texto e traços 100% pretos nítidos
+                else:
+                    # Transição limpa de bordas anti-aliasing
+                    scaled = int((inv - 75) * 255 / 120)
+                    lut.append(max(0, min(255, scaled)))
+            im = im.point(lut)
+        new_pix = pymupdf.Pixmap(pymupdf.csGRAY, pix.width, pix.height, im.tobytes(), False)
         new_page = out.new_page(width=page.rect.width, height=page.rect.height)
-        new_page.insert_image(page.rect, pixmap=pix)
+        new_page.insert_image(page.rect, pixmap=new_pix)
     src.close()
-    tmp_path = src_path + ".gray.tmp"
+    tmp_path = src_path + ".whitebg.tmp"
     out.save(tmp_path, garbage=4, deflate=True)
     out.close()
     os.replace(tmp_path, src_path)
+
+
+def normalize_master_assets_to_white_bg(assets_dir):
+    """
+    Converte capturas de tela em modo escuro (docs/documento_mestre/assets/*.jpg)
+    para fundo branco puro com traços e textos pretos antes de compilar o Documento Mestre.
+    """
+    if not os.path.isdir(assets_dir):
+        return
+    from PIL import Image, ImageStat
+    for fname in os.listdir(assets_dir):
+        if not fname.lower().endswith((".jpg", ".jpeg", ".png")):
+            continue
+        fpath = os.path.join(assets_dir, fname)
+        im = Image.open(fpath).convert("L")
+        mean_val = ImageStat.Stat(im).mean[0]
+        if mean_val < 145:
+            lut = []
+            for v in range(256):
+                inv = 255 - v
+                if inv >= 200:
+                    lut.append(255)
+                elif inv <= 65:
+                    lut.append(0)
+                else:
+                    lut.append(int((inv - 65) * 255 / 135))
+            im = im.point(lut)
+            im.save(fpath, quality=92)
 
 
 def generate_pdf(out_path):
@@ -1763,6 +1810,9 @@ if __name__ == "__main__":
 
     banca_pdf = os.path.join(root_dir, "docs", "apresentacao", "Desperrengue_Apresentacao_Banca.pdf")
     convert_presentation_pdf_to_bw(banca_pdf)
+
+    master_assets_dir = os.path.join(root_dir, "docs", "documento_mestre", "assets")
+    normalize_master_assets_to_white_bg(master_assets_dir)
 
     print(f"PDF 100% Preto e Branco Puro (DeviceGray, zero cores e zero fundos cinzas) gerado:")
     print(f"  1) Raiz do GitHub: {out_root_dir} ({os.path.getsize(out_root_dir)} bytes)")

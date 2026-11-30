@@ -92,6 +92,15 @@ def _line_width(line, size, base_bold=False):
 
 def box(c, x, y, w, h, text="", size=9, minsize=7.2, bold=False, fill=None, stroke=DARK, lw=0.8, r=0,
         align="center", valign="middle", color=BLACK, pad=4, dash=None, lead=1.18, font=None):
+    if fill is not None and fill != WHITE:
+        if fill in (DARK, BLACK) or color == WHITE:
+            lw = max(lw, 1.5)
+            bold = True
+        fill = WHITE
+        if stroke is None:
+            stroke = BLACK
+    if color == WHITE:
+        color = BLACK
     c.saveState()
     if dash:
         c.setDash(*dash)

@@ -15,14 +15,14 @@ def vp_canvas(title_left, title_right, left, right, width=CONTENT_W):
         return [Paragraph("<b>%s</b>" % t, _ps("vt", fontName="Body-Bold", fontSize=9.3, leading=12, textColor=MID, spaceAfter=3)),
                 bullets(items, style="tc", left=10)]
     rows = [
-        [Paragraph("<b>%s</b>" % title_left, _ps("vh", fontName="Body-Bold", fontSize=10.5, leading=13, textColor=WHITE, alignment=TA_CENTER, spaceAfter=0)),
-         Paragraph("<b>%s</b>" % title_right, _ps("vh2", fontName="Body-Bold", fontSize=10.5, leading=13, textColor=WHITE, alignment=TA_CENTER, spaceAfter=0))],
+        [Paragraph("<b>%s</b>" % title_left, _ps("vh", fontName="Body-Bold", fontSize=10.5, leading=13, textColor=BLACK, alignment=TA_CENTER, spaceAfter=0)),
+         Paragraph("<b>%s</b>" % title_right, _ps("vh2", fontName="Body-Bold", fontSize=10.5, leading=13, textColor=BLACK, alignment=TA_CENTER, spaceAfter=0))],
         [cell(*left[0]), cell(*right[0])],
         [cell(*left[1]), cell(*right[1])],
         [cell(*left[2]), cell(*right[2])],
     ]
     t = Table(rows, colWidths=[width / 2 - 6, width / 2 - 6], hAlign="LEFT")
-    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), DARK), ("BOX", (0, 0), (-1, -1), 1.1, DARK), ("INNERGRID", (0, 1), (-1, -1), 0.6, RULE),
+    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), WHITE), ("LINEBELOW", (0, 0), (-1, 0), 1.3, BLACK), ("BOX", (0, 0), (-1, -1), 1.1, DARK), ("INNERGRID", (0, 1), (-1, -1), 0.6, RULE),
                            ("LINEAFTER", (0, 0), (0, -1), 1.4, BLACK), ("VALIGN", (0, 0), (-1, -1), "TOP"),
                            ("BACKGROUND", (0, 1), (0, 1), PALE), ("BACKGROUND", (0, 3), (0, 3), PALE),
                            ("BACKGROUND", (1, 2), (1, 2), ZEBRA),

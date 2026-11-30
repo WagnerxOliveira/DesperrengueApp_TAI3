@@ -223,10 +223,10 @@ def cap_publico():
 
 
 def persona_card(code, name, ctx, tasks, pains, gains):
-    st_h = _ps("ph", fontName="Body-Bold", fontSize=9, leading=11, textColor=WHITE, spaceAfter=0)
+    st_h = _ps("ph", fontName="Body-Bold", fontSize=9, leading=11, textColor=BLACK, spaceAfter=0)
     st_n = _ps("pn", fontName="Body-Bold", fontSize=13, leading=16, spaceAfter=2)
     head = Table([[Paragraph(code, st_h)]], colWidths=[CONTENT_W])
-    head.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), DARK), ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4), ("LEFTPADDING", (0, 0), (-1, -1), 8)]))
+    head.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), WHITE), ("BOX", (0, 0), (-1, -1), 1.1, BLACK), ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4), ("LEFTPADDING", (0, 0), (-1, -1), 8)]))
     ident = [Paragraph(name, st_n), Paragraph(ctx, S["tc"])]
     def col(title, items):
         return [Paragraph("<b>%s</b>" % title, _ps("pt", fontName="Body-Bold", fontSize=9.3, leading=12, textColor=MID, spaceAfter=3)),
@@ -246,13 +246,13 @@ def empathy_map(name, sub, quads):
         col = [Paragraph("<b>%s</b>" % title, _ps("et", fontName="Body-Bold", fontSize=9.3, leading=12, textColor=MID, spaceAfter=3)),
                bullets(items, style="tc", left=10)]
         return col
-    head = [Paragraph("<b>%s</b>  ·  %s" % (name, sub), _ps("eh", fontName="Body-Bold", fontSize=11, leading=14, textColor=WHITE, alignment=TA_CENTER, spaceAfter=0)), ""]
+    head = [Paragraph("<b>%s</b>  ·  %s" % (name, sub), _ps("eh", fontName="Body-Bold", fontSize=11, leading=14, textColor=BLACK, alignment=TA_CENTER, spaceAfter=0)), ""]
     rows = [head,
             [cell("O QUE PENSA E SENTE", quads["pensa"]), cell("O QUE VÊ", quads["ve"])],
             [cell("O QUE OUVE", quads["ouve"]), cell("O QUE FALA E FAZ", quads["faz"])],
             [cell("DORES", quads["dores"]), cell("GANHOS (necessidades e desejos)", quads["ganhos"])]]
     t = Table(rows, colWidths=[CONTENT_W / 2] * 2)
-    t.setStyle(TableStyle([("SPAN", (0, 0), (-1, 0)), ("BACKGROUND", (0, 0), (-1, 0), DARK), ("BOX", (0, 0), (-1, -1), 1, DARK),
+    t.setStyle(TableStyle([("SPAN", (0, 0), (-1, 0)), ("BACKGROUND", (0, 0), (-1, 0), WHITE), ("LINEBELOW", (0, 0), (-1, 0), 1.2, BLACK), ("BOX", (0, 0), (-1, -1), 1, DARK),
                            ("INNERGRID", (0, 1), (-1, -1), 0.6, RULE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
                            ("BACKGROUND", (0, 3), (0, 3), PALE), ("BACKGROUND", (1, 3), (1, 3), ZEBRA),
                            ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 6),

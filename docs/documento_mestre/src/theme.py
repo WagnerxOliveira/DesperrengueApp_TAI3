@@ -29,8 +29,8 @@ MID = colors.HexColor("#5C5C5C")
 SOFT = colors.HexColor("#8C8C8C")
 RULE = colors.HexColor("#B5B5B5")
 LIGHT = colors.HexColor("#DADADA")
-PALE = colors.HexColor("#EFEFEF")
-ZEBRA = colors.HexColor("#F6F6F6")
+PALE = colors.white
+ZEBRA = colors.white
 WHITE = colors.white
 
 PAGE = A4
@@ -67,8 +67,8 @@ S["tc"] = _ps("tc", fontSize=9.3, leading=12, spaceAfter=0)
 S["tcb"] = _ps("tcb", fontName="Body-Bold", fontSize=9.3, leading=12, spaceAfter=0)
 S["tcc"] = _ps("tcc", fontSize=9.3, leading=12, spaceAfter=0, alignment=TA_CENTER)
 S["tcr"] = _ps("tcr", fontSize=9.3, leading=12, spaceAfter=0, alignment=TA_RIGHT)
-S["th"] = _ps("th", fontName="Body-Bold", fontSize=9.3, leading=12, textColor=WHITE, spaceAfter=0)
-S["thc"] = _ps("thc", fontName="Body-Bold", fontSize=9.3, leading=12, textColor=WHITE, spaceAfter=0, alignment=TA_CENTER)
+S["th"] = _ps("th", fontName="Body-Bold", fontSize=9.3, leading=12, textColor=BLACK, spaceAfter=0)
+S["thc"] = _ps("thc", fontName="Body-Bold", fontSize=9.3, leading=12, textColor=BLACK, spaceAfter=0, alignment=TA_CENTER)
 S["code"] = _ps("code", fontName="Mono", fontSize=9, leading=12, backColor=PALE, borderPadding=4, spaceAfter=8)
 S["bullet"] = _ps("bullet", spaceAfter=3)
 S["coverT"] = _ps("coverT", fontName="Body-Bold", fontSize=44, leading=48, alignment=TA_LEFT, textColor=BLACK)
@@ -138,7 +138,9 @@ def tbl(data, widths, header=True, zebra=True, align=None, bold_first_col=False,
             ("LINEBELOW", (0, 0), (-1, -1), 0.4, RULE),
             ("BOX", (0, 0), (-1, -1), 0.8, DARK)]
     if header:
-        cmds += [("BACKGROUND", (0, 0), (-1, header_rows - 1), DARK)]
+        cmds += [("BACKGROUND", (0, 0), (-1, header_rows - 1), WHITE),
+                 ("LINEABOVE", (0, 0), (-1, 0), 1.5, BLACK),
+                 ("LINEBELOW", (0, header_rows - 1), (-1, header_rows - 1), 1.2, BLACK)]
     if zebra:
         for i in range(header_rows if header else 0, len(rows)):
             if (i - (header_rows if header else 0)) % 2 == 1:
