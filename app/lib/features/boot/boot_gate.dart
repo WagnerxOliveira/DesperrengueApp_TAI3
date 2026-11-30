@@ -134,16 +134,40 @@ class _BootGateState extends ConsumerState<BootGate> {
   }
 }
 
-/// Transição de saída da splash: FadeOut/FadeIn suave (sem slide).
-Route<T> fadeRoute<T>(Widget page, {Duration duration = const Duration(milliseconds: 380)}) => PageRouteBuilder<T>(
+/// Transição de saída da splash: dissolução espacial serena (fade + micro
+/// assentamento vertical/escala de profundidade), acoplada à saída da splash
+/// via `secondaryAnimation`. Respeita `MediaQuery.disableAnimationsOf`.
+Route<T> fadeRoute<T>(
+  Widget page, {
+  Duration duration = const Duration(milliseconds: 420),
+}) =>
+    PageRouteBuilder<T>(
       transitionDuration: duration,
       reverseTransitionDuration: duration,
       pageBuilder: (_, _, _) => page,
       transitionsBuilder: (context, animation, _, child) {
         if (AppMotion.reduced(context)) return child;
+        final fade = animation.drive(_splashExitFadeCurve);
         return FadeTransition(
-          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-          child: child,
+          opacity: fade,
+          child: AnimatedBuilder(
+            animation: animation,
+            child: child,
+            builder: (_, settledChild) {
+              final v = Curves.easeOutQuart.transform(animation.value);
+              return Transform.translate(
+                offset: Offset(0, 10.0 * (1.0 - v)),
+                child: Transform.scale(
+                  scale: 0.985 + 0.015 * v,
+                  child: settledChild,
+                ),
+              );
+            },
+          ),
         );
       },
     );
+
+final Animatable<double> _splashExitFadeCurve = CurveTween(
+  curve: const Interval(0.08, 1.0, curve: Curves.easeOutCubic),
+);
