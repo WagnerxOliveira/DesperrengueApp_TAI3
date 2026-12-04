@@ -82,7 +82,7 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-function hexToBytes(hex: string): Uint8Array {
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
   const clean = hex.trim().toLowerCase();
   const out = new Uint8Array(clean.length / 2);
   for (let i = 0; i < out.length; i++) {

@@ -6,7 +6,7 @@ Toda a lógica financeira, as invariantes contábeis do Fundo de Garantia em 3 C
 
 ---
 
-## 1. Modelo Relacional e Estruturas de Dados (21 Migrações)
+## 1. Modelo Relacional e Estruturas de Dados (45+ Migrações Idempotentes)
 
 Uma mesma conta em `public.profiles` pode operar como **Cliente** (`is_client`) e como **Profissional** (`is_provider`), compartilhando a identidade civil e biométrica auditada.
 

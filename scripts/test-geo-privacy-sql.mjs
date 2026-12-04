@@ -1109,6 +1109,27 @@ check('22. Blindagem Transacional Unificada (`20261128230000` + `20261204160000`
   assert.match(mig45, /ERR_PRODUCTION_MOCK_BLOCKED/);
   assert.match(mig45, /create\s+or\s+replace\s+function\s+public\.pay_job_from_wallet/i);
   assert.match(mig45, /create\s+or\s+replace\s+function\s+public\.request_emergency_from_wallet/i);
+  assert.doesNotMatch(body45, /compute_cpf_hash_legacy_v1/i, '20261204160000 não pode chamar função fantasma compute_cpf_hash_legacy_v1');
+  assert.doesNotMatch(body45, /insert\s+into\s+public\.job_invites\s*\(\s*job_id\s*,\s*client_id/i, 'job_invites não possui coluna client_id');
+  assert.match(mig45, /create\s+or\s+replace\s+function\s+public\.category_matches\s*\(/i);
+  assert.match(mig45, /create\s+table\s+if\s+not\s+exists\s+private\.withdrawal_settlement_targets/i);
+  assert.match(mig45, /create\s+or\s+replace\s+function\s+public\.service_get_withdrawal_dispatch_context/i);
+
+  const asaasBridge = fs.readFileSync(
+    path.join(ROOT, 'supabase', 'functions', 'asaas-pix-bridge', 'index.ts'),
+    'utf8'
+  );
+  assert.doesNotMatch(asaasBridge, /\.eq\(\s*["']user_id["']/i, 'asaas-pix-bridge deve usar client_id em pix_topups');
+  assert.match(asaasBridge, /\.eq\(\s*["']client_id["']/i);
+  assert.match(asaasBridge, /service_get_withdrawal_dispatch_context/);
+
+  const sefazAuditor = fs.readFileSync(
+    path.join(ROOT, 'supabase', 'functions', 'sefaz-nfe-auditor', 'index.ts'),
+    'utf8'
+  );
+  assert.doesNotMatch(sefazAuditor, /\.eq\(\s*["']sefaz_status["']/i, 'sefaz-nfe-auditor deve usar verification_status em job_fiscal_documents');
+  assert.doesNotMatch(sefazAuditor, /p_latest_sefaz_status/i, 'sefaz-nfe-auditor deve passar p_sefaz_status_recheck inteiro');
+  assert.match(sefazAuditor, /p_sefaz_status_recheck/);
 });
 
 const failed = results.filter((r) => !r.ok);

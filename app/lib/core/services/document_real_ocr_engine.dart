@@ -590,7 +590,7 @@ class BrazilianDocumentOcrParser {
     if (snippet.trim().isEmpty) return null;
 
     // 1. Formato agrupado 3-3-3-2 com separadores tolerantes (., ; : - – — / espaço)
-    //    e reparo conservador de confusão óptica (ex.: "119,787.236-1O", "119 787 236-10").
+    //    e reparo conservador de confusão óptica (ex.: "529,982.247-2S", "529 982 247-25").
     final RegExp groupedRe = RegExp(
       r'(?:4\s*[dD]\s*)?(?<![0-9A-Za-z])([0-9OoQDIl|!ZzSsGBgq]{3})[\s.,;:]+([0-9OoQDIl|!ZzSsGBgq]{3})[\s.,;:]+([0-9OoQDIl|!ZzSsGBgq]{3})[\s\-–—.,;:/]+([0-9OoQDIl|!ZzSsGBgq]{2})(?![0-9A-Za-z])',
     );
@@ -1184,7 +1184,7 @@ class BrazilianDocumentOcrParser {
       }
     }
 
-    // 4. Fallback via MRZ TD1 linha 3 ("CLAUDIANO<<WAGNER<OLIVEIRA<<<<")
+    // 4. Fallback via MRZ TD1 linha 3 ("ALMEIDA<<LUCAS<FERREIRA<<<<")
     if (mrzLines.length == 3 && mrzLines[2].contains('<<')) {
       final List<String> parts = mrzLines[2].split('<<');
       if (parts.length >= 2) {
@@ -1450,7 +1450,7 @@ class BrazilianDocumentOcrParser {
       }
 
       // 1. Formato brasileiro padrão DD/MM/AAAA (tolerando letras coladas como
-      // "03/01/1995POCOS DE CALDAS/MG" ou confusão óptica O↔0 / I↔1 / S↔5).
+      // "15/04/1992POCOS DE CALDAS/MG" ou confusão óptica O↔0 / I↔1 / S↔5).
       final RegExp sepRe = RegExp(
         r'(?<!\d)([0-9OoQDIl|!ZzSsBgq]{2})[/.\-\s]+([0-9OoQDIl|!ZzSsBgq]{2})[/.\-\s]+([0-9OoQDIl|!ZzSsBgq]{4})(?!\d)',
       );
@@ -1463,7 +1463,7 @@ class BrazilianDocumentOcrParser {
       }
 
       // 2. Recuperação de barra '/' lida como '1', 'I', 'l' ou '|' sobre fundo
-      // guilloché (ex.: "03101/1995", "03/0111995", "0310111995", "03l01/1995").
+      // guilloché (ex.: "15104/1992", "15/0411992", "1510411992", "15l04/1992").
       if (found.isEmpty) {
         final RegExp slashConfusedRe = RegExp(
           r'(?<!\d)([0-3][0-9])[/.\-1Il|]([01][0-9])[/.\-1Il|]((?:19|20)\d{2})(?!\d)',
@@ -1489,7 +1489,7 @@ class BrazilianDocumentOcrParser {
         }
       }
 
-      // 4. Número do campo "3" da CNH 2022 colado à data (ex.: "303/01/1995").
+      // 4. Número do campo "3" da CNH 2022 colado à data (ex.: "315/04/1992").
       if (found.isEmpty) {
         final RegExp cnhField3GluedRe = RegExp(
           r'(?<!\d)3([0-3][0-9])[/.\-]([01][0-9])[/.\-]((?:19|20)\d{2})(?!\d)',
@@ -1600,7 +1600,7 @@ class BrazilianDocumentOcrParser {
 
     // -------------------------------------------------------------------------
     // PRIORIDADE 1B: PADRÃO ESTRUTURAL CNH 2022+ "<DD/MM/AAAA> <MUNICÍPIO>/<UF>"
-    // Ex.: "03/01/1995 POCOS DE CALDAS/MG" (Campo 3 da CNH Padrão Viena).
+    // Ex.: "15/04/1992 POCOS DE CALDAS/MG" (Campo 3 da CNH Padrão Viena).
     // Nenhuma outra data do documento (Emissão, Validade, 1ª Hab.) vem seguida
     // de "CIDADE/UF" na mesma linha — altíssima certeza mesmo se o rótulo
     // pequeno acima ("3 DATA, LOCAL E UF DE NASCIMENTO") ficar borrado.
@@ -1651,7 +1651,7 @@ class BrazilianDocumentOcrParser {
       for (final line in allGeoLines) {
         final String up = _toAsciiUpper(line.text);
         if (isBirthAnchorLabel(up)) {
-          // Se a própria linha da âncora já contém a data (ex.: "DATA NASCIMENTO 03/01/1995")
+          // Se a própria linha da âncora já contém a data (ex.: "DATA NASCIMENTO 15/04/1992")
           final inlineDates = extractAllValidDatesInText(
             line.text,
             restrictToBirthAge: true,

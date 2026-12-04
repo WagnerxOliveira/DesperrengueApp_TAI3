@@ -85,7 +85,7 @@ jobs:
       - name: Bootstrap de extensões, papéis e esquemas Supabase no PostgreSQL 17
         run: |
           psql -v ON_ERROR_STOP=1 -c "ALTER DATABASE desperrengue_ci SET search_path TO public, extensions;"
-          sed 's/current_database()/desperrengue_ci/g' supabase/tests/ci_bootstrap_supabase_stubs.sql | psql -v ON_ERROR_STOP=1
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/ci_bootstrap_supabase_stubs.sql
       - name: Aplicar todas as migrações SQL em ordem estrita
         run: |
           set -euo pipefail

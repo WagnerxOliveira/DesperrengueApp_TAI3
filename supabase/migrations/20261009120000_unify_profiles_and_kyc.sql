@@ -11,7 +11,18 @@
 begin;
 
 -- ---------------------------------------------------------------------------
--- 0. Remove automações antigas (serão recriadas abaixo sobre o novo modelo)
+-- 0. Baseline idempotente para banco limpo (`supabase db reset` / CI PG17)
+-- ---------------------------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text default 'Usuário',
+  avatar_url text,
+  verification_status text default 'NOT_SUBMITTED',
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+-- ---------------------------------------------------------------------------
+-- 0b. Remove automações antigas (serão recriadas abaixo sobre o novo modelo)
 -- ---------------------------------------------------------------------------
 do $$
 declare r record;

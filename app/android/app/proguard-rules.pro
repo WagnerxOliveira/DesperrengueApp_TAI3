@@ -58,3 +58,9 @@
 
 # Atributos necessarios para reflection / JNI / Pigeon
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+
+# AndroidX Security Crypto & Google Tink (`flutter_secure_storage` / Cofre Soberano CEO)
+-keep class com.google.crypto.tink.** { *; }
+-dontwarn com.google.crypto.tink.**
+-keep class androidx.security.crypto.** { *; }
+-keep class com.it_nomads.fluttersecurestorage.** { *; }

@@ -39,7 +39,12 @@ grant all on schema vault, net, cron, supabase_functions to postgres, service_ro
 create extension if not exists "uuid-ossp" with schema extensions;
 create extension if not exists pgcrypto with schema extensions;
 
-alter database current_database() set search_path = public, extensions;
+do $$
+begin
+  execute format('alter database %I set search_path = public, extensions', current_database());
+exception when others then
+  null;
+end $$;
 set search_path = public, extensions;
 
 do $$

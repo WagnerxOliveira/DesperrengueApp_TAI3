@@ -285,4 +285,24 @@ create trigger trg_worm_escrow_maturation_entries_no_delete
   for each row
   execute function public._enforce_fintech_ledger_worm();
 
+-- -----------------------------------------------------------------------------
+-- 6. Helper imutável `public.category_matches` para despacho emergencial aberto
+-- -----------------------------------------------------------------------------
+create or replace function public.category_matches(
+  p_category text,
+  p_specialties text[]
+)
+returns boolean
+language sql
+immutable
+parallel safe
+set search_path = public
+as $fn$
+  select public.norm_tag(p_category) <> ''
+     and public.norm_tags(coalesce(p_specialties, '{}'::text[])) @> array[public.norm_tag(p_category)];
+$fn$;
+
+revoke all on function public.category_matches(text, text[]) from public, anon;
+grant execute on function public.category_matches(text, text[]) to authenticated, service_role;
+
 commit;

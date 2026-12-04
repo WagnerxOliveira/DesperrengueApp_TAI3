@@ -440,7 +440,7 @@ Future<_OcrPassOutput> _runFrontRescuePassesAtOrientation({
   }
 
   // Passada 2C: Zoom proporcional na faixa central/inferior (y=[0.24..0.96]): resgata
-  // CPF ("4d CPF" / "119.787.236-10"), Data de Nascimento tabular e Nº Registro.
+  // CPF ("4d CPF" / "529.982.247-25"), Data de Nascimento tabular e Nº Registro.
   if (!bestEval.hasCpf || !bestEval.hasAnyBirth || bestEval.parsed.documentNumber == null) {
     final int cropY = (uprightImage.height * 0.24).round().clamp(0, math.max(0, uprightImage.height - 64));
     final int cropH = math.max(

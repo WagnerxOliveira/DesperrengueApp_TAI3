@@ -12,6 +12,34 @@
 begin;
 
 -- ---------------------------------------------------------------------------
+-- 0. Baseline idempotente para banco limpo (`supabase db reset` / CI PG17)
+-- ---------------------------------------------------------------------------
+create table if not exists public.jobs (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null,
+  description text,
+  category text not null default 'Geral',
+  budget_estimate numeric,
+  latitude double precision,
+  longitude double precision,
+  address_summary text,
+  status text not null default 'open',
+  payment_status text not null default 'pending',
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+create table if not exists public.quotes (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid not null references public.jobs(id) on delete cascade,
+  provider_id uuid not null references public.profiles(id) on delete cascade,
+  price numeric not null,
+  message text,
+  status text not null default 'pending',
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+-- ---------------------------------------------------------------------------
 -- 1. Integridade referencial
 -- ---------------------------------------------------------------------------
 alter table public.jobs   drop constraint if exists jobs_client_id_fkey;

@@ -50,9 +50,79 @@ alter table public.withdrawals
   add column if not exists settled_at timestamptz,
   add column if not exists failure_reason text;
 
+do $$
+declare
+  r record;
+begin
+  for r in
+    select con.conname
+      from pg_constraint con
+     where con.conrelid = 'public.withdrawals'::regclass
+       and con.contype = 'c'
+       and pg_get_constraintdef(con.oid) ilike '%status%'
+  loop
+    execute format('alter table public.withdrawals drop constraint if exists %I', r.conname);
+  end loop;
+end $$;
+
+alter table public.withdrawals
+  add constraint withdrawals_status_check
+  check (status in ('pending', 'simulated_paid', 'paid', 'failed'));
+
+alter table public.payments
+  alter column provider_id drop not null;
+
 create unique index if not exists idx_withdrawals_asaas_transfer_id
   on public.withdrawals (asaas_transfer_id)
   where asaas_transfer_id is not null;
+
+-- Cofre privado de liquidação de saques (zero PII em `public.withdrawals`, cascade automático no Zero-Slate)
+create table if not exists private.withdrawal_settlement_targets (
+  withdrawal_id uuid primary key references public.withdrawals(id) on delete cascade,
+  target_doc_digits text not null,
+  key_type text not null check (key_type in ('cpf', 'cnpj')),
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+alter table private.withdrawal_settlement_targets enable row level security;
+alter table private.withdrawal_settlement_targets force row level security;
+revoke all on table private.withdrawal_settlement_targets from public, anon, authenticated;
+
+create or replace function public.category_matches(
+  p_category text,
+  p_specialties text[]
+)
+returns boolean
+language sql
+immutable
+parallel safe
+set search_path = public
+as $$
+  select public.norm_tag(p_category) <> ''
+     and public.norm_tags(coalesce(p_specialties, '{}'::text[])) @> array[public.norm_tag(p_category)];
+$$;
+
+revoke all on function public.category_matches(text, text[]) from public, anon;
+grant execute on function public.category_matches(text, text[]) to authenticated, service_role;
+
+create or replace function private.is_sandbox_financial_mode_enabled()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+           (select s.value from public.app_settings s where s.key = 'pix_sandbox'),
+           'false'
+         ) = 'true'
+     and coalesce(
+           (select ctc.operating_mode from private.ceo_treasury_config ctc where ctc.singleton_id = true),
+           'SANDBOX_PRE_CNPJ'
+         ) <> 'PRODUCTION_SLU';
+$$;
+
+revoke all on function private.is_sandbox_financial_mode_enabled() from public, anon, authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 2. Unificação Criptográfica de `cpf_hash` (`HMAC-SHA256` Server-Only via Vault)
@@ -315,7 +385,7 @@ begin
   end if;
 
   v_cpf_hash := private.compute_cpf_hash(v_digits);
-  v_legacy_hash := private.compute_cpf_hash_legacy_v1(v_digits);
+  v_legacy_hash := private.compute_legacy_cpf_hash(v_digits);
   v_cpf_masked := '***.' || substring(v_digits, 4, 3) || '.' || substring(v_digits, 7, 3) || '-**';
 
   if exists (
@@ -348,7 +418,9 @@ begin
   end if;
 
   insert into public.kyc_submissions (
-    user_id, role_scope, document_type,
+    user_id, front_path, back_path, selfie_path,
+    registry_type, registry_number,
+    role_scope, document_type,
     doc_front_url, doc_back_url, selfie_url,
     doc_front_phash, doc_back_phash, selfie_liveness_phash,
     liveness_challenges_passed,
@@ -356,7 +428,12 @@ begin
     laplacian_sharpness_score, glare_ratio_pct, face_match_cosine_similarity,
     status, reviewed_at
   ) values (
-    v_uid, 'client', p_document_type,
+    v_uid,
+    coalesce(nullif(btrim(p_doc_front_url), ''), v_uid::text || '/client_front.jpg'),
+    coalesce(nullif(btrim(p_doc_back_url), ''), v_uid::text || '/client_back.jpg'),
+    coalesce(nullif(btrim(p_selfie_url), ''), v_uid::text || '/client_selfie.jpg'),
+    'Outro', v_cpf_masked,
+    'client', p_document_type,
     p_doc_front_url, p_doc_back_url, p_selfie_url,
     p_doc_front_phash, p_doc_back_phash, p_selfie_phash,
     p_liveness_challenges,
@@ -1059,10 +1136,24 @@ begin
     raise exception 'Chave Pix inválida.' using errcode = 'P0001';
   end if;
 
-  if p_key_type = 'cpf' and v_cpf_hash is not null and btrim(v_cpf_hash) <> '' then
-    if not private.cpf_hash_matches(v_cpf_hash, v_key) then
-      raise exception 'ERR_PIX_SAME_HOLDER_MISMATCH: A chave PIX CPF deve pertencer ao mesmo titular validado no KYC.'
-        using errcode = 'P0001';
+  if not private.is_sandbox_financial_mode_enabled() and p_key_type not in ('cpf', 'cnpj') then
+    raise exception 'ERR_PIX_SAME_HOLDER_REQUIRED: Em produção, saques PIX são permitidos exclusivamente para chave CPF ou CNPJ MEI validado do mesmo titular.'
+      using errcode = '42501';
+  end if;
+
+  if p_key_type = 'cpf' then
+    v_key_digits := regexp_replace(v_key, '\D', '', 'g');
+    if not private.is_sandbox_financial_mode_enabled() then
+      if not public.is_valid_cpf(v_key_digits) or v_cpf_hash is null or btrim(v_cpf_hash) = '' then
+        raise exception 'ERR_PIX_SAME_HOLDER_MISMATCH: Chave PIX CPF inválida ou titular sem KYC biométrico ativo.'
+          using errcode = 'P0001';
+      end if;
+    end if;
+    if v_cpf_hash is not null and btrim(v_cpf_hash) <> '' then
+      if not private.cpf_hash_matches(v_cpf_hash, v_key_digits) then
+        raise exception 'ERR_PIX_SAME_HOLDER_MISMATCH: A chave PIX CPF deve pertencer ao mesmo titular validado no KYC.'
+          using errcode = 'P0001';
+      end if;
     end if;
   elsif p_key_type = 'cnpj' then
     v_key_digits := regexp_replace(v_key, '\D', '', 'g');
@@ -1073,7 +1164,7 @@ begin
       into v_mei_cnpj
       from public.provider_profiles pp
      where pp.user_id = v_uid;
-    if v_mei_cnpj is not null and v_mei_cnpj <> '' and v_mei_cnpj <> v_key_digits then
+    if v_mei_cnpj is null or v_mei_cnpj = '' or v_mei_cnpj <> v_key_digits then
       raise exception 'ERR_PIX_SAME_HOLDER_MISMATCH: A chave PIX CNPJ deve corresponder ao CNPJ MEI vinculado ao seu perfil.'
         using errcode = 'P0001';
     end if;
@@ -1092,9 +1183,23 @@ begin
       '***' || right(regexp_replace(v_key, '\D', '', 'g') || v_key, 4)
   end;
 
-  insert into public.withdrawals (provider_id, amount, pix_key_type, pix_key_hint)
-  values (v_uid, round(p_amount, 2), p_key_type, v_hint)
+  insert into public.withdrawals (provider_id, amount, pix_key_type, pix_key_hint, status)
+  values (
+    v_uid,
+    round(p_amount, 2),
+    p_key_type,
+    v_hint,
+    case when private.is_sandbox_financial_mode_enabled() then 'simulated_paid' else 'pending' end
+  )
   returning id into v_id;
+
+  if p_key_type in ('cpf', 'cnpj') and coalesce(v_key_digits, '') <> '' then
+    insert into private.withdrawal_settlement_targets (withdrawal_id, target_doc_digits, key_type)
+    values (v_id, v_key_digits, p_key_type)
+    on conflict (withdrawal_id) do update
+      set target_doc_digits = excluded.target_doc_digits,
+          key_type = excluded.key_type;
+  end if;
 
   return v_id;
 end;
@@ -2365,8 +2470,8 @@ begin
      order by pp.rating_avg desc nulls last
      limit 5
   loop
-    insert into public.job_invites (job_id, client_id, provider_id, expires_at)
-    values (j.id, j.client_id, v_prov, now() + interval '15 minutes')
+    insert into public.job_invites (job_id, provider_id, expires_at)
+    values (j.id, v_prov, now() + interval '15 minutes')
     on conflict (job_id, provider_id) do nothing;
 
     perform public.notify_user(
@@ -2546,8 +2651,8 @@ begin
        order by pp.rating_avg desc nulls last
        limit 5
     loop
-      insert into public.job_invites (job_id, client_id, provider_id, expires_at)
-      values (j.id, j.client_id, v_prov, now() + interval '15 minutes')
+      insert into public.job_invites (job_id, provider_id, expires_at)
+      values (j.id, v_prov, now() + interval '15 minutes')
       on conflict (job_id, provider_id) do nothing;
 
       perform public.notify_user(
@@ -2753,6 +2858,19 @@ begin
        set status = 'failed',
            failure_reason = left(btrim(coalesce(p_failure_reason, 'ASAAS_TRANSFER_REJECTED')), 240)
      where id = p_withdrawal_id;
+
+    if w.status <> 'failed' and w.provider_id is not null then
+      perform public._ledger_post(
+        'withdrawal_reversal',
+        'wd_rev:' || p_withdrawal_id::text,
+        'Estorno de saque Pix não liquidado',
+        null,
+        jsonb_build_array(
+          jsonb_build_object('account', 'external:pix', 'cents', -round(w.amount * 100)::bigint),
+          jsonb_build_object('account', 'provider:' || w.provider_id::text || ':available', 'cents', round(w.amount * 100)::bigint)
+        )
+      );
+    end if;
   end if;
 
   return jsonb_build_object('ok', true, 'withdrawal_id', p_withdrawal_id, 'status', case when p_succeeded then 'paid' else 'failed' end);
@@ -2760,6 +2878,81 @@ end $$;
 
 revoke all on function public.service_finalize_withdrawal_transfer(uuid, boolean, text, text) from public, anon, authenticated;
 grant execute on function public.service_finalize_withdrawal_transfer(uuid, boolean, text, text) to service_role;
+
+create or replace function public.service_get_withdrawal_dispatch_context(
+  p_withdrawal_id uuid,
+  p_fallback_key text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_wd         public.withdrawals%rowtype;
+  v_prof       public.profiles%rowtype;
+  v_target_doc text;
+  v_mei_cnpj   text;
+  v_has_disp   boolean := false;
+begin
+  select * into v_wd from public.withdrawals where id = p_withdrawal_id;
+  if not found then
+    raise exception 'ERR_WITHDRAWAL_NOT_FOUND' using errcode = 'P0002';
+  end if;
+
+  select * into v_prof from public.profiles where id = v_wd.provider_id;
+  select wst.target_doc_digits
+    into v_target_doc
+    from private.withdrawal_settlement_targets wst
+   where wst.withdrawal_id = p_withdrawal_id;
+
+  if coalesce(v_target_doc, '') = '' and coalesce(btrim(p_fallback_key), '') <> '' then
+    v_target_doc := regexp_replace(p_fallback_key, '\D', '', 'g');
+    if v_wd.pix_key_type = 'cpf' then
+      if not public.is_valid_cpf(v_target_doc)
+         or v_prof.cpf_hash is null
+         or not private.cpf_hash_matches(v_prof.cpf_hash, v_target_doc) then
+        raise exception 'ERR_PIX_SAME_HOLDER_MISMATCH' using errcode = '42501';
+      end if;
+    elsif v_wd.pix_key_type = 'cnpj' then
+      select regexp_replace(coalesce(pp.mei_cnpj, ''), '\D', '', 'g')
+        into v_mei_cnpj
+        from public.provider_profiles pp
+       where pp.user_id = v_wd.provider_id;
+      if not public.validate_cnpj_mod11(v_target_doc)
+         or v_mei_cnpj is null
+         or v_mei_cnpj <> v_target_doc then
+        raise exception 'ERR_PIX_SAME_HOLDER_MISMATCH' using errcode = '42501';
+      end if;
+    else
+      raise exception 'ERR_PIX_SAME_HOLDER_REQUIRED' using errcode = '42501';
+    end if;
+
+    insert into private.withdrawal_settlement_targets (withdrawal_id, target_doc_digits, key_type)
+    values (p_withdrawal_id, v_target_doc, v_wd.pix_key_type)
+    on conflict (withdrawal_id) do update
+      set target_doc_digits = excluded.target_doc_digits,
+          key_type = excluded.key_type;
+  end if;
+
+  v_has_disp := coalesce(v_prof.has_open_dispute, false) or exists (
+    select 1 from public.jobs j where j.provider_id = v_wd.provider_id and j.status = 'disputed'
+  );
+
+  return jsonb_build_object(
+    'id', v_wd.id,
+    'provider_id', v_wd.provider_id,
+    'amount', v_wd.amount,
+    'status', v_wd.status,
+    'pix_key_type', v_wd.pix_key_type,
+    'target_doc_digits', v_target_doc,
+    'asaas_transfer_id', v_wd.asaas_transfer_id,
+    'has_open_dispute', v_has_disp
+  );
+end $$;
+
+revoke all on function public.service_get_withdrawal_dispatch_context(uuid, text) from public, anon, authenticated;
+grant execute on function public.service_get_withdrawal_dispatch_context(uuid, text) to service_role;
 
 -- Estende `ceo_edge_authorize_asaas_webhook_transfer` para aprovar em < 50ms tanto retiradas soberanas do CEO
 -- quanto saques D+N de prestadores (`external_reference = 'WD:' || withdrawal_id`) na Conta Mestre SLU!

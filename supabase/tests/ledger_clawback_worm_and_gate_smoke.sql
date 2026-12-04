@@ -14,8 +14,10 @@ declare
   c_prod        uuid := 'dddd0000-0000-4000-8000-000000000004';
   j1            uuid;
   j_duress      uuid;
+  j_sos         uuid;
   v_med_id      uuid;
   v_rework_id   uuid;
+  v_wd_id       uuid;
   v_pin         text;
   v_rev_pin     text;
   v_res_txt     text;
@@ -23,6 +25,8 @@ declare
   v_held        numeric;
   v_blocked     boolean;
   v_hash_v2     text;
+  v_ctx         jsonb;
+  v_guard       jsonb;
 begin
   perform set_config('desperrengue.allow_zero_slate_purge', 'authorized_ceo_reset', true);
   delete from public.escrow_maturation_entries;
@@ -222,6 +226,106 @@ begin
   end;
   if not v_blocked then
     raise exception 'SMOKE_FAIL: pay_job_mock deve lançar 42501 quando pix_sandbox <> true.';
+  end if;
+
+  -- 7. Testa `submit_client_kyc` em runtime (sem função fantasma) + `request_emergency_from_wallet` SOS aberto
+  perform set_config('request.jwt.claims', json_build_object('sub', c_prod, 'role', 'authenticated')::text, true);
+  perform public.submit_client_kyc(
+    '11144477735',
+    'Lucas Ferreira',
+    'LUCAS FERREIRA DE ALMEIDA',
+    '35999990000',
+    'CNH',
+    '***1234',
+    date '1992-04-15',
+    'DETRAN-MG',
+    c_prod::text || '/front.jpg',
+    c_prod::text || '/back.jpg',
+    c_prod::text || '/selfie.jpg',
+    1024,
+    65535,
+    32768,
+    96.5,
+    'face_hash_lucas_prod_01',
+    97.0,
+    145.0,
+    2.1,
+    0.9100,
+    '["BLINK","TURN_LEFT"]'::jsonb,
+    'Rua Minas Gerais, 100',
+    'Poços de Caldas - MG',
+    -21.7878,
+    -46.5614
+  );
+
+  update public.profiles set approval_email_confirmed = true where id = c_prod;
+  v_ctx := public.create_topup(25000, 'idem_smoke_cprod_001');
+  perform public.service_bind_asaas_topup_charge(
+    (v_ctx ->> 'id')::uuid,
+    'pay_asaas_smoke_001',
+    '00020126580014br.gov.bcb.pix0136asaas-smoke',
+    null,
+    'https://asaas.com/i/smoke001'
+  );
+  perform public.confirm_topup(v_ctx ->> 'txid', 25000, 'pay_asaas_smoke_001');
+
+  insert into public.jobs (
+    client_id, category, title, description, urgency, budget_estimate, status, payment_status
+  ) values (
+    c_prod, 'Elétrica', 'Disjuntor desarmando', 'SOS aberto sem prestador prévio', 'emergency', 120.00, 'open', 'pending'
+  ) returning id into j_sos;
+
+  perform public.request_emergency_from_wallet(j_sos);
+  if not exists (select 1 from public.job_invites ji where ji.job_id = j_sos and ji.provider_id = p_rescuer) then
+    raise exception 'SMOKE_FAIL: request_emergency_from_wallet deveria convidar prestador elegível via category_matches.';
+  end if;
+
+  -- 8. Testa `request_withdrawal` em produção + cofre privado `withdrawal_settlement_targets` + `asaas-webhook-guard`
+  update public.profiles set has_open_dispute = false where id = p1;
+  update public.jobs set status = 'completed' where provider_id = p1 and status = 'disputed';
+  perform set_config('request.jwt.claims', json_build_object('sub', p1, 'role', 'authenticated')::text, true);
+
+  v_blocked := false;
+  begin
+    perform public.request_withdrawal(20.00, 'random', 'chave-aleatoria-terceiro', true);
+  exception when others then
+    v_blocked := position('ERR_PIX_SAME_HOLDER_REQUIRED' in sqlerrm) > 0;
+  end;
+  if not v_blocked then
+    raise exception 'SMOKE_FAIL: request_withdrawal em produção deve rejeitar chave aleatória.';
+  end if;
+
+  v_blocked := false;
+  begin
+    perform public.request_withdrawal(20.00, 'cnpj', '11.222.333/0001-81', true);
+  exception when others then
+    v_blocked := position('ERR_PIX_SAME_HOLDER_MISMATCH' in sqlerrm) > 0;
+  end;
+  if not v_blocked then
+    raise exception 'SMOKE_FAIL: request_withdrawal deve rejeitar CNPJ quando o prestador não possui MEI vinculado.';
+  end if;
+
+  v_wd_id := public.request_withdrawal(50.00, 'cpf', '529.982.247-25', true);
+  v_ctx := public.service_get_withdrawal_dispatch_context(v_wd_id);
+  if (v_ctx ->> 'target_doc_digits') <> '52998224725' then
+    raise exception 'SMOKE_FAIL: service_get_withdrawal_dispatch_context não retornou o CPF titular (%).', v_ctx;
+  end if;
+
+  -- Verifica aprovação < 50ms pelo guardião outbound Asaas (liberando o job sob coação do teste #4)
+  update public.jobs set escrow_status = 'RELEASED_TO_MATURATION' where id = j_duress;
+  update public.escrow_maturation_entries set maturation_status = 'MATURING' where job_id = j_duress;
+  update private.ceo_treasury_config set duress_mode_status = 'NORMAL', duress_triggered_at = null where singleton_id = true;
+  v_guard := public.ceo_edge_authorize_asaas_webhook_transfer(
+    'evt_wd_smoke_001',
+    'TRANSFER_VALIDATION',
+    'trf_smoke_001',
+    5000,
+    '52998224725',
+    'WD:' || v_wd_id::text,
+    repeat('a', 64)
+  );
+  if (v_guard ->> 'status') <> 'APPROVED' then
+    raise exception 'SMOKE_FAIL: ceo_edge_authorize_asaas_webhook_transfer deveria aprovar saque legítimo D+N (%).', v_guard;
   end if;
 end $$;
 

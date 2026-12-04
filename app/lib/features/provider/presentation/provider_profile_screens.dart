@@ -226,14 +226,12 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
         visitFee: parseBrl(_visit.text) ?? 30,
         radiusKm: _radius.round(),
       );
-      if (cleanMeiDigits.isNotEmpty || _certifications.isNotEmpty) {
-        try {
-          await _providers.saveMarcoZeroCredentials(
-            meiCnpjRaw: cleanMeiDigits,
-            certifications: _certifications,
-          );
-        } catch (_) {}
-      }
+      try {
+        await _providers.saveMarcoZeroCredentials(
+          meiCnpjRaw: cleanMeiDigits,
+          certifications: _certifications,
+        );
+      } catch (_) {}
       AppSession.instance.refreshProfile();
       _saveTimer?.cancel();
       if (_draftKey != null) await DraftStore.clear(_draftKey!);

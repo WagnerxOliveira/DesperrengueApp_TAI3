@@ -2,25 +2,36 @@
 //
 // Worker autenticado para execução via `pg_cron` (a cada 30 min / 1h):
 //   1. Autentica chamadas exclusivamente via `x-webhook-secret` / `Authorization: Bearer`
-//      em tempo constante (`WEBHOOK_SECRET`, `KYC_WEBHOOK_SECRET` ou `SUPABASE_SERVICE_ROLE_KEY`).
-//   2. Seleciona comprovantes fiscais em `public.job_fiscal_documents`:
-//      - Fase 1: `sefaz_status = 'PENDING_SEFAZ'` (chaves de 44 dígitos recém-submetidas);
+//      em tempo constante (`WEBHOOK_SECRET`, `SEFAZ_AUDITOR_SECRET`, `KYC_WEBHOOK_SECRET`,
+//      `SUPABASE_KYC_WEBHOOK_SECRET` ou `SUPABASE_SERVICE_ROLE_KEY`).
+//   2. Seleciona comprovantes fiscais eletrônicos em `public.job_fiscal_documents`:
+//      - Fase 1: `verification_status = 'PENDING_SEFAZ'` com `access_key_44` preenchida;
 //      - Fase 2 (Anti-Estorno de Balcão): notas com `created_at <= now() - interval '26 hours'`
 //        e `clawback_triggered = false`, verificando se houve cancelamento extemporâneo na SEFAZ
 //        após o prazo regulamentar de 24h da NF-e.
-//   3. Quando uma nota retorna cancelada/denegada/inexistente na consulta SEFAZ/SERPRO,
-//      invoca `public.audit_sefaz_phase2_cancellation_and_clawback` debitando atomicamente
-//      o Clawback de 15% do prestador infrator e gravando prova WORM.
+//   3. Invoca `public.audit_sefaz_phase2_cancellation_and_clawback(p_document_id, p_sefaz_status_recheck)`
+//      passando o código numérico `cStat` (`100` autorizada, `101` cancelada, `110` denegada,
+//      `217` inexistente, `999` chave inválida Mod-11), debitando atomicamente o Clawback de 15%
+//      do prestador infrator e gravando prova WORM.
 
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") ?? "").trim();
 const SERVICE_ROLE_KEY = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
-const SEFAZ_CONSULTA_URL = (Deno.env.get("SEFAZ_CONSULTA_NFE_URL") ?? "").trim();
-const SEFAZ_BEARER_TOKEN = (Deno.env.get("SEFAZ_SERPRO_BEARER_TOKEN") ?? "").trim();
+const SEFAZ_CONSULTA_URL = (
+  Deno.env.get("SEFAZ_CONSULTA_NFE_URL") ??
+  Deno.env.get("SEFAZ_API_URL") ??
+  ""
+).trim();
+const SEFAZ_BEARER_TOKEN = (
+  Deno.env.get("SEFAZ_SERPRO_BEARER_TOKEN") ??
+  Deno.env.get("SEFAZ_API_TOKEN") ??
+  ""
+).trim();
 
 const CONFIGURED_SECRETS = [
   Deno.env.get("WEBHOOK_SECRET") ?? "",
+  Deno.env.get("SEFAZ_AUDITOR_SECRET") ?? "",
   Deno.env.get("KYC_WEBHOOK_SECRET") ?? "",
   Deno.env.get("SUPABASE_KYC_WEBHOOK_SECRET") ?? "",
 ].map((s) => s.trim()).filter((s) => s.length > 0);
@@ -68,13 +79,18 @@ export function validateNfeKey44Mod11(rawKey: string | null | undefined): boolea
   return Number(digits[43]) === dv;
 }
 
-type SefazVerdict = "AUTHORIZED" | "CANCELLED" | "DENIED" | "NOT_FOUND" | "UNAVAILABLE";
+type SefazVerdict =
+  | { kind: "AUTHORIZED"; cStat: 100 }
+  | { kind: "CANCELLED"; cStat: 101 }
+  | { kind: "DENIED"; cStat: 110 }
+  | { kind: "NOT_FOUND"; cStat: 217 }
+  | { kind: "UNAVAILABLE"; cStat: 0 };
 
 function mapSefazCodeToVerdict(cStatRaw: unknown, situacaoRaw: unknown): SefazVerdict {
   const cStat = String(cStatRaw ?? "").trim();
   const sit = String(situacaoRaw ?? "").trim().toUpperCase();
   if (cStat === "100" || cStat === "150" || sit === "AUTORIZADA" || sit === "AUTHORIZED") {
-    return "AUTHORIZED";
+    return { kind: "AUTHORIZED", cStat: 100 };
   }
   if (
     cStat === "101" ||
@@ -83,7 +99,7 @@ function mapSefazCodeToVerdict(cStatRaw: unknown, situacaoRaw: unknown): SefazVe
     sit === "CANCELADA" ||
     sit === "CANCELLED"
   ) {
-    return "CANCELLED";
+    return { kind: "CANCELLED", cStat: 101 };
   }
   if (
     cStat === "110" ||
@@ -92,17 +108,17 @@ function mapSefazCodeToVerdict(cStatRaw: unknown, situacaoRaw: unknown): SefazVe
     sit === "DENEGADA" ||
     sit === "DENIED"
   ) {
-    return "DENIED";
+    return { kind: "DENIED", cStat: 110 };
   }
   if (cStat === "217" || sit === "INEXISTENTE" || sit === "NOT_FOUND") {
-    return "NOT_FOUND";
+    return { kind: "NOT_FOUND", cStat: 217 };
   }
-  return "UNAVAILABLE";
+  return { kind: "UNAVAILABLE", cStat: 0 };
 }
 
 async function queryExternalSefazStatus(accessKey44: string): Promise<SefazVerdict> {
   if (!SEFAZ_CONSULTA_URL || !SEFAZ_BEARER_TOKEN) {
-    return "UNAVAILABLE";
+    return { kind: "UNAVAILABLE", cStat: 0 };
   }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), HTTP_TIMEOUT_MS);
@@ -116,8 +132,8 @@ async function queryExternalSefazStatus(accessKey44: string): Promise<SefazVerdi
       },
       signal: controller.signal,
     });
-    if (resp.status === 404) return "NOT_FOUND";
-    if (!resp.ok) return "UNAVAILABLE";
+    if (resp.status === 404) return { kind: "NOT_FOUND", cStat: 217 };
+    if (!resp.ok) return { kind: "UNAVAILABLE", cStat: 0 };
     const data = await resp.json().catch(() => ({})) as Record<string, unknown>;
     const prot = (data.protNFe && typeof data.protNFe === "object"
       ? (data.protNFe as Record<string, unknown>).infProt
@@ -127,7 +143,7 @@ async function queryExternalSefazStatus(accessKey44: string): Promise<SefazVerdi
       data.situacao ?? data.status,
     );
   } catch {
-    return "UNAVAILABLE";
+    return { kind: "UNAVAILABLE", cStat: 0 };
   } finally {
     clearTimeout(timer);
   }
@@ -136,8 +152,9 @@ async function queryExternalSefazStatus(accessKey44: string): Promise<SefazVerdi
 interface FiscalDocRow {
   id: string;
   job_id: string;
+  fiscal_document_mode: string;
   access_key_44: string | null;
-  sefaz_status: string;
+  verification_status: string;
   clawback_triggered: boolean;
   created_at: string;
 }
@@ -166,27 +183,35 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const body = await req.json().catch(() => ({}));
-  const batchLimit = Math.min(100, Math.max(1, Number(body?.limit ?? 40)));
+  const rawLimit = Number(body?.limit ?? body?.batch_limit ?? 40);
+  const batchLimit = Math.min(100, Math.max(1, Number.isFinite(rawLimit) ? rawLimit : 40));
   const threshold26hIso = new Date(Date.now() - 26 * 3_600_000).toISOString();
 
   const { data: pendingPhase1, error: err1 } = await supabaseAdmin
     .from("job_fiscal_documents")
-    .select("id, job_id, access_key_44, sefaz_status, clawback_triggered, created_at")
-    .eq("sefaz_status", "PENDING_SEFAZ")
+    .select(
+      "id, job_id, fiscal_document_mode, access_key_44, verification_status, clawback_triggered, created_at",
+    )
+    .eq("verification_status", "PENDING_SEFAZ")
     .eq("clawback_triggered", false)
+    .not("access_key_44", "is", null)
     .order("created_at", { ascending: true })
     .limit(batchLimit);
 
   const { data: duePhase2, error: err2 } = await supabaseAdmin
     .from("job_fiscal_documents")
-    .select("id, job_id, access_key_44, sefaz_status, clawback_triggered, created_at")
-    .in("sefaz_status", ["AUTHORIZED", "PENDING_SEFAZ"])
+    .select(
+      "id, job_id, fiscal_document_mode, access_key_44, verification_status, clawback_triggered, created_at",
+    )
+    .in("verification_status", ["VERIFIED_SEFAZ", "PENDING_SEFAZ"])
     .eq("clawback_triggered", false)
+    .not("access_key_44", "is", null)
     .lte("created_at", threshold26hIso)
     .order("created_at", { ascending: true })
     .limit(batchLimit);
 
   if (err1 || err2) {
+    console.error("[sefaz-nfe-auditor] query error", err1?.code ?? err2?.code);
     return json({ error: "Falha ao consultar fila de auditoria fiscal." }, 500);
   }
 
@@ -207,7 +232,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         "audit_sefaz_phase2_cancellation_and_clawback",
         {
           p_document_id: doc.id,
-          p_latest_sefaz_status: "INVALID_KEY_MOD11",
+          p_sefaz_status_recheck: 999,
         },
       );
       if (!cbErr) clawbackCount++;
@@ -215,24 +240,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     const verdict = await queryExternalSefazStatus(keyClean);
-    if (verdict === "UNAVAILABLE") {
+    if (verdict.kind === "UNAVAILABLE") {
       deferredCount++;
       continue;
     }
 
-    if (verdict === "AUTHORIZED") {
-      const isOlderThan26h = Date.parse(doc.created_at) <= Date.now() - 26 * 3_600_000;
-      await supabaseAdmin.rpc("audit_sefaz_phase2_cancellation_and_clawback", {
-        p_document_id: doc.id,
-        p_latest_sefaz_status: "AUTHORIZED",
-      });
-      if (!isOlderThan26h && doc.sefaz_status === "PENDING_SEFAZ") {
-        await supabaseAdmin
-            .from("job_fiscal_documents")
-            .update({ sefaz_status: "AUTHORIZED" })
-            .eq("id", doc.id);
-      }
-      authorizedCount++;
+    if (verdict.kind === "AUTHORIZED") {
+      const { error: okErr } = await supabaseAdmin.rpc(
+        "audit_sefaz_phase2_cancellation_and_clawback",
+        {
+          p_document_id: doc.id,
+          p_sefaz_status_recheck: 100,
+        },
+      );
+      if (!okErr) authorizedCount++;
       continue;
     }
 
@@ -240,7 +261,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       "audit_sefaz_phase2_cancellation_and_clawback",
       {
         p_document_id: doc.id,
-        p_latest_sefaz_status: verdict,
+        p_sefaz_status_recheck: verdict.cStat,
       },
     );
     if (!clawErr) {

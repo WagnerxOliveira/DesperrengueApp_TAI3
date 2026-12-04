@@ -1,9 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/wallet_models.dart';
 import '../utils/resilient_stream.dart';
+
+const bool _kPixSandboxGateway = bool.hasEnvironment('PIX_SANDBOX')
+    ? bool.fromEnvironment('PIX_SANDBOX')
+    : kDebugMode;
 
 /// Carteira do cliente: saldo, extrato e recarga Pix. Única camada que conhece as
 /// tabelas/RPCs financeiras. O servidor é a autoridade (o app nunca escreve saldo).
@@ -51,9 +56,42 @@ class WalletService {
       );
 
   /// Gera a cobrança Pix. A [idempotencyKey] faz o duplo clique devolver o MESMO Pix.
+  /// Em produção (`!PIX_SANDBOX`), solicita QR Code dinâmico na Conta Mestre SLU Asaas
+  /// (`asaas-pix-bridge`), com fallback resiliente quando o gateway ainda não estiver habilitado.
   Future<PixTopup> createTopup(int amountCents, String idempotencyKey) async {
-    final r = await _client.rpc('create_topup', params: {'p_amount_cents': amountCents, 'p_idempotency_key': idempotencyKey});
-    return PixTopup.fromMap(Map<String, dynamic>.from(r as Map));
+    final r = await _client.rpc(
+      'create_topup',
+      params: {'p_amount_cents': amountCents, 'p_idempotency_key': idempotencyKey},
+    );
+    final baseTopup = PixTopup.fromMap(Map<String, dynamic>.from(r as Map));
+    if (_kPixSandboxGateway) return baseTopup;
+
+    try {
+      final res = await _client.functions.invoke(
+        'asaas-pix-bridge',
+        body: <String, dynamic>{
+          'action': 'create_pix_charge',
+          'topup_id': baseTopup.id,
+        },
+      );
+      final data = res.data;
+      if (data is Map && data['topup'] is Map) {
+        return PixTopup.fromMap(Map<String, dynamic>.from(data['topup'] as Map));
+      }
+      if (data is Map && data['brcode'] is String && (data['brcode'] as String).trim().isNotEmpty) {
+        return PixTopup(
+          id: baseTopup.id,
+          amountCents: baseTopup.amountCents,
+          txid: baseTopup.txid,
+          brcode: (data['brcode'] as String).trim(),
+          status: baseTopup.status,
+          expiresAt: baseTopup.expiresAt,
+        );
+      }
+    } catch (_) {
+      // Fallback resiliente caso `ASAAS_PRODUCTION_API_KEY` ainda não esteja provisionada
+    }
+    return baseTopup;
   }
 
   /// Status do Pix em tempo real (a confirmação do banco/webhook chega por aqui).

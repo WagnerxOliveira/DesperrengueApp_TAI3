@@ -322,19 +322,35 @@ class ProviderService {
     return total;
   }
 
-  /// Saque Pix (MVP simulado). O servidor revalida saldo, titularidade e chave.
+  /// Saque Pix com trava de titularidade CPF/CNPJ no servidor e disparo na Conta Mestre SLU Asaas.
   Future<void> requestWithdrawal({
     required double amount,
     required PixKeyType keyType,
     required String key,
     required bool ownerConfirmed,
-  }) =>
-      _client.rpc('request_withdrawal', params: {
-        'p_amount': amount,
-        'p_key_type': keyType.wire,
-        'p_key': key.trim(),
-        'p_owner_confirmed': ownerConfirmed,
-      });
+  }) async {
+    final res = await _client.rpc('request_withdrawal', params: {
+      'p_amount': amount,
+      'p_key_type': keyType.wire,
+      'p_key': key.trim(),
+      'p_owner_confirmed': ownerConfirmed,
+    });
+    final wdId = res?.toString().trim() ?? '';
+    if (wdId.isNotEmpty && (keyType == PixKeyType.cpf || keyType == PixKeyType.cnpj)) {
+      try {
+        await _client.functions.invoke(
+          'asaas-pix-bridge',
+          body: <String, dynamic>{
+            'action': 'dispatch_provider_withdrawal',
+            'withdrawal_id': wdId,
+          },
+        );
+      } catch (_) {
+        // Permanece em `withdrawals.status = 'pending'` (produção) para conciliação por worker
+        // ou `'simulated_paid'` em modo sandbox/offline.
+      }
+    }
+  }
 
   /// Pendências para excluir a conta do [scope] ('client' | 'provider' | 'all').
   Future<DeletionStatus> deletionStatus({DeletionScope scope = DeletionScope.all}) async {

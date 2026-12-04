@@ -14,7 +14,7 @@
 //  4. Jamais registra CPF ou segredos sem máscara LGPD nos logs.
 
 import { timingSafeEqual } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const WEBHOOK_SECRET = (
   Deno.env.get("SUPABASE_KYC_WEBHOOK_SECRET") ??
@@ -25,7 +25,8 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_SKEW_SECONDS = 300;
 
-let cachedAdminClient: ReturnType<typeof createClient> | null = null;
+// deno-lint-ignore no-explicit-any
+let cachedAdminClient: SupabaseClient<any, "public", any> | null = null;
 function getAdminClient() {
   if (!cachedAdminClient) {
     cachedAdminClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {

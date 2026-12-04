@@ -3,15 +3,16 @@
 // Ponte de Liquidação PIX Real sobre Conta Mestre única da SLU no Asaas (`/v3/payments` + `/v3/transfers`):
 //   1. `action = "create_pix_charge"` (JWT do cliente): emite cobrança PIX dinâmica em `/v3/payments`,
 //      obtém `payload` (Copia e Cola) + `encodedImage` (QR Code) em `/v3/payments/{id}/pixQrCode` e
-//      vincula atomicamente em `public.pix_topups` via `service_bind_asaas_topup_charge`.
+//      vincula atomicamente em `public.pix_topups` (`client_id`) via `service_bind_asaas_topup_charge`.
 //   2. Webhook Inbound Asaas (`asaas-access-token` validado em tempo constante): processa de forma
 //      idempotente `PAYMENT_RECEIVED` / `PAYMENT_CONFIRMED` invocando `public.confirm_topup`, e
 //      `TRANSFER_DONE` / `TRANSFER_FAILED` / `TRANSFER_CANCELLED` invocando
 //      `public.service_finalize_withdrawal_transfer`.
-//   3. `action = "dispatch_provider_withdrawal"` (JWT do prestador ou worker autenticado): valida
-//      titularidade estrita CPF (11 dígitos) ou CNPJ MEI (14 dígitos), ausência de disputas abertas
-//      e dispara `/v3/transfers` com `externalReference = "WD:<withdrawal_id>"` — autorizado de
-//      forma síncrona em < 50ms por `asaas-webhook-guard`.
+//   3. `action = "dispatch_provider_withdrawal"` (JWT do prestador ou worker autenticado): recupera
+//      via `service_get_withdrawal_dispatch_context` o documento destino CPF (11 dígitos) ou CNPJ MEI
+//      (14 dígitos) validado no cofre privado `private.withdrawal_settlement_targets`, confere ausência
+//      de disputas abertas e dispara `/v3/transfers` com `externalReference = "WD:<withdrawal_id>"` —
+//      autorizado de forma síncrona em < 50ms por `asaas-webhook-guard`.
 
 import { createClient } from "@supabase/supabase-js";
 
@@ -170,34 +171,39 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const incomingAsaasToken = (req.headers.get("asaas-access-token") ?? "").trim();
-  const incomingPixSecret = (req.headers.get("x-webhook-secret") ?? "").trim();
+  const incomingWebhookSecret = (req.headers.get("x-webhook-secret") ?? "").trim();
+
+  const bodyRaw = await req.json().catch(() => null);
+  if (!bodyRaw || typeof bodyRaw !== "object" || Array.isArray(bodyRaw)) {
+    return json({ error: "JSON inválido." }, 400);
+  }
+  const body = bodyRaw as Record<string, unknown>;
+  const action = typeof body.action === "string" ? body.action.trim() : "";
+  const eventType = typeof body.event === "string" ? body.event.trim().toUpperCase() : "";
 
   // ===========================================================================
   // 1. MODO WEBHOOK INBOUND ASAAS (Confirmação Idempotente de Cobrança / Saque)
+  //    Roteado apenas quando vier `asaas-access-token` ou payload de evento
+  //    de gateway sem `action` (impedindo colisão com workers internos que
+  //    usam `x-webhook-secret: WEBHOOK_SECRET` + `action`).
   // ===========================================================================
-  if (incomingAsaasToken || (incomingPixSecret && PIX_WEBHOOK_SECRET)) {
+  if (Boolean(incomingAsaasToken) || (Boolean(eventType) && !action)) {
     const validAsaas = ASAAS_WEBHOOK_TOKEN.length >= 32 &&
+      Boolean(incomingAsaasToken) &&
       (!ASAAS_PROD_KEY || !safeEqual(ASAAS_WEBHOOK_TOKEN, ASAAS_PROD_KEY)) &&
       (!ASAAS_SANDBOX_KEY || !safeEqual(ASAAS_WEBHOOK_TOKEN, ASAAS_SANDBOX_KEY)) &&
       safeEqual(incomingAsaasToken, ASAAS_WEBHOOK_TOKEN);
     const validPixSecret = PIX_WEBHOOK_SECRET.length >= 16 &&
-      Boolean(incomingPixSecret) &&
-      safeEqual(incomingPixSecret, PIX_WEBHOOK_SECRET);
+      Boolean(incomingWebhookSecret) &&
+      safeEqual(incomingWebhookSecret, PIX_WEBHOOK_SECRET);
 
     if (!validAsaas && !validPixSecret) {
       return json({ error: "Credencial de webhook inválida." }, 401);
     }
 
-    const payload = await req.json().catch(() => null);
-    if (!payload || typeof payload !== "object") {
-      return json({ error: "JSON inválido." }, 400);
-    }
-
-    const eventType = String(payload.event ?? "").trim().toUpperCase();
-
     if (eventType === "PAYMENT_RECEIVED" || eventType === "PAYMENT_CONFIRMED") {
-      const payment = (payload.payment && typeof payload.payment === "object"
-        ? payload.payment
+      const payment = (body.payment && typeof body.payment === "object"
+        ? body.payment
         : {}) as Record<string, unknown>;
       const paymentId = String(payment.id ?? "").trim();
       const rawValue = Number(payment.value ?? 0);
@@ -236,8 +242,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       eventType === "TRANSFER_FAILED" ||
       eventType === "TRANSFER_CANCELLED"
     ) {
-      const transfer = (payload.transfer && typeof payload.transfer === "object"
-        ? payload.transfer
+      const transfer = (body.transfer && typeof body.transfer === "object"
+        ? body.transfer
         : {}) as Record<string, unknown>;
       const extRef = String(transfer.externalReference ?? "").trim();
       const transferId = String(transfer.id ?? "").trim();
@@ -283,8 +289,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const bearer = authHeader.toLowerCase().startsWith("bearer ")
     ? authHeader.slice(7).trim()
     : "";
-  const isInternalWorker = (Boolean(INTERNAL_WEBHOOK_SECRET && incomingPixSecret) &&
-      safeEqual(incomingPixSecret, INTERNAL_WEBHOOK_SECRET)) ||
+  const isInternalWorker = (Boolean(INTERNAL_WEBHOOK_SECRET && incomingWebhookSecret) &&
+      safeEqual(incomingWebhookSecret, INTERNAL_WEBHOOK_SECRET)) ||
+    (Boolean(INTERNAL_WEBHOOK_SECRET && bearer) &&
+      safeEqual(bearer, INTERNAL_WEBHOOK_SECRET)) ||
     (Boolean(SERVICE_ROLE_KEY && bearer) && safeEqual(bearer, SERVICE_ROLE_KEY));
 
   let callerUserId: string | null = null;
@@ -298,13 +306,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     callerUserId = authRes.user.id;
     callerEmail = authRes.user.email ?? undefined;
   }
-
-  const body = await req.json().catch(() => null);
-  if (!body || typeof body !== "object") {
-    return json({ error: "Payload JSON inválido." }, 400);
-  }
-
-  const action = String(body.action ?? "").trim();
 
   if (action === "create_pix_charge") {
     if (!callerUserId) {
@@ -324,9 +325,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const { data: topup, error: topupErr } = await supabaseAdmin
       .from("pix_topups")
-      .select("id, user_id, amount_cents, txid, status, asaas_payment_id, brcode, qr_code_base64")
+      .select(
+        "id, client_id, amount_cents, txid, status, asaas_payment_id, brcode, qr_code_base64",
+      )
       .eq("id", topupId)
-      .eq("user_id", callerUserId)
+      .eq("client_id", callerUserId)
       .maybeSingle();
 
     if (topupErr || !topup) {
@@ -419,7 +422,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
         qr_code_base64: encodedImage,
       });
     } catch (err) {
-      console.error("[asaas-pix-bridge] create_pix_charge", err instanceof Error ? err.message : "err");
+      console.error(
+        "[asaas-pix-bridge] create_pix_charge",
+        err instanceof Error ? err.message : "err",
+      );
       return json({ error: "Falha temporária na comunicação com o liquidante PIX." }, 502);
     }
   }
@@ -430,27 +436,50 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return json({ error: "Identificador de saque inválido." }, 400);
     }
 
-    const { data: wd, error: wdErr } = await supabaseAdmin
-      .from("withdrawals")
-      .select("id, provider_id, amount, status, pix_key_type, pix_key, asaas_transfer_id")
-      .eq("id", withdrawalId)
-      .maybeSingle();
+    const fallbackKeyRaw = typeof body.pix_key === "string" ? body.pix_key.trim() : null;
+    const { data: ctxRaw, error: ctxErr } = await supabaseAdmin.rpc(
+      "service_get_withdrawal_dispatch_context",
+      {
+        p_withdrawal_id: withdrawalId,
+        p_fallback_key: fallbackKeyRaw,
+      },
+    );
 
-    if (wdErr || !wd) {
-      return json({ error: "Solicitação de saque não encontrada." }, 404);
+    if (ctxErr || !ctxRaw || typeof ctxRaw !== "object") {
+      if (ctxErr?.code === "P0002") {
+        return json({ error: "Solicitação de saque não encontrada." }, 404);
+      }
+      if (ctxErr?.code === "42501" || ctxErr?.code === "P0001") {
+        return json(
+          { error: "Chave PIX ausente ou divergente da titularidade CPF/CNPJ validada." },
+          422,
+        );
+      }
+      return json({ error: "Não foi possível carregar o contexto do saque." }, 500);
     }
-    if (!isInternalWorker && wd.provider_id !== callerUserId) {
+
+    const wd = ctxRaw as Record<string, unknown>;
+    const providerId = String(wd.provider_id ?? "");
+    const wdStatus = String(wd.status ?? "");
+    const existingTransferId = typeof wd.asaas_transfer_id === "string"
+      ? wd.asaas_transfer_id.trim()
+      : "";
+
+    if (!isInternalWorker && providerId !== callerUserId) {
       return json({ error: "Acesso negado a este saque." }, 403);
     }
-    if (wd.status !== "pending") {
-      return json({ ok: true, already_processed: true, status: wd.status });
+    if (wdStatus !== "pending") {
+      return json({ ok: true, already_processed: true, status: wdStatus });
     }
-    if (wd.asaas_transfer_id) {
-      return json({ ok: true, asaas_transfer_id: wd.asaas_transfer_id, status: wd.status });
+    if (existingTransferId) {
+      return json({ ok: true, asaas_transfer_id: existingTransferId, status: wdStatus });
+    }
+    if (wd.has_open_dispute === true) {
+      return json({ error: "Repasse bloqueado por mediação em aberto (Circuit Breaker)." }, 409);
     }
 
     const keyType = String(wd.pix_key_type ?? "").toLowerCase();
-    const keyDigits = digitsOnly(String(wd.pix_key ?? ""));
+    const keyDigits = digitsOnly(String(wd.target_doc_digits ?? ""));
     const validHolderDoc =
       (keyType === "cpf" && validateCpfMod11(keyDigits)) ||
       (keyType === "cnpj" && validateCnpjMod11(keyDigits));
@@ -464,15 +493,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    const { data: prof } = await supabaseAdmin
-      .from("profiles")
-      .select("has_open_dispute")
-      .eq("id", wd.provider_id)
-      .maybeSingle();
-    if (prof?.has_open_dispute === true) {
-      return json({ error: "Repasse bloqueado por mediação em aberto (Circuit Breaker)." }, 409);
-    }
-
     const transferRes = await callAsaasApi("/transfers", {
       method: "POST",
       body: {
@@ -480,7 +500,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         operationType: "PIX",
         pixAddressKey: keyDigits,
         pixAddressKeyType: keyType === "cnpj" ? "CNPJ" : "CPF",
-        externalReference: `WD:${wd.id}`,
+        externalReference: `WD:${withdrawalId}`,
         description: "Repasse Liquido Prestador Desperrengue - Mandato Art. 653 CC",
       },
     });
@@ -495,7 +515,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const asaasStatus = String(transferRes.data.status ?? "PENDING").toUpperCase();
     if (asaasStatus === "DONE") {
       await supabaseAdmin.rpc("service_finalize_withdrawal_transfer", {
-        p_withdrawal_id: wd.id,
+        p_withdrawal_id: withdrawalId,
         p_succeeded: true,
         p_asaas_transfer_id: transferId,
       });
@@ -503,13 +523,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
       await supabaseAdmin
         .from("withdrawals")
         .update({ asaas_transfer_id: transferId })
-        .eq("id", wd.id)
+        .eq("id", withdrawalId)
         .eq("status", "pending");
     }
 
     return json({
       ok: true,
-      withdrawal_id: wd.id,
+      withdrawal_id: withdrawalId,
       asaas_transfer_id: transferId,
       transfer_status: asaasStatus,
     });

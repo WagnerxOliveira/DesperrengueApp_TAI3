@@ -1157,8 +1157,8 @@ def build_chapter_5():
             "PR-02",
             "Consulta Real de Notas Fiscais de Peças na SEFAZ (NF-e / NFC-e de 44 dígitos)",
             "<b>Código Pronto:</b> a Edge Function sefaz-nfe-auditor já audita chaves de 44 dígitos pendentes e notas > 26h invocando audit_sefaz_phase2_cancellation_and_clawback.\n"
-            "<b>Falta (Externo):</b> contratar provedor fiscal REST (Focus NFe / NFE.io / Serpro), gravar SEFAZ_API_URL + SEFAZ_API_TOKEN e agendar o cron job no Supabase Pro.",
-            "Supabase Secrets (SEFAZ_API_URL, SEFAZ_API_TOKEN) + pg_cron",
+            "<b>Falta (Externo):</b> contratar provedor fiscal REST (Focus NFe / NFE.io / Serpro), gravar SEFAZ_CONSULTA_NFE_URL + SEFAZ_SERPRO_BEARER_TOKEN e agendar o cron job no Supabase Pro.",
+            "Supabase Secrets (SEFAZ_CONSULTA_NFE_URL, SEFAZ_SERPRO_BEARER_TOKEN) + pg_cron",
         ],
         [
             "[   ]",

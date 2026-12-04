@@ -416,5 +416,32 @@ void main() {
       expect(find.text('Roberto Alves'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    test('Guardas estáticas AppSec Zero-PII, categoria SQL de mediação, ponte Asaas e Tink ProGuard', () {
+      final ocrShared = File('lib/core/services/document_real_ocr_engine.dart').readAsStringSync();
+      final ocrMobile = File('lib/core/services/document_real_ocr_engine_mobile.dart').readAsStringSync();
+      final ocrLiveness = File('lib/core/services/document_ocr_and_liveness_service.dart').readAsStringSync();
+      final combinedOcr = '$ocrShared\n$ocrMobile\n$ocrLiveness';
+
+      expect(RegExp(r'119[\s.,;:]*787[\s.,;:]*236').hasMatch(combinedOcr), isFalse);
+      expect(RegExp(r'075[\s.,;:]*640[\s.,;:]*277').hasMatch(combinedOcr), isFalse);
+      expect(RegExp(r'03[/.\-1Il|]01[/.\-1Il|]1995').hasMatch(combinedOcr), isFalse);
+      expect(combinedOcr.contains('CLAUDIANO<<'), isFalse);
+
+      final trackingSrc = File('lib/features/client/presentation/order_tracking_screen.dart').readAsStringSync();
+      expect(trackingSrc.contains('layer.name.toUpperCase()'), isFalse);
+      expect(trackingSrc.contains("'EXECUTION_DEFECT'"), isTrue);
+
+      final walletSrc = File('lib/core/services/wallet_service.dart').readAsStringSync();
+      expect(walletSrc.contains("'asaas-pix-bridge'"), isTrue);
+      expect(walletSrc.contains("'create_pix_charge'"), isTrue);
+
+      final providerSrc = File('lib/core/services/provider_service.dart').readAsStringSync();
+      expect(providerSrc.contains("'asaas-pix-bridge'"), isTrue);
+      expect(providerSrc.contains("'dispatch_provider_withdrawal'"), isTrue);
+
+      final proguardSrc = File('android/app/proguard-rules.pro').readAsStringSync();
+      expect(proguardSrc.contains('com.google.crypto.tink.**'), isTrue);
+    });
   });
 }

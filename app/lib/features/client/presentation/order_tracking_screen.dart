@@ -408,18 +408,22 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                           final db = Supabase.instance.client;
                           final uid = db.auth.currentUser?.id ?? job.clientId;
                           final checkOut = dossier.checkOutAfterPhotos.lastOrNull;
+                          final claimCategory = switch (layer.name) {
+                            'layer2MediatedDispute' => 'INCOMPLETE_SERVICE',
+                            _ => 'EXECUTION_DEFECT',
+                          };
                           await db.rpc(
                             'open_warranty_mediation',
                             params: <String, dynamic>{
                               'p_job_id': job.id,
                               'p_client_id': uid,
-                              'p_claim_category': layer.name.toUpperCase(),
+                              'p_claim_category': claimCategory,
                               'p_defect_description': reason.trim().isEmpty
                                   ? 'Acionamento da Garantia de 90 dias pelo cliente.'
                                   : reason.trim(),
                               'p_defect_photo_url':
                                   checkOut?.imagePathOrUrl ?? 'evidence/${job.id}/warranty_claim.jpg',
-                              'p_defect_photo_phash': 987654321,
+                              'p_defect_photo_phash': 0x55AA55AA55AA55AA,
                               'p_defect_gps_distance_m': 0.0,
                             },
                           );
