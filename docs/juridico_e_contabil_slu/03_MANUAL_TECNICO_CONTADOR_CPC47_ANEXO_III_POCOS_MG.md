@@ -30,6 +30,10 @@ Suponha um atendimento residencial de **R\$ 300,00**, sendo **R\$ 200,00** de m�
 5. **Receita Bruta Tributável do Desperrengue (`13,5% × R$ 200,00`): R\$ 27,00**;
 6. **DAS Simples Nacional Anexo III (`6,00% × R$ 27,00`): R\$ 1,62** *(equivalente a apenas `0,54%` sobre os R\$ 300,00 movimentados — economia tributária 100% lícita de **91%** frente ao erro de tributar o GMV no Anexo V!)*.
 
+### 1.2. Regra Contábil e Fiscal de Reversão Prescricional Eventual do Fundo Garantidor (`1,5%`)
+- **Durante o ciclo fiduciário ativo:** a retenção de `1,5%` registrada no livro-razão `public.warranty_pool_ledger` permanece integralmente classificada no **Passivo Circulante / Não Circulante Fiduciário** (`2.1.05.01 — Provisão Fiduciária Garantia Técnica 90d`), lastreando reexecuções de Camada 3 (`trigger_layer3_rework`) e sendo alimentada prioritariamente por recuperações de *Clawback* dos prestadores infratores. Por não constituir ingresso definitivo da SLU (STF RE 574.706 lógica de não-definitividade patrimonial e CPC 47), **não compõe a Receita Bruta no momento da retenção**.
+- **Hipótese de reversão prescricional definitiva:** caso, após o transcurso integral do prazo decadencial consumerista (art. 26, II e § 3º, do CDC) e do prazo prescricional civil sem qualquer mediação aberta, a administração delibere formalmente em balancete a baixa de parcela prescrita/inexigível do passivo fiduciário contra o resultado operacional da SLU (`3.1.02.01 — Reversão Prescricional de Reserva Fiduciária`), **100% do montante efetivamente revertido deverá ser incluído na base de cálculo do PGDAS-D (Anexo III) e acobertado por documento fiscal na exata competência mensal da reversão contábil**, mantendo rastreabilidade integral entre Livro Diário, `warranty_pool_ledger` e PGDAS-D.
+
 ---
 
 ## 2. Dupla Blindagem no Anexo III (`6,00%`) e Proteção contra o Anexo V (`15,5%`)

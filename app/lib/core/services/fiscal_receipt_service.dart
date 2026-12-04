@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/utils/nfe_access_key.dart';
+import '../utils/nfe_access_key.dart';
 import 'forensic_photo_service.dart';
 
 /// Estado HONESTO do registro de uma nota de material.
@@ -94,6 +94,25 @@ class FiscalReceiptService {
         'p_receipt_photo_phash': photoPhash,
       };
 
+  /// Persiste aprovação ou contestação do cliente em `job_fiscal_documents` (`review_material_fiscal_document`).
+  static Future<Map<String, dynamic>> reviewByClient({
+    required String documentId,
+    required bool approved,
+    String? reason,
+    SupabaseClient? client,
+  }) async {
+    final db = client ?? Supabase.instance.client;
+    final res = await db.rpc(
+      'review_material_fiscal_document',
+      params: <String, dynamic>{
+        'p_document_id': documentId,
+        'p_approved': approved,
+        if (reason != null && reason.trim().isNotEmpty) 'p_reason': reason.trim(),
+      },
+    );
+    return res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{'ok': true};
+  }
+
   Future<FiscalReceiptOutcome> register({
     required String jobId,
     required String providerId,
@@ -133,15 +152,10 @@ class FiscalReceiptService {
         amount: amount,
         photoPhash: photoPhash,
       ));
-      // Contrato v2.11.1: o servidor devolve recorded=true e verification_status='PENDING_SEFAZ'.
-      // (Versões antigas devolviam verified=true.) Sem nenhum dos dois, a nota NÃO foi gravada.
-      // (Versões antigas devolviam erified:true.) Sem nenhum dos dois, a nota NÃO foi gravada.
       if (res['recorded'] != true && res['verified'] != true) {
         return FiscalReceiptOutcome(FiscalReceiptState.rejected, 'O servidor não aceitou esta nota. Confira os dados e tente de novo.', photoPath: path);
       }
       final id = res['document_id']?.toString();
-      // Só "validada" quando o servidor afirmar a confirmação na SEFAZ. Hoje ele só confere a
-      // chave e registra para conferência posterior ⇒ "em verificação".
       final sefazConfirmed = res['sefaz_confirmed'] == true || res['sefaz_verified'] == true || res['verification_status'] == 'VERIFIED_SEFAZ';
       return FiscalReceiptOutcome(
         sefazConfirmed ? FiscalReceiptState.validated : FiscalReceiptState.underReview,

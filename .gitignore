@@ -4,14 +4,27 @@
 !.env.example
 *.pem
 *.key
+*.pfx
+*.p12
+*.jks
+*.keystore
 secrets.env
 
-# Sistema / editores
+# Sistema / editores / caches Python
 .DS_Store
 Thumbs.db
 desktop.ini
 .idea/
 *.iml
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Worktrees locais, estúdio de vídeo e capturas pesadas
+.worktrees/
+/video_studio/
+/app/test/video_capture/
+docs/apresentacao/video/*.mp4
 
 # Resíduos de build antigos (o app agora vive em app/)
 /build/

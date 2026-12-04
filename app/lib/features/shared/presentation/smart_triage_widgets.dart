@@ -29,8 +29,9 @@ class StructuredClientBriefView extends StatelessWidget {
       return Text(description, style: AppType.body.copyWith(color: tk.text));
     }
 
-    final hasCritical = brief.safetyRisk == 'critical';
-    final hasAttention = brief.safetyRisk == 'attention';
+    final showRiskBadges = !compactMode;
+    final hasCritical = showRiskBadges && brief.safetyRisk == 'critical';
+    final hasAttention = showRiskBadges && brief.safetyRisk == 'attention';
 
     return Column(
       key: const ValueKey('structured-client-brief-view'),
@@ -52,7 +53,7 @@ class StructuredClientBriefView extends StatelessWidget {
                 ),
                 const SizedBox(width: AppSpace.s4 + 2),
                 Text(
-                  'Relato estruturado',
+                  compactMode ? 'Resumo do pedido' : 'Relato estruturado',
                   style: AppType.bodySm.copyWith(
                     color: compactMode ? tk.accentInk : tk.providerAccentInk,
                     fontWeight: FontWeight.w700,
@@ -83,7 +84,7 @@ class StructuredClientBriefView extends StatelessWidget {
           const SizedBox(height: AppSpace.s8),
           _BriefRow(
             icon: Icons.checklist_rtl_rounded,
-            label: 'Serviço solicitado',
+            label: compactMode ? 'O que precisa ser feito' : 'Serviço solicitado',
             value: brief.serviceScope!,
           ),
         ],
@@ -91,7 +92,7 @@ class StructuredClientBriefView extends StatelessWidget {
           const SizedBox(height: AppSpace.s8),
           _BriefRow(
             icon: Icons.home_repair_service_outlined,
-            label: 'Local e equipamento',
+            label: compactMode ? 'Onde fica / Qual item' : 'Local e equipamento',
             value: brief.locationAndEquipment!,
           ),
         ],
@@ -99,7 +100,7 @@ class StructuredClientBriefView extends StatelessWidget {
           const SizedBox(height: AppSpace.s8),
           _BriefRow(
             icon: Icons.image_search_rounded,
-            label: 'Identificado nas imagens',
+            label: compactMode ? 'Detalhes na foto' : 'Identificado nas imagens',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -133,7 +134,7 @@ class StructuredClientBriefView extends StatelessWidget {
           const SizedBox(height: AppSpace.s8),
           _BriefRow(
             icon: Icons.fact_check_outlined,
-            label: 'Sintomas relatados',
+            label: compactMode ? 'O que está acontecendo' : 'Sintomas relatados',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -167,7 +168,7 @@ class StructuredClientBriefView extends StatelessWidget {
           const SizedBox(height: AppSpace.s8),
           _BriefRow(
             icon: Icons.history_rounded,
-            label: 'Quando começou / gatilho',
+            label: compactMode ? 'Desde quando' : 'Quando começou / gatilho',
             value: brief.timelineAndContext!,
           ),
         ],
@@ -175,7 +176,7 @@ class StructuredClientBriefView extends StatelessWidget {
           const SizedBox(height: AppSpace.s8),
           _BriefRow(
             icon: Icons.build_circle_outlined,
-            label: 'Já feito / observações',
+            label: compactMode ? 'Observações' : 'Já feito / observações',
             value: brief.clientActionsOrNotes!,
           ),
         ],
@@ -183,7 +184,7 @@ class StructuredClientBriefView extends StatelessWidget {
           const SizedBox(height: AppSpace.s8),
           _BriefRow(
             icon: Icons.schedule_rounded,
-            label: 'Urgência / disponibilidade',
+            label: compactMode ? 'Urgência ou melhor horário' : 'Urgência / disponibilidade',
             value: brief.urgencyAndAvailability!,
           ),
         ],

@@ -1,14 +1,14 @@
-# Engenharia de Release, Empacotamento Android/iOS e Publicação na Google Play Store — Desperrengue (`v2.8.1`)
+# Engenharia de Release, Empacotamento Android/iOS e Publicação na Google Play Store — Desperrengue (`v2.41.0`)
 
 > **Classificação Epistemológica:** Tratado de Engenharia de *Release*, Geometria de Ícones Adaptativos, Otimização de Binários AOT e Conformidade Regulatória de Lojas de Aplicativos  
-> **Padrões de Referência:** Google Play Console Policy · Android Adaptive Icons Specification (`API 26+`) · Apple Human Interface Guidelines · LGPD (Lei nº 13.709/2018, Art. 11)  
+> **Padrões de Referência:** Google Play Console Policy · Android Adaptive Icons Specification (`API 26+` / `compileSdk 36`) · Apple Human Interface Guidelines · LGPD (Lei nº 13.709/2018, Arts. 11 e 18)  
 > **Implementação Auditada:** [`app/pubspec.yaml`](../app/pubspec.yaml) · [`app/web/manifest.json`](../app/web/manifest.json) · [`app/assets/icons/app_icon_raw.png`](../app/assets/icons/app_icon_raw.png)
 
 ---
 
 ## 1. Pipeline de Compilação AOT, Assinatura Criptográfica e Distribuição
 
-O ciclo de geração de binários de produção do **Desperrengue** é totalmente automatizado via GitHub Actions (`.github/workflows/`) e reproduzível localmente, gerando tanto o pacote **Android App Bundle (`.aab`)** para a Google Play Store quanto o instalador universal **APK (`.apk`)** e o pacote **Web PWA** com *cache-busting* determinístico.
+O ciclo de geração de binários de produção do **Desperrengue** é totalmente automatizado via GitHub Actions (`.github/workflows/`) e reproduzível localmente, gerando tanto o pacote **Android App Bundle (`.aab`)** para a Google Play Store quanto o instalador universal **APK Público Ofuscado (`.apk`)**, mantendo o binário administrativo **Desperrengue CEO** isolado como artefato privado autenticado (`DIV-13`), além do pacote **Web PWA** com *cache-busting* determinístico.
 
 ```mermaid
 flowchart LR
@@ -16,11 +16,11 @@ flowchart LR
     classDef gate fill:#064E3B,stroke:#10B981,stroke-width:2px,color:#ECFDF5;
     classDef out fill:#31102F,stroke:#F43F5E,stroke-width:2px,color:#FFF1F2;
 
-    A["Código-Fonte (main)<br/>Versão Semântica: 2.8.1+49"]:::src --> B["Quality Gate Obrigatório<br/>flutter analyze + 529 Testes Dart<br/>+ 17 Testes PDF + Link Checker"]:::gate
-    B --> C["Compilação AOT & Tree-Shaking<br/>R8 / ProGuard + Obfuscation"]:::gate
+    A["Código-Fonte (main)<br/>Versão Semântica: 2.41.0+239921600"]:::src --> B["Quality Gate Obrigatório<br/>Postgres 17 + Deno Check (14 Fns)<br/>+ Flutter Analyze/Tests + Pytest (68)"]:::gate
+    B --> C["Compilação AOT & Tree-Shaking<br/>R8 / ProGuard + Dart Obfuscation"]:::gate
     C --> D1["Android App Bundle (.aab)<br/>Google Play Console"]:::out
-    C --> D2["APK Universal Assinado (.apk)<br/>GitHub Releases (Homologação)"]:::out
-    C --> D3["Build Web PWA (480px Shell)<br/>GitHub Pages + Service Worker"]:::out
+    C --> D2["APK Público Assinado (.apk)<br/>GitHub Releases (Sem APK CEO)"]:::out
+    C --> D3["Build Web PWA (WCAG 1.4.4)<br/>GitHub Pages + Service Worker"]:::out
 ```
 
 ---
@@ -58,31 +58,36 @@ A publicação de aplicativos que operam custódia financeira e verificação de
 
 | Categoria de Dado Sensível | Coletado / Processado | Compartilhado com Terceiros? | Finalidade Legal e Arquitetura de Proteção (LGPD) |
 | :--- | :--- | :---: | :--- |
-| **Biometria Facial (Prova de Vida e Face Match)** | **Processamento Efêmero *On-Device*** | **Não ($0\%$)** | A malha facial (EAR, Yaw, $YCbCr$) e o descritor 128-D são computados localmente na memória RAM do aparelho via `Isolate.run` para prevenção à fraude (LGPD, Art. 11, II, *g*). Nenhum dado biométrico é vendido ou enviado a *bureaus* externos. |
-| **Documento Oficial (CNH / CIN / RG) e CPF** | **Sim (Criptografado)** | **Operador Cloud de OCR (Sem Retenção)** | O OCR primário ocorre localmente *on-device* (Google ML Kit / Tesseract WASM); em caso de *fallback* assistido via `kyc-argon-vision-gate` (Google Gemini Vision API), a imagem é transmitida sem metadados EXIF/GPS para extração efêmera. O CPF é anonimizado via hash `SHA-256` e as imagens de auditoria são retidas no bucket privado `kyc-documents` sob RLS restritivo. |
-| **Áudio e Fotos do Pedido (Copiloto IA Multimodal)** | **Sim (Higienizado)** | **Operadores de IA (Sem Treinamento)** | Fotos do problema são redimensionadas ($\le 1024\text{ px}$) e têm 100% dos metadados EXIF/GPS removidos no aparelho antes do envio à Edge Function `voice-triage-structurer` (cascata Google Gemini / Groq / OpenAI / OpenRouter com `data_collection: "deny"` e revisão gramatical via LanguageTool com CPF/e-mail/telefone mascarados). |
-| **Localização Geográfica Precisa (`GPS`)** | **Sim (Em Uso)** | **Não ($0\%$)** | Utilizada exclusivamente para despacho geoespacial $O(\log N + K)$ de prestadores próximos e validação de *check-in* no imóvel, protegida pela Trava Temporal de Privacidade (`HMAC-SHA256`). |
-| **Fotos de Evidência de Serviço (`Before/After`)** | **Sim** | **Não ($0\%$)** | Vinculadas ao laudo de conclusão, ao `dHash` de 64 bits de auditoria de garantia e ao Passaporte Oficial do Imóvel (`ABNT NBR 5674`). |
-| **Exclusão de Conta e Dados pelo Titular** | **Autoatendimento *In-App*** | — | O usuário dispõe de botão dedicado em *Perfil -> Excluir Conta* que aciona a RPC `delete_own_account_scoped`, expurgando dados pessoais em conformidade com o Art. 18 da LGPD. |
+| **Documento Oficial (CNH / CIN / RG), Selfie de Prova de Vida e CPF (`KYC`)** | **Sim (Upload Cifrado TLS 1.3 + AES-256 em Repouso)** | **Operador Cloud de OCR (Sem Retenção / Sem Treino)** | A prova de vida ativa (EAR, Yaw, $YCbCr$) e o OCR primário ocorrem *on-device* (`Isolate.run`), seguidos de upload cifrado das imagens higienizadas (sem EXIF/GPS) do documento oficial (frente/verso) e da selfie de prova de vida ao bucket privado `kyc-documents` sob RLS estrito (acesso exclusivo da conta titular e auditoria antifraude). Quando acionado o portão assistido `kyc-argon-vision-gate` (Google Gemini Vision API paga), os bytes trafegam sem retenção para treino. O CPF é indexado no banco via `HMAC-SHA256` com *pepper* secreto no Supabase Vault (`private.compute_cpf_hash`). |
+| **Áudio e Fotos do Pedido (Copiloto IA Multimodal)** | **Sim (Higienizado e Sem Uso para Treino de IA)** | **Operadores de IA (Zero Treinamento)** | Fotos do problema ($\le 1024\text{ px}$, EXIF/GPS 100% expurgados via `sanitizeForUpload`) e áudio de voz (limite rígido de $180\text{ s}$ em `PlatformAudioCaptureEngine`) são processados pela Edge Function `voice-triage-structurer` sob política contratual de **zero uso para treinamento de modelos** (`data_collection: "deny"` / Tier pago API) e revisão gramatical com CPF/e-mail/telefone mascarados. |
+| **Localização Geográfica Precisa (`GPS`)** | **Sim (Apenas em Uso / Foreground)** | **Não ($0\%$)** | Utilizada exclusivamente para despacho geoespacial $O(\log N + K)$ de prestadores próximos e validação forense de *check-in*/*check-out* ($\le 150\text{ m}$, bloqueio anti-Mock GPS), protegida pela Trava Temporal de Privacidade (`HMAC-SHA256`). |
+| **Fotos de Evidência de Serviço (`Before/After`) e Notas Fiscais** | **Sim (Câmera Ao Vivo + `dHash` 64-bit)** | **Consulta Pública SEFAZ (Apenas Chave 44 Dígitos)** | Capturadas obrigatoriamente pela câmera física (`ImageSource.camera`), higienizadas sem EXIF bruto e vinculadas ao `dHash` perceptual ($\text{Hamming} \ge 5$), ao Passaporte Oficial do Imóvel (`ABNT NBR 5674`) e à auditoria de chave NF-e (`sefaz-nfe-auditor`). |
+| **Exclusão de Conta, Bucket KYC e Dados pelo Titular (In-App + URL Web Pública)** | **Autoatendimento *In-App* e Web (`Art. 18 LGPD`)** | — | O titular dispõe de exclusão imediata dentro do app (*Perfil -> Excluir Conta*) **e** via URL pública obrigatória da Google Play / App Store (`https://desperrengue.com.br/excluir-conta` integrada à Edge Function `excluir-conta` e RPC `purge_account`), com emissão opcional do Dossiê PDF de Despedida e expurgo integral de credenciais e objetos em `kyc-documents` (preservando apenas lançamentos fiscais/WORM anonimizados pelo prazo legal do CTN Art. 173). |
 
 ---
 
 ## 4. Comandos de Compilação de Produção (*Release Build*)
 
-### 4.1. Geração do Android App Bundle (`.aab`) para Google Play Store
+### 4.1. Geração do Android App Bundle (`.aab`) Público para Google Play Store
 ```bash
 cd app
 flutter build appbundle --release \
+  --dart-define=APP_VARIANT=public \
+  --dart-define=PIX_SANDBOX=false \
   --obfuscate \
   --split-debug-info=build/app/outputs/symbols \
   --dart-define=SUPABASE_URL=https://seu-projeto.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=sua-chave-anon-jwt
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_sua_chave
 ```
 
-### 4.2. Geração do APK Universal (`.apk`) para Homologação Direta
+### 4.2. Geração do APK Universal Público (`.apk`) para Homologação Direta
 ```bash
 cd app
 flutter build apk --release \
+  --dart-define=APP_VARIANT=public \
+  --dart-define=PIX_SANDBOX=false \
+  --obfuscate \
+  --split-debug-info=build/public-symbols \
   --dart-define=SUPABASE_URL=https://seu-projeto.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=sua-chave-anon-jwt
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_sua_chave
 ```

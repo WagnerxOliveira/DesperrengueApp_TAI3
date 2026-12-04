@@ -121,14 +121,24 @@ class PixKeyValidator {
     String rawKey, {
     required String? verifiedCpfHash,
   }) {
-    if (verifiedCpfHash == null || verifiedCpfHash.trim().isEmpty) {
-      return true;
-    }
     if (type != PixKeyType.cpf) {
       return true;
     }
+    final trimmed = verifiedCpfHash?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return true;
+    }
+    if (!isValidCpf(rawKey)) {
+      return false;
+    }
+    // Hashes `hmac_v2:` usam pepper secreto exclusivo do Vault no PostgreSQL
+    // (`private.compute_cpf_hash`): o cliente valida Módulo 11 e delega a comparação
+    // criptográfica em tempo constante à RPC `request_withdrawal`.
+    if (trimmed.toLowerCase().startsWith('hmac_v2:')) {
+      return true;
+    }
     final keyHash = DocumentOcrAndLivenessService.computeCpfHash(rawKey);
-    return keyHash == verifiedCpfHash.trim();
+    return keyHash == trimmed;
   }
 
   static bool isValidCpf(String raw) {

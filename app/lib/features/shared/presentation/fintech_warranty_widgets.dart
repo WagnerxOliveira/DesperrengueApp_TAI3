@@ -191,7 +191,7 @@ class SmartSplitTransparencyCard extends StatelessWidget {
                                   ),
                                   Text(
                                     '${item.storeName} • ${item.fiscalReceiptNumber}',
-                                    style: AppType.caption.copyWith(color: tk.textMuted),
+                                    style: AppType.bodySm.copyWith(color: tk.textMuted),
                                   ),
                                 ],
                               ),
@@ -291,7 +291,7 @@ class _WalletMiniBox extends StatelessWidget {
           Text(
             title,
             maxLines: 2,
-            style: AppType.caption.copyWith(
+            style: AppType.bodySm.copyWith(
               fontWeight: FontWeight.w700,
               color: tk.textMuted,
             ),
@@ -306,7 +306,7 @@ class _WalletMiniBox extends StatelessWidget {
           Text(
             subtitle,
             maxLines: 2,
-            style: AppType.caption.copyWith(
+            style: AppType.bodySm.copyWith(
               fontWeight: FontWeight.w600,
               color: accentInk,
             ),
@@ -627,12 +627,20 @@ class WarrantyThreeLayerResolutionSheet extends StatefulWidget {
     super.key,
     required this.orderId,
     this.embeddedInSheet = false,
+    this.onPersistServerMediation,
   });
 
   final String orderId;
   final bool embeddedInSheet;
+  final Future<void> Function(WarrantyResolutionLayer layer, String reason)?
+      onPersistServerMediation;
 
-  static Future<void> show(BuildContext context, {required String orderId}) {
+  static Future<void> show(
+    BuildContext context, {
+    required String orderId,
+    Future<void> Function(WarrantyResolutionLayer layer, String reason)?
+        onPersistServerMediation,
+  }) {
     return AppSheet.show<void>(
       context,
       title: 'Garantia Blindada em 3 Camadas',
@@ -640,6 +648,7 @@ class WarrantyThreeLayerResolutionSheet extends StatefulWidget {
       builder: (_) => WarrantyThreeLayerResolutionSheet(
         orderId: orderId,
         embeddedInSheet: true,
+        onPersistServerMediation: onPersistServerMediation,
       ),
     );
   }
@@ -661,7 +670,7 @@ class _WarrantyThreeLayerResolutionSheetState
     super.dispose();
   }
 
-  void _triggerLayer(WarrantyResolutionLayer layer) {
+  Future<void> _triggerLayer(WarrantyResolutionLayer layer) async {
     FintechLedgerStore.instance.triggerWarrantyLayer(
       orderId: widget.orderId,
       layer: layer,
@@ -670,7 +679,12 @@ class _WarrantyThreeLayerResolutionSheetState
           ? 12.0
           : 72.0,
     );
-    setState(() {});
+    if (mounted) setState(() {});
+    if (widget.onPersistServerMediation != null) {
+      try {
+        await widget.onPersistServerMediation!(layer, _reasonCtrl.text);
+      } catch (_) {}
+    }
   }
 
   @override

@@ -9,6 +9,7 @@ import 'package:desperrengue_app/core/services/scheduling_service.dart';
 import 'package:desperrengue_app/core/ui/app_theme.dart';
 import 'package:desperrengue_app/core/utils/geo.dart';
 import 'package:desperrengue_app/features/shared/presentation/scheduled_service_screen.dart';
+import 'package:desperrengue_app/features/shared/presentation/smart_triage_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -459,6 +460,18 @@ void main() {
       expect(find.textContaining('Como o início é protegido'), findsOneWidget);
       expect(find.textContaining('Valor retido em custódia: R\$ 150,00'), findsOneWidget);
       expect(find.text('Chat com o profissional'), findsOneWidget);
+      expect(find.byType(SmartTriageCard), findsNothing);
+      expect(find.byType(EmergencyContainmentBanner), findsNothing);
+    });
+
+    testWidgets('lado profissional continua exibindo ProviderTriageBriefCard sem regressão', (t) async {
+      t.view.physicalSize = const Size(1080, 6000);
+      t.view.devicePixelRatio = 2.75;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(wrap(ScheduledServiceScreen(job: jobAt(DateTime.now().add(const Duration(days: 2))), asProvider: true, deps: deps(FakeBackend(dest: dest)))));
+      await pumpLoaded(t);
+      expect(find.byType(ProviderTriageBriefCard), findsOneWidget);
+      expect(find.byType(SmartTriageCard), findsNothing);
     });
 
     testWidgets('sem coordenadas: o CLIENTE geocodifica e registra com a qualidade do resultado', (t) async {

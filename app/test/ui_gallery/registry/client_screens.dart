@@ -10,7 +10,6 @@ import 'package:desperrengue_app/core/models/wallet_models.dart';
 import 'package:desperrengue_app/core/services/active_liveness_engine.dart';
 import 'package:desperrengue_app/core/services/document_frame_alignment_engine.dart';
 import 'package:desperrengue_app/core/services/document_ocr_and_liveness_service.dart';
-import 'package:desperrengue_app/core/services/speech_service.dart';
 import 'package:desperrengue_app/core/services/text_refine_service.dart';
 import 'package:desperrengue_app/core/ui/app_scaffold.dart';
 import 'package:desperrengue_app/core/ui/design_system/design_system.dart';
@@ -749,12 +748,12 @@ List<GalleryScreen> clientScreens() => <GalleryScreen>[
           ocrResult: AuditedDocumentOcrResult(
             documentType: OfficialDocumentType.cnh,
             extractedFullName: 'ANA PAULA SOUZA ALBUQUERQUE',
-            extractedCpfDigits: '11978723610',
-            extractedCpfFormatted: '119.787.236-10',
-            extractedCpfMasked: '***.787.236-**',
+            extractedCpfDigits: '52998224725',
+            extractedCpfFormatted: '529.982.247-25',
+            extractedCpfMasked: '***.982.247-**',
             cpfHash: 'hash_gallery_demo',
-            extractedDocumentNumber: '07564027706',
-            extractedDocumentNumberMasked: '***27706',
+            extractedDocumentNumber: '00123456789',
+            extractedDocumentNumberMasked: '***56789',
             extractedBirthDate: DateTime.utc(1992, 5, 18),
             extractedBirthDateFormatted: '18/05/1992',
             extractedIssuingAuthority: 'DETRAN/SP',

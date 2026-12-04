@@ -694,6 +694,9 @@ class _ClientSetupScreenState extends State<ClientSetupScreen> {
           livenessFaceEmbedding128: _livenessResult?.faceEmbedding128,
           rawOcrFrontTextOverride: widget.rawOcrFrontTextOverride,
           rawOcrBackTextOverride: widget.rawOcrBackTextOverride,
+          allowSyntheticFallback: !kReleaseMode &&
+              widget.rawOcrFrontTextOverride == null &&
+              widget.rawOcrBackTextOverride == null,
         );
       } else {
         result = await DocumentOcrAndLivenessService
@@ -706,6 +709,7 @@ class _ClientSetupScreenState extends State<ClientSetupScreen> {
           livenessFaceEmbedding128: _livenessResult?.faceEmbedding128,
           rawOcrFrontTextOverride: widget.rawOcrFrontTextOverride,
           rawOcrBackTextOverride: widget.rawOcrBackTextOverride,
+          allowSyntheticFallback: false,
         );
       }
 

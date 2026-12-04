@@ -310,18 +310,31 @@ class JobService {
     notifyJobsChanged();
   }
 
-  /// Checkout MOCK: só o método escolhido trafega (nunca dados de cartão).
+  /// Checkout: em produção usa `pay_job_from_wallet` (100% lastreado em `client_wallets`);
+  /// métodos simulados (`pix`/`credit_card`/`debit_card`) só operam quando `pix_sandbox` está ativo.
   Future<void> payJob(String jobId, String method, {DateTime? scheduledFor}) async {
-    await _client.rpc('pay_job_mock', params: {
-      'p_job_id': jobId,
-      'p_method': method,
-      'p_scheduled_for': scheduledFor?.toUtc().toIso8601String(),
-    });
+    final scheduledIso = scheduledFor?.toUtc().toIso8601String();
+    if (method == 'wallet') {
+      await _client.rpc('pay_job_from_wallet', params: {
+        'p_job_id': jobId,
+        'p_scheduled_for': scheduledIso,
+      });
+    } else {
+      await _client.rpc('pay_job_mock', params: {
+        'p_job_id': jobId,
+        'p_method': method,
+        'p_scheduled_for': scheduledIso,
+      });
+    }
     notifyJobsChanged();
   }
 
   Future<void> requestEmergency(String jobId, String method) async {
-    await _client.rpc('request_emergency_mock', params: {'p_job_id': jobId, 'p_method': method});
+    if (method == 'wallet') {
+      await _client.rpc('request_emergency_from_wallet', params: {'p_job_id': jobId});
+    } else {
+      await _client.rpc('request_emergency_mock', params: {'p_job_id': jobId, 'p_method': method});
+    }
     notifyJobsChanged();
   }
 
@@ -378,8 +391,21 @@ class JobService {
 
   /// Valida o PIN no servidor. O banco devolve 'ok', 'invalid:N' (N = tentativas
   /// restantes) ou 'locked' (e persiste a tentativa); aqui vira exceção legível.
-  Future<void> completeWithPin(String jobId, String pin) async {
-    final r = await _client.rpc('complete_job_with_pin', params: {'p_job_id': jobId, 'p_pin': pin});
+  Future<void> completeWithPin(
+    String jobId,
+    String pin, {
+    double? lat,
+    double? lng,
+    int? checkoutPhash,
+  }) async {
+    final params = <String, dynamic>{
+      'p_job_id': jobId,
+      'p_pin': pin,
+      'p_lat': ?lat,
+      'p_lng': ?lng,
+      'p_checkout_phash': ?checkoutPhash,
+    };
+    final r = await _client.rpc('complete_job_with_pin', params: params);
     final s = (r as String?) ?? '';
     if (s == 'ok') {
       notifyJobsChanged();

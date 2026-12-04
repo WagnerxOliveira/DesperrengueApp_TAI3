@@ -9,6 +9,7 @@ import 'package:desperrengue_app/core/services/smart_triage_service.dart';
 import 'package:desperrengue_app/core/services/text_refine_service.dart';
 import 'package:desperrengue_app/core/state/smart_triage_controller.dart';
 import 'package:desperrengue_app/core/ui/app_theme.dart';
+import 'package:desperrengue_app/features/client/presentation/client_job_screen.dart';
 import 'package:desperrengue_app/features/client/presentation/order_tracking_screen.dart';
 import 'package:desperrengue_app/features/client/presentation/request_wizard.dart';
 import 'package:desperrengue_app/features/shared/presentation/smart_triage_widgets.dart';
@@ -285,7 +286,7 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('RequestWizardScreen e OrderTrackingScreen exibem a Triagem IA e a Contenção de 60s', (t) async {
+    testWidgets('Usuário Cliente NÃO vê Triagem Inteligente Multimodal em RequestWizardScreen, OrderTrackingScreen nem ClientJobScreen', (t) async {
       t.view.physicalSize = const Size(480 * 2.0, 2600 * 2.0);
       t.view.devicePixelRatio = 2.0;
       addTearDown(t.view.reset);
@@ -320,13 +321,13 @@ void main() {
       );
       await t.pump();
 
-      await t.tap(find.byKey(const ValueKey('btn-smart-triage')));
-      await t.pump();
+      expect(find.byKey(const ValueKey('btn-smart-triage')), findsNothing);
+      expect(find.byType(SmartTriageTriggerBar), findsNothing);
+      expect(find.byType(SmartTriageCard), findsNothing);
+      expect(find.byType(EmergencyContainmentBanner), findsNothing);
+      expect(find.text('Triagem Inteligente Multimodal'), findsNothing);
 
-      expect(find.byKey(const ValueKey('smart-triage-card')), findsOneWidget);
-      expect(find.byKey(const ValueKey('emergency-containment-banner')), findsOneWidget);
-
-      // Verifica OrderTrackingScreen com o chamado ativo
+      // Verifica OrderTrackingScreen sem Triagem Inteligente Multimodal para o cliente
       final job = Job(
         id: 'job-triage-12345',
         clientId: 'cli-1',
@@ -352,8 +353,44 @@ void main() {
       await t.pump();
 
       expect(find.text('Acompanhe seu Pedido'), findsOneWidget);
-      expect(find.byKey(const ValueKey('emergency-containment-banner')), findsOneWidget);
-      expect(find.byKey(const ValueKey('smart-triage-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('emergency-containment-banner')), findsNothing);
+      expect(find.byKey(const ValueKey('smart-triage-card')), findsNothing);
+      expect(find.byType(EmergencyContainmentBanner), findsNothing);
+      expect(find.byType(SmartTriageCard), findsNothing);
+      expect(t.takeException(), isNull);
+
+      // Verifica EmergencyRadarScreen (ClientJobScreen modo emergência) sem EmergencyContainmentBanner
+      final emergencyWaitingJob = Job(
+        id: 'job-emergency-wait-1',
+        clientId: 'cli-1',
+        title: 'Cheiro forte de gás',
+        description: 'Sinto cheiro forte de gás na cozinha perto do fogão.',
+        category: 'Gás e Aquecedores',
+        status: JobStatus.open,
+        paymentStatus: 'escrow',
+        urgency: 'emergency',
+        visibility: 'direct',
+        createdAt: DateTime.now(),
+        agreedPrice: 150,
+      );
+
+      await t.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.resolve(UserMode.client, Brightness.light),
+            home: EmergencyRadarScreen(
+              job: emergencyWaitingJob,
+              invitesStreamOverride: Stream<List<JobInvite>>.value(const []),
+            ),
+          ),
+        ),
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(EmergencyContainmentBanner), findsNothing);
+      expect(find.byType(SmartTriageCard), findsNothing);
+      expect(find.byType(SmartTriageTriggerBar), findsNothing);
       expect(t.takeException(), isNull);
     });
   });

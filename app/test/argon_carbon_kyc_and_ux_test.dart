@@ -429,6 +429,8 @@ void main() {
         typedFullName: 'Wagner Oliveira',
         typedCpfRaw: '119.787.236-10',
         livenessFaceEmbedding128: liveness.faceEmbedding128,
+        rawOcrFrontTextOverride:
+            'REPUBLICA FEDERATIVA DO BRASIL\nCARTEIRA NACIONAL DE HABILITACAO\nNOME: WAGNER OLIVEIRA CLAUDIANO\nCPF: 119.787.236-10\nNASCIMENTO: 15/04/1992\nIDBRA<<<',
         edgeFunctionInvoker: (_) async {
           throw Exception('Simulated network timeout in Edge Function');
         },
@@ -598,6 +600,8 @@ void main() {
                   'phone': '35999887766',
                   'is_client': true,
                 }),
+                rawOcrFrontTextOverride:
+                    'REPUBLICA FEDERATIVA DO BRASIL\nCARTEIRA NACIONAL DE HABILITACAO\nNOME: WAGNER OLIVEIRA CLAUDIANO\nCPF: 119.787.236-10\nNASCIMENTO: 15/04/1992\nIDBRA<<<',
                 customCameraCapture: ({required String slot}) async {
                   if (slot == 'selfie') return selfieBytes;
                   if (slot == 'front') return frontDocBytes;

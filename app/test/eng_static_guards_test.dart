@@ -200,7 +200,11 @@ void main() {
     expect(releaseCreateMatch, isNotNull, reason: 'gh release create beta-latest deve existir no workflow');
     final releaseCmd = releaseCreateMatch!.group(0)!;
     expect(releaseCmd, contains('"\$RUNNER_TEMP/desperrengue.apk"'));
-    expect(releaseCmd, contains('"\$RUNNER_TEMP/desperrengue-founder-ceo.apk"'));
+    // DIV-13: o binário soberano desperrengue-founder-ceo.apk jamais é exposto no GitHub Release público;
+    // permanece exclusivamente como artefato autenticado de workflow (actions/upload-artifact).
+    expect(releaseCmd, isNot(contains('desperrengue-founder-ceo.apk')));
+    expect(workflow, contains('actions/upload-artifact@v5'));
+    expect(workflow, contains('name: desperrengue-founder-ceo-apk'));
   });
 
   test('isolamento do ícone e splash exclusivos Desperrengue CEO (src/founder/res vs src/main/res)', () {

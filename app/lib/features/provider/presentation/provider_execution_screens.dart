@@ -9,6 +9,8 @@ import '../../../core/models/achievements.dart';
 import '../../../core/models/fintech_warranty_models.dart' show ForensicStage;
 import '../../../core/models/marketplace_models.dart';
 import '../../../core/security/geo_privacy_policy_engine.dart' show ProviderLocationView;
+import '../../../core/security/perceptual_hash_guard.dart';
+import '../../../core/services/forensic_photo_service.dart';
 import '../../../core/services/job_service.dart';
 import '../../../core/services/provider_service.dart';
 import '../../../core/services/social_service.dart';
@@ -17,12 +19,10 @@ import '../../../core/state/provider_portfolio_controller.dart';
 import '../../../core/state/smart_triage_controller.dart';
 import '../../../core/ui/app_scaffold.dart';
 import '../../../core/ui/design_system/design_system.dart';
-import '../../../core/ui/image_picking.dart';
 import '../../../core/ui/media_widgets.dart';
 import '../../../core/ui/widgets.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/structured_voice_brief.dart';
-import '../../../services/forensic_photo_service.dart';
 import '../../shared/presentation/achievement_widgets.dart';
 import '../../shared/presentation/chat_screen.dart';
 import '../../shared/presentation/fintech_warranty_widgets.dart';
@@ -423,17 +423,27 @@ class WarrantyIntroScreen extends StatelessWidget {
 // ====================================================== evidências (3, 4 e 5)
 
 class EvidenceChecklistScreen extends StatefulWidget {
-  const EvidenceChecklistScreen({super.key, required this.job});
+  const EvidenceChecklistScreen({
+    super.key,
+    required this.job,
+    @visibleForTesting this.cameraOverride,
+    @visibleForTesting this.jobServiceOverride,
+  });
 
   final Job job;
+  final ForensicCamera? cameraOverride;
+  final JobService? jobServiceOverride;
 
   @override
   State<EvidenceChecklistScreen> createState() => _EvidenceChecklistScreenState();
 }
 
 class _EvidenceChecklistScreenState extends State<EvidenceChecklistScreen> {
-  final _jobs = JobService();
+  late final JobService _jobs = widget.jobServiceOverride ?? JobService();
   Map<String, Map<String, dynamic>> _items = {};
+  final Map<String, int> _slotPhashes = <String, int>{};
+  double? _lastCaptureLat;
+  double? _lastCaptureLng;
   String? _busySlot;
   bool _loading = true;
 
@@ -481,15 +491,72 @@ class _EvidenceChecklistScreenState extends State<EvidenceChecklistScreen> {
     }
   }
 
+  /// ENG-07.3: Exige captura ao vivo via câmera (`ImageSource.camera`), calcula hash perceptual
+  /// de 64 bits (`dHash >= 5` contra outras fotos) e registra geolocalização real sem Fake GPS.
   Future<void> _capture(String slot, String label, String hint) async {
-    final img = await pickImage(context);
-    if (img == null || !mounted) return;
     setState(() => _busySlot = slot);
     try {
-      await _jobs.addEvidence(jobId: widget.job.id, slot: slot, bytes: img.bytes, ext: img.ext);
+      final CapturedForensicPhoto photo = widget.cameraOverride != null
+          ? await widget.cameraOverride!()
+          : await PerceptualHashGuard.captureStrictlyFromCamera();
+      if (!mounted) return;
+      if (photo.isMockLocationDetected) {
+        AppSnackbar.show(
+          context,
+          'Desative a localização simulada do aparelho para registrar a foto do serviço.',
+          kind: AppSnackKind.error,
+        );
+        return;
+      }
+      for (final entry in _slotPhashes.entries) {
+        if (entry.key == slot) continue;
+        if (PerceptualHashGuard.isDuplicateEvidence(
+          entry.value,
+          photo.perceptualHash64,
+        )) {
+          AppSnackbar.show(
+            context,
+            'Esta foto é muito parecida com outra foto já anexada. Fotografe um novo ângulo real.',
+            kind: AppSnackKind.error,
+          );
+          return;
+        }
+      }
+
+      await _jobs.addEvidence(
+        jobId: widget.job.id,
+        slot: slot,
+        bytes: photo.bytes,
+        ext: 'jpg',
+      );
+      _slotPhashes[slot] = photo.perceptualHash64;
+      _lastCaptureLat = photo.latitude;
+      _lastCaptureLng = photo.longitude;
+
+      final forensicPath = forensicEvidencePath(widget.job.id, photo.perceptualHash64);
+      FintechLedgerStore.instance.addCheckOutPhoto(
+        orderId: widget.job.id,
+        imagePathOrUrl: forensicPath,
+        captionOrTechnicalNote: '$label ($slot) registrada via câmera com GPS.',
+        latitude: photo.latitude,
+        longitude: photo.longitude,
+        isGpsVerifiedAtAddress: true,
+      );
+      try {
+        await SupabaseForensicRegistrar().register(
+          jobId: widget.job.id,
+          stage: ForensicStage.afterCheckOut,
+          phash: photo.perceptualHash64,
+          storagePath: forensicPath,
+        );
+      } catch (_) {}
+
       await _load();
     } catch (e) {
-      if (mounted) AppSnackbar.show(context, friendlyError(e), kind: AppSnackKind.error);
+      final msg = e.toString();
+      if (!msg.contains('cancelada') && mounted) {
+        AppSnackbar.show(context, friendlyError(e), kind: AppSnackKind.error);
+      }
     } finally {
       if (mounted) setState(() => _busySlot = null);
     }
@@ -551,7 +618,16 @@ class _EvidenceChecklistScreenState extends State<EvidenceChecklistScreen> {
       }
     }
     if (!mounted) return;
-    await Navigator.of(context).push(AppRoute(builder: (_) => ReleasePaymentScreen(job: widget.job)));
+    await Navigator.of(context).push(
+      AppRoute(
+        builder: (_) => ReleasePaymentScreen(
+          job: widget.job,
+          checkoutLat: _lastCaptureLat,
+          checkoutLng: _lastCaptureLng,
+          checkoutPhash: _slotPhashes['overview'] ?? _slotPhashes.values.firstOrNull,
+        ),
+      ),
+    );
   }
 
   Future<void> _remove(String slot) async {
@@ -559,6 +635,7 @@ class _EvidenceChecklistScreenState extends State<EvidenceChecklistScreen> {
     if (id == null) return;
     try {
       await _jobs.removeEvidence(id);
+      _slotPhashes.remove(slot);
       await _load();
     } catch (e) {
       if (mounted) AppSnackbar.show(context, friendlyError(e), kind: AppSnackKind.error);
@@ -784,9 +861,18 @@ class _SlotCard extends StatelessWidget {
 // ==================================================== liberar pagamento (PIN, 7)
 
 class ReleasePaymentScreen extends StatefulWidget {
-  const ReleasePaymentScreen({super.key, required this.job});
+  const ReleasePaymentScreen({
+    super.key,
+    required this.job,
+    this.checkoutLat,
+    this.checkoutLng,
+    this.checkoutPhash,
+  });
 
   final Job job;
+  final double? checkoutLat;
+  final double? checkoutLng;
+  final int? checkoutPhash;
 
   @override
   State<ReleasePaymentScreen> createState() => _ReleasePaymentScreenState();
@@ -826,7 +912,13 @@ class _ReleasePaymentScreenState extends State<ReleasePaymentScreen> {
   Future<void> _submit() async {
     setState(() => _busy = true);
     try {
-      await _jobs.completeWithPin(widget.job.id, _pin);
+      await _jobs.completeWithPin(
+        widget.job.id,
+        _pin,
+        lat: widget.checkoutLat,
+        lng: widget.checkoutLng,
+        checkoutPhash: widget.checkoutPhash,
+      );
       // Registra imediatamente a conclusão via PIN do cliente no Meu Portfólio (#1)
       // e no Histórico Permanente de Serviços Prestados.
       ProviderPortfolioStore.instance.completeJobWithPin(

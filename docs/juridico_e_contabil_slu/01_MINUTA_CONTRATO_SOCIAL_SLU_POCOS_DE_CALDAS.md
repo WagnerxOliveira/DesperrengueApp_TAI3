@@ -32,7 +32,7 @@ Documentos correlatos neste pacote:
 
 Pelo presente instrumento particular de constituição:
 
-**WAGNER OLIVEIRA**, brasileiro, [estado civil], [regime de bens, se casado], [profissão], nascido em [DD/MM/AAAA], natural de [Cidade/UF], inscrito no CPF sob o nº **[CPF_DO_SOCIO_UNICO]**, portador da Cédula de Identidade RG nº [NUMERO_RG] — [ORGAO_EXPEDIDOR/UF], residente e domiciliado na [LOGRADOURO, NÚMERO, COMPLEMENTO, BAIRRO], CEP [377XX-XXX], no Município de **Poços de Caldas**, Estado de **Minas Gerais**, endereço eletrônico `wagneroliveira2395@gmail.com`;
+**WAGNER OLIVEIRA CLAUDIANO**, brasileiro, [estado civil], [regime de bens, se casado], [profissão], nascido em [DD/MM/AAAA], natural de [Cidade/UF], inscrito no CPF sob o nº **[CPF_DO_SOCIO_UNICO]**, portador da Cédula de Identidade RG nº [NUMERO_RG] — [ORGAO_EXPEDIDOR/UF], residente e domiciliado na [LOGRADOURO, NÚMERO, COMPLEMENTO, BAIRRO], CEP [377XX-XXX], no Município de **Poços de Caldas**, Estado de **Minas Gerais**, endereço eletrônico `wagneroliveira2395@gmail.com`;
 
 Resolve constituir uma **Sociedade Empresária Limitada Unipessoal**, nos termos do art. 1.052, §§ 1º e 2º, e arts. 1.053 a 1.087 da Lei nº 10.406, de 10 de janeiro de 2002 (Código Civil Brasileiro), bem como da Lei Complementar nº 123, de 14 de dezembro de 2006, mediante as cláusulas e condições seguintes:
 
@@ -48,17 +48,17 @@ Resolve constituir uma **Sociedade Empresária Limitada Unipessoal**, nos termos
 **3.1.** O prazo de duração da sociedade é **indeterminado**, iniciando suas atividades na data do arquivamento deste ato constitutivo perante a Junta Comercial do Estado de Minas Gerais (**JUCEMG**).
 
 ### CLÁUSULA QUARTA — DO CAPITAL SOCIAL E DA LIMITAÇÃO DE RESPONSABILIDADE
-**4.1.** O capital social é de **R\$ 2.000,00 (dois mil reais)**, dividido em **2.000 (duas mil) quotas** no valor nominal de **R\$ 1,00 (um real)** cada uma, totalmente subscritas e integralizadas neste ato, em moeda corrente nacional, pelo sócio único **WAGNER OLIVEIRA**:
+**4.1.** O capital social é de **R\$ 2.000,00 (dois mil reais)**, dividido em **2.000 (duas mil) quotas** no valor nominal de **R\$ 1,00 (um real)** cada uma, totalmente subscritas e integralizadas neste ato, em moeda corrente nacional, pelo sócio único **WAGNER OLIVEIRA CLAUDIANO**:
 
 | Sócio Único | Quotas | Valor Nominal Total | Participação |
 | :--- | :---: | :---: | :---: |
-| **WAGNER OLIVEIRA** | `2.000` | `R$ 2.000,00` | `100,00%` |
+| **WAGNER OLIVEIRA CLAUDIANO** | `2.000` | `R$ 2.000,00` | `100,00%` |
 | **TOTAL** | **`2.000`** | **`R$ 2.000,00`** | **`100,00%`** |
 
 **4.2.** Nos exatos termos do art. 1.052, *caput* e § 1º, combinado com o art. 49-A do Código Civil Brasileiro, a responsabilidade do sócio único é **estritamente restrita ao valor de suas quotas**, estando o capital social integralmente realizado, não respondendo o patrimônio particular do sócio único pelas dívidas, obrigações sociais ou operacionais da sociedade.
 
 ### CLÁUSULA QUINTA — DA ADMINISTRAÇÃO ISOLADA E DO PRÓ-LABORE
-**5.1.** A administração da sociedade caberá isoladamente ao sócio único **WAGNER OLIVEIRA**, acima qualificado, com os poderes e atribuições de **Administrador**, autorizado o uso do nome empresarial de forma individual, vedado, no entanto, o seu emprego em atividades estranhas ao interesse social ou para assumir obrigações, fianças, avais ou endossos de mero favor em benefício de terceiros.
+**5.1.** A administração da sociedade caberá isoladamente ao sócio único **WAGNER OLIVEIRA CLAUDIANO**, acima qualificado, com os poderes e atribuições de **Administrador**, autorizado o uso do nome empresarial de forma individual, vedado, no entanto, o seu emprego em atividades estranhas ao interesse social ou para assumir obrigações, fianças, avais ou endossos de mero favor em benefício de terceiros.
 **5.2.** O Administrador poderá perceber retirada mensal a título de **pró-labore**, fixada de acordo com a conveniência financeira e o planejamento tributário legal da sociedade, observados os limites e encargos previdenciários vigentes.
 
 ### CLÁUSULA SEXTA — DO EXERCÍCIO SOCIAL, ESCRITURAÇÃO CONTÁBIL E DISTRIBUIÇÃO DE LUCROS
@@ -82,6 +82,6 @@ E, por estar assim justo e constituído, assina eletronicamente o presente instr
 Poços de Caldas / MG, [DIA] de [MÊS] de [ANO].
 
 ___________________________________________________
-**WAGNER OLIVEIRA**
+**WAGNER OLIVEIRA CLAUDIANO**
 Sócio Único e Administrador
 CPF: [CPF_DO_SOCIO_UNICO]

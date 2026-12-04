@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 from contextlib import asynccontextmanager
+import hmac
 import inspect
 import json
 import logging
@@ -13,6 +14,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 import uuid
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
 import httpx
 from pydantic import BaseModel, Field
 
@@ -124,7 +126,7 @@ except ImportError:  # pragma: no cover - standalone fallback prior to branch me
         def __init__(
             self,
             api_key: Optional[str] = None,
-            model_id: str = "gemini-4-argon-high",
+            model_id: str = "gemini-2.5-flash",
             **_: Any,
         ) -> None:
             self.api_key = api_key or ""
@@ -381,6 +383,32 @@ def create_kyc_app(
     fastapi_app.state.fraud_orchestrator = orchestrator
     fastapi_app.state.webhook_http = None
     fastapi_app.state.webhook_dispatcher = webhook_dispatcher
+
+    @fastapi_app.middleware("http")
+    async def enforce_internal_service_key_middleware(request: Request, call_next: Any):
+        path = request.url.path or ""
+        expected_key = (cfg.internal_service_key or "").strip()
+        if path.startswith("/v1/") and (expected_key or cfg.is_production):
+            if not expected_key:
+                return JSONResponse(
+                    status_code=503,
+                    content={"detail": "Serviço interno indisponível: chave de serviço ausente."},
+                )
+            provided_key = (request.headers.get("X-Internal-Service-Key") or "").strip()
+            if not provided_key:
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Header X-Internal-Service-Key obrigatório."},
+                )
+            if not hmac.compare_digest(
+                provided_key.encode("utf-8"),
+                expected_key.encode("utf-8"),
+            ):
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "Credencial X-Internal-Service-Key inválida."},
+                )
+        return await call_next(request)
 
     @fastapi_app.get("/healthz")
     async def healthz() -> Dict[str, Any]:

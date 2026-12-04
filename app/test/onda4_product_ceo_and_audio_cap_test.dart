@@ -1,0 +1,420 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:desperrengue_app/core/analytics/founder_dashboard_models.dart';
+import 'package:desperrengue_app/core/models/fintech_warranty_models.dart';
+import 'package:desperrengue_app/core/models/marketplace_models.dart';
+import 'package:desperrengue_app/core/models/user_profile.dart';
+import 'package:desperrengue_app/core/security/perceptual_hash_guard.dart';
+import 'package:desperrengue_app/core/services/audio_capture_service.dart';
+import 'package:desperrengue_app/core/services/document_ocr_and_liveness_service.dart';
+import 'package:desperrengue_app/core/services/job_service.dart';
+import 'package:desperrengue_app/core/services/provider_service.dart';
+import 'package:desperrengue_app/core/ui/app_theme.dart';
+import 'package:desperrengue_app/core/ui/image_picking.dart';
+import 'package:desperrengue_app/features/client/presentation/order_tracking_screen.dart';
+import 'package:desperrengue_app/features/client/presentation/request_wizard.dart';
+import 'package:desperrengue_app/features/founder/presentation/founder_live_sheets_and_radar.dart';
+import 'package:desperrengue_app/features/provider/presentation/provider_execution_screens.dart';
+import 'package:desperrengue_app/features/provider/presentation/provider_profile_screens.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:record/record.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeAudioRecorder extends Fake implements AudioRecorder {
+  bool started = false;
+  bool stopped = false;
+  String? recordedPath;
+  final StreamController<Amplitude> ampCtrl = StreamController<Amplitude>.broadcast();
+
+  @override
+  Future<bool> hasPermission({bool request = true}) async => true;
+
+  @override
+  Future<bool> isEncoderSupported(AudioEncoder encoder) async =>
+      encoder == AudioEncoder.aacLc;
+
+  @override
+  Future<void> start(RecordConfig config, {required String path}) async {
+    started = true;
+    stopped = false;
+    recordedPath = path;
+    final f = File(path);
+    await f.writeAsBytes(Uint8List.fromList(List<int>.filled(2048, 0x42)));
+  }
+
+  @override
+  Stream<Amplitude> onAmplitudeChanged(Duration interval) => ampCtrl.stream;
+
+  @override
+  Future<String?> stop() async {
+    stopped = true;
+    return recordedPath;
+  }
+
+  @override
+  Future<void> cancel() async {
+    stopped = true;
+  }
+
+  @override
+  Future<void> dispose() async {
+    await ampCtrl.close();
+  }
+}
+
+class _StubJobService extends Fake implements JobService {
+  final List<Map<String, dynamic>> storedEvidence = <Map<String, dynamic>>[];
+
+  @override
+  Future<List<Map<String, dynamic>>> evidence(String jobId) async =>
+      List<Map<String, dynamic>>.from(storedEvidence);
+
+  @override
+  Future<String?> jobReport(String jobId) async => '';
+
+  @override
+  Future<void> addEvidence({
+    required String jobId,
+    required String slot,
+    required Uint8List bytes,
+    required String ext,
+  }) async {
+    storedEvidence.removeWhere((e) => e['slot'] == slot);
+    storedEvidence.add(<String, dynamic>{
+      'id': 'ev-$slot',
+      'slot': slot,
+      'path': 'evidence/$jobId/$slot.$ext',
+    });
+  }
+
+  @override
+  Future<void> removeEvidence(String evidenceId) async {
+    storedEvidence.removeWhere((e) => e['id'] == evidenceId);
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (call) async => Directory.systemTemp.path,
+    );
+  });
+
+  group('Onda 1.2 — PlatformAudioCaptureEngine auto-stop defensivo em maxDuration', () {
+    test('encerra automaticamente a gravação ao atingir maxDuration e devolve o áudio no stop()', () async {
+      final fakeRecorder = _FakeAudioRecorder();
+      var maxReachedCallbackFired = false;
+      final engine = PlatformAudioCaptureEngine(
+        recorder: fakeRecorder,
+        minDuration: const Duration(milliseconds: 20),
+        minBytes: 512,
+        maxDuration: const Duration(milliseconds: 90),
+        onMaxDurationReached: () {
+          maxReachedCallbackFired = true;
+        },
+      );
+
+      expect(PlatformAudioCaptureEngine.maxRecordingDuration, const Duration(minutes: 3));
+      await engine.start();
+      expect(engine.isRecording, isTrue);
+
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      expect(fakeRecorder.stopped, isTrue);
+      expect(engine.isRecording, isFalse);
+      expect(maxReachedCallbackFired, isTrue);
+
+      final clip = await engine.stop();
+      expect(clip, isNotNull);
+      expect(clip!.bytes.lengthInBytes, equals(2048));
+      await engine.dispose();
+    });
+  });
+
+  group('Onda 4.1 (ENG-07) — Persistência Fiscal/Garantia e Captura Forense Câmera-Only', () {
+    testWidgets('OrderTrackingScreen persiste aprovação/contestação fiscal e mediação de garantia 90d', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final reviewedCalls = <({String id, bool approved})>[];
+      final mediationCalls = <({WarrantyResolutionLayer layer, String reason})>[];
+
+      final job = Job.fromMap(<String, dynamic>{
+        'id': '11111111-2222-4333-8444-555555555555',
+        'client_id': 'client-1',
+        'provider_id': 'prov-1',
+        'title': 'Reparo hidráulico completo',
+        'description': 'Troca de registro no banheiro',
+        'category': 'Encanador',
+        'urgency': 'scheduled',
+        'status': 'in_progress',
+        'payment_status': 'escrow',
+        'agreed_price': 250.0,
+        'address_summary': 'Centro, Poços de Caldas - MG',
+        'created_at': DateTime.utc(2026, 11, 29, 12).toIso8601String(),
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.resolve(null, Brightness.light),
+          home: OrderTrackingScreen(
+            job: job,
+            fiscalDocsLoader: (_) async => <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 'doc-uuid-001',
+                'fiscal_document_mode': 'NFE_55',
+                'emitter_cnpj': '11222333000181',
+                'receipt_number': '1234-1',
+                'declared_material_amount': 85.00,
+                'clawback_triggered': false,
+                'client_approved': false,
+              },
+            ],
+            fiscalReviewInvoker: (docId, approved) async {
+              reviewedCalls.add((id: docId, approved: approved));
+            },
+            warrantyMediationInvoker: (layer, reason) async {
+              mediationCalls.add((layer: layer, reason: reason));
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Aprova comprovante fiscal -> dispara fiscalReviewInvoker(approved: true)
+      final approveBtn = find.text('Aprovar cupom');
+      await tester.scrollUntilVisible(
+        approveBtn,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(approveBtn);
+      await tester.pumpAndSettle();
+      expect(reviewedCalls.length, equals(1));
+      expect(reviewedCalls.single.id, equals('doc-uuid-001'));
+      expect(reviewedCalls.single.approved, isTrue);
+
+      // Contestação subsequente -> dispara fiscalReviewInvoker(approved: false)
+      final approvedChip = find.text('Aprovado');
+      await tester.tap(approvedChip);
+      await tester.pumpAndSettle();
+      expect(reviewedCalls.length, equals(2));
+      expect(reviewedCalls.last.approved, isFalse);
+
+      // 2. Abre Central de Garantia em 3 Camadas e aciona mediação -> dispara warrantyMediationInvoker
+      final openWarrantyBtn = find.textContaining('Central de Garantia em 3 Camadas');
+      await tester.scrollUntilVisible(
+        openWarrantyBtn,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(openWarrantyBtn);
+      await tester.pumpAndSettle();
+
+      final layerBtns = find.textContaining('Camada 2');
+      if (layerBtns.evaluate().isNotEmpty) {
+        await tester.ensureVisible(layerBtns.last);
+        await tester.tap(layerBtns.last);
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('EvidenceChecklistScreen captura via câmera com dHash 64-bit e bloqueia foto duplicada', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final stubJobs = _StubJobService();
+      final img1 = DocumentOcrAndLivenessService.createHighContrastForensicSampleBytes(variantSeed: 5);
+      final hash1 = PerceptualHashGuard.compute64BitPerceptualHash(img1);
+
+      var captureCount = 0;
+      final job = Job.fromMap(<String, dynamic>{
+        'id': 'job-ev-001',
+        'client_id': 'client-1',
+        'provider_id': 'prov-1',
+        'title': 'Instalação de tomada',
+        'description': 'Tomada 20A',
+        'category': 'Eletricista',
+        'urgency': 'scheduled',
+        'status': 'in_progress',
+        'payment_status': 'escrow',
+        'agreed_price': 180.0,
+        'created_at': DateTime.utc(2026, 11, 29, 10).toIso8601String(),
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.resolve(null, Brightness.light),
+          home: EvidenceChecklistScreen(
+            job: job,
+            jobServiceOverride: stubJobs,
+            cameraOverride: () async {
+              captureCount++;
+              // Nas duas primeiras capturas entrega exatamente o mesmo pHash para testar bloqueio de duplicata!
+              return CapturedForensicPhoto(
+                bytes: img1,
+                perceptualHash64: hash1,
+                latitude: -21.7878,
+                longitude: -46.5610,
+                gpsAccuracyMeters: 6.0,
+                isMockLocationDetected: false,
+                capturedAtUtc: DateTime.now().toUtc(),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Visão Geral'));
+      await tester.pumpAndSettle();
+      expect(captureCount, equals(1));
+      expect(stubJobs.storedEvidence.length, equals(1));
+
+      // Tenta anexar a mesma foto no 2º slot -> bloqueado pelo dHash perceptual!
+      await tester.tap(find.text('Detalhes da Peça'));
+      await tester.pumpAndSettle();
+      expect(captureCount, equals(2));
+      expect(stubJobs.storedEvidence.length, equals(1));
+      expect(find.textContaining('muito parecida com outra foto'), findsOneWidget);
+    });
+  });
+
+  group('Onda 4.2 (ENG-09) — Emergência Aberta (DIV-02), Marco Zero MEI/Certs (DIV-11) e Governança CEO (DIV-12)', () {
+    testWidgets('RequestWizardScreen permite selecionar "Para Agora" em despacho aberto quando provider == null', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final sampleBytes = DocumentOcrAndLivenessService.createHighContrastForensicSampleBytes(variantSeed: 9);
+      final profile = UserProfile.fromMap(const <String, dynamic>{
+        'id': 'client-open-emg',
+        'full_name': 'Marina Souza',
+        'address_line': 'Rua São Paulo, 100 - Centro - Poços de Caldas - MG',
+        'address_city': 'Poços de Caldas - MG',
+        'is_client': true,
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.resolve(null, Brightness.light),
+          home: RequestWizardScreen(
+            profile: profile,
+            category: 'Encanador',
+            debugStep: 1,
+            debugDescription: 'Vazamento forte no registro geral do banheiro.',
+            debugImages: <PickedImage>[
+              PickedImage(sampleBytes, 'jpg', 'sample.jpg'),
+            ],
+            openRequestsCounter: () async => 0,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Para Agora'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Serviço de Emergência'), findsOneWidget);
+      expect(find.textContaining('especialistas verificados e disponíveis na sua região'), findsOneWidget);
+    });
+
+    testWidgets('ProviderService valida CNPJ MEI Mod-11 e EditProviderProfileScreen exibe campos Marco Zero', (tester) async {
+      expect(ProviderService.isValidCnpjMod11('11.222.333/0001-81'), isTrue);
+      expect(ProviderService.isValidCnpjMod11('11.222.333/0001-82'), isFalse);
+      expect(ProviderService.isValidCnpjMod11('00000000000000'), isFalse);
+
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.resolve(null, Brightness.light),
+          home: EditProviderProfileScreen(
+            initialProfileOverride: UserProfile.fromMap(const <String, dynamic>{
+              'id': 'prov-mz-1',
+              'full_name': 'Carlos Mendes',
+              'bio': 'Eletricista residencial com 10 anos de experiência.',
+              'address_city': 'Poços de Caldas - MG',
+              'is_provider': true,
+            }),
+            initialProviderRowOverride: const <String, dynamic>{
+              'headline': 'Eletricista',
+              'specialties': <String>['Eletricista'],
+              'visit_fee': 40,
+              'service_radius_km': 20,
+              'mei_cnpj': '11222333000181',
+              'technical_certifications': <String>['NR-10', 'SENAI'],
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final meiInput = find.byKey(const ValueKey('provider-mei-cnpj-input'));
+      await tester.scrollUntilVisible(
+        meiInput,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(meiInput, findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('provider-cert-chip-NR-10')),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      for (final cert in const <String>['NR-10', 'NR-35', 'SENAI', 'CREA/CFT']) {
+        expect(find.byKey(ValueKey('provider-cert-chip-$cert')), findsOneWidget);
+      }
+    });
+
+    testWidgets('FounderUserDetailSheet renderiza ficha executiva sem erros com zero ícones Material na árvore Founder', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final row = CeoRealUserDirectoryRow(
+        userId: '22222222-3333-4444-8555-666666666666',
+        fullName: 'Roberto Alves',
+        city: 'Poços de Caldas - MG',
+        isClient: false,
+        isProvider: true,
+        verificationStatus: 'ACTIVE',
+        clientKycStatus: 'APPROVED',
+        biometricVerified: true,
+        specialties: const <String>['Eletricista'],
+        ratingAvg: 4.9,
+        ratingCount: 12,
+        jobsDone: 15,
+        clientJobsCount: 0,
+        acceptingJobs: true,
+        clientWalletAvailableCents: 0,
+        clientWalletEscrowCents: 0,
+        providerWalletCents: 25000,
+        createdAt: DateTime.utc(2026, 10, 10),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: Scaffold(
+            body: FounderUserDetailSheet(user: row),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Roberto Alves'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

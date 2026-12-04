@@ -15,6 +15,7 @@ import 'package:desperrengue_app/features/auth/presentation/cadastro_verificacao
 import 'package:desperrengue_app/features/auth/presentation/existing_account_sheets.dart';
 import 'package:desperrengue_app/features/auth/presentation/login_screen.dart';
 import 'package:desperrengue_app/features/auth/presentation/password_recovery_screen.dart';
+import 'package:desperrengue_app/features/auth/presentation/widgets/account_sheet_illustrations.dart';
 import 'package:desperrengue_app/features/client/presentation/client_setup_screen.dart';
 
 Widget _buildTestApp({
@@ -918,6 +919,29 @@ void main() {
           expect(
             find.byKey(const Key('existing-cpf-account-sheet')),
             findsOneWidget,
+          );
+          expect(find.byType(AccountSheetHeroEmblem), findsOneWidget);
+          expect(
+            find.byType(AccountDuotoneIconTile),
+            findsAtLeastNWidgets(3),
+          );
+          expect(
+            find.byKey(const Key('cpf-conflict-credential-card')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('cpf-conflict-security-highlights')),
+            findsOneWidget,
+          );
+          expect(find.text('Proteção antifraude'), findsOneWidget);
+          expect(find.text('Cliente e Profissional juntos'), findsOneWidget);
+
+          final cpfTitleWidget = tester.widget<Text>(
+            find.text('CPF já vinculado a uma conta existente'),
+          );
+          expect(
+            AppTokens.contrast(cpfTitleWidget.style!.color!, whiteSurface),
+            greaterThanOrEqualTo(4.5),
           );
 
           for (final btnKey in const <Key>[

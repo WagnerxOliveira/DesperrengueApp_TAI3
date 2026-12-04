@@ -1,10 +1,10 @@
 /// Formatação humana de nomes de pessoas (pt-BR). Dart puro: testável sem Flutter.
 ///
 /// Resolve os casos reais de nome "feio" na interface:
-///  * tudo colado: `WAGNEROLIVEIRA`, `wagneroliveira`, `WagnerOliveira`
-///    -> `Wagner Oliveira`;
-///  * tudo em MAIÚSCULAS (nome vindo do documento/OCR): `WAGNER OLIVEIRA CLAUDIANO`
-///    -> `Wagner Oliveira Claudiano`;
+///  * tudo colado: `LUCASFERREIRA`, `lucasferreira`, `LucasFerreira`
+///    -> `Lucas Ferreira`;
+///  * tudo em MAIÚSCULAS (nome vindo do documento/OCR): `LUCAS FERREIRA DE ALMEIDA`
+///    -> `Lucas Ferreira de Almeida`;
 ///  * conectivos em minúsculas (`Maria da Silva`, `José dos Santos`);
 ///  * nomes compostos com hífen/apóstrofo (`Ana-Clara`, `D'Ávila`).
 ///

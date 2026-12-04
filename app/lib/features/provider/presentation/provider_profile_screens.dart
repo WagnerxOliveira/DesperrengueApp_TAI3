@@ -54,7 +54,9 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
   final _city = TextEditingController();
   final _hourly = TextEditingController();
   final _visit = TextEditingController(text: '30');
+  final _meiCnpj = TextEditingController();
   final _specialties = <String>{};
+  final _certifications = <String>{};
   double _radius = 15;
   String? _avatarUrl;
   String _name = '';
@@ -86,6 +88,7 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
     _city.dispose();
     _hourly.dispose();
     _visit.dispose();
+    _meiCnpj.dispose();
     super.dispose();
   }
 
@@ -143,7 +146,13 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
         _bio.text = p?.bio ?? '';
         _city.text = p?.addressCity ?? '';
         _headline.text = (row?['headline'] as String?) ?? '';
+        _meiCnpj.text = (row?['mei_cnpj'] as String?) ?? '';
         _specialties.addAll(((row?['specialties'] as List?) ?? const []).cast<String>());
+        _certifications.addAll(
+          ((row?['technical_certifications'] as List?) ?? const [])
+              .map((e) => e.toString().trim().toUpperCase())
+              .where((e) => ProviderService.marcoZeroSupportedCertifications.contains(e)),
+        );
         final h = (row?['hourly_rate'] as num?)?.toDouble();
         if (h != null) _hourly.text = h.toStringAsFixed(h % 1 == 0 ? 0 : 2).replaceAll('.', ',');
         final v = (row?['visit_fee'] as num?)?.toDouble();
@@ -190,6 +199,15 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
       AppSnackbar.show(context, 'Conte um pouco sobre você (mín. 20 caracteres).', kind: AppSnackKind.error);
       return;
     }
+    final cleanMeiDigits = _meiCnpj.text.replaceAll(RegExp(r'\D'), '');
+    if (cleanMeiDigits.isNotEmpty && !ProviderService.isValidCnpjMod11(cleanMeiDigits)) {
+      AppSnackbar.show(
+        context,
+        'O CNPJ MEI informado é inválido. Confira os 14 números ou deixe em branco.',
+        kind: AppSnackKind.error,
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       await _profiles.updateProfile({
@@ -208,6 +226,14 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
         visitFee: parseBrl(_visit.text) ?? 30,
         radiusKm: _radius.round(),
       );
+      if (cleanMeiDigits.isNotEmpty || _certifications.isNotEmpty) {
+        try {
+          await _providers.saveMarcoZeroCredentials(
+            meiCnpjRaw: cleanMeiDigits,
+            certifications: _certifications,
+          );
+        } catch (_) {}
+      }
       AppSession.instance.refreshProfile();
       _saveTimer?.cancel();
       if (_draftKey != null) await DraftStore.clear(_draftKey!);
@@ -427,6 +453,69 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                 setState(() => _radius = v);
                 _scheduleDraft();
               },
+            ),
+            const SizedBox(height: AppSpace.s20),
+            Text(
+              'Credenciais Profissionais e MEI (Opcional)',
+              style: AppType.titleSm.copyWith(color: tk.text),
+            ),
+            const SizedBox(height: AppSpace.s4),
+            Text(
+              'Informar seu CNPJ MEI ativo e certificações técnicas eleva sua pontuação de confiança inicial e habilita recebimento PIX na conta PJ do mesmo titular.',
+              style: AppType.bodySm.copyWith(color: tk.textMuted),
+            ),
+            const SizedBox(height: AppSpace.s12),
+            TextField(
+              key: const ValueKey('provider-mei-cnpj-input'),
+              controller: _meiCnpj,
+              keyboardType: TextInputType.number,
+              maxLength: 18,
+              decoration: const InputDecoration(
+                labelText: 'CNPJ MEI (14 dígitos — opcional)',
+                hintText: '00.000.000/0001-00',
+                prefixIcon: Icon(Icons.badge_outlined),
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: AppSpace.s12),
+            Text(
+              'Certificações Técnicas (opcional)',
+              style: AppType.bodyStrong.copyWith(color: tk.text),
+            ),
+            const SizedBox(height: AppSpace.s8),
+            Wrap(
+              spacing: AppSpace.s8,
+              runSpacing: AppSpace.s8,
+              children: [
+                for (final cert in ProviderService.marcoZeroSupportedCertifications)
+                  FilterChip(
+                    key: ValueKey('provider-cert-chip-$cert'),
+                    avatar: Icon(
+                      _certifications.contains(cert)
+                          ? Icons.verified_rounded
+                          : Icons.add_circle_outline_rounded,
+                      size: 16,
+                      color: _certifications.contains(cert) ? tk.onAccent : tk.accentInk,
+                    ),
+                    label: Text(cert),
+                    selected: _certifications.contains(cert),
+                    showCheckmark: false,
+                    selectedColor: tk.accent,
+                    labelStyle: AppType.bodySm.copyWith(
+                      color: _certifications.contains(cert) ? tk.onAccent : tk.text,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    onSelected: (selected) {
+                      setState(() {
+                        if (selected) {
+                          _certifications.add(cert);
+                        } else {
+                          _certifications.remove(cert);
+                        }
+                      });
+                    },
+                  ),
+              ],
             ),
           ],
         ),

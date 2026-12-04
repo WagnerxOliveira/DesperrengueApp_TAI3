@@ -12,7 +12,6 @@ import 'package:desperrengue_app/core/models/geocode_models.dart';
 import 'package:desperrengue_app/core/models/user_profile.dart';
 import 'package:desperrengue_app/core/services/job_service.dart';
 import 'package:desperrengue_app/core/services/social_service.dart';
-import 'package:desperrengue_app/core/services/speech_service.dart';
 import 'package:desperrengue_app/core/services/text_refine_service.dart';
 import 'package:desperrengue_app/core/utils/provider_filters.dart';
 import 'package:desperrengue_app/core/ui/app_theme.dart';
@@ -263,31 +262,33 @@ void main() {
       expect(find.text('Falar o que aconteceu'), findsOneWidget);
       expect(find.text('Como usar a voz'), findsOneWidget);
       expect(find.text('Toque no microfone'), findsOneWidget);
-      expect(find.text('Fale normalmente'), findsOneWidget);
-      expect(find.text('Toque de novo para parar'), findsOneWidget);
-      expect(find.text('Toque para falar'), findsOneWidget);
+      expect(find.text('Fale com calma o que precisa'), findsOneWidget);
+      expect(find.text('Toque em pausar'), findsOneWidget);
+      expect(find.text('Toque no microfone para gravar seu áudio'), findsOneWidget);
     });
 
-    testWidgets('um toque inicia (ondas visíveis); outro toque para e organiza o texto', (t) async {
+    testWidgets('um toque inicia (ondas e Pause visíveis); nada é escrito enquanto fala; ao pausar organiza o texto', (t) async {
       final (ctl, fake) = await open(t);
       await t.tap(find.byKey(const ValueKey('voice-mic')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 100));
       expect(fake.listening, isTrue);
-      expect(find.text('Ouvindo… toque no botão para parar'), findsOneWidget);
+      expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+      expect(find.text('Gravando… toque em pausar quando terminar de falar'), findsOneWidget);
       expect(find.byKey(const ValueKey('voice-wave')), findsOneWidget);
 
       fake.say('o chuveiro parou de esquentar mas o disjuntor');
-      expect(ctl.text, 'O chuveiro parou de esquentar, mas o disjuntor.'); // estrutura ao vivo
+      expect(ctl.text, isEmpty, reason: 'não deve escrever no campo enquanto o usuário fala');
       fake.say('o chuveiro parou de esquentar mas o disjuntor desarma toda hora', isFinal: true);
       fake.say('vocês conseguem vir amanhã');
+      expect(ctl.text, isEmpty, reason: 'mantém campo intacto até tocar em pausar');
 
       await t.tap(find.byKey(const ValueKey('voice-mic')));
-      await t.pump();
+      await t.pumpAndSettle();
       expect(fake.stopCalls, 1);
       expect(fake.listening, isFalse);
       expect(ctl.text, 'O chuveiro parou de esquentar, mas o disjuntor desarma toda hora. Vocês conseguem vir amanhã?');
-      expect(find.text('Toque para falar'), findsOneWidget);
+      expect(find.text('Toque no microfone para gravar seu áudio'), findsOneWidget);
       expect(find.byKey(const ValueKey('voice-wave')), findsNothing);
     });
 
@@ -347,7 +348,7 @@ void main() {
       expect(ctl.text, 'Preciso de um eletricista para consertar um disjuntor. E o quadro de luz esquenta.');
     });
 
-    testWidgets('revisor (LanguageTool): mostra "Aperfeiçoando o texto…" e aplica o resultado', (t) async {
+    testWidgets('revisor/IA pós-Pause: mostra estado de processamento sem escrever texto cru antes de concluir', (t) async {
       final ctl = TextEditingController();
       addTearDown(ctl.dispose);
       final fake = FakeSpeech();
@@ -356,11 +357,12 @@ void main() {
       await t.tap(find.byKey(const ValueKey('voice-mic')));
       await t.pump();
       fake.say('o chuveiro nao esquenta', isFinal: true);
+      expect(ctl.text, isEmpty);
       await t.tap(find.byKey(const ValueKey('voice-mic')));
       await t.pump();
       expect(slow.calls, 1);
       expect(find.byKey(const ValueKey('voice-refining')), findsOneWidget);
-      expect(ctl.text, 'O chuveiro nao esquenta.', reason: 'texto local já aparece enquanto o revisor trabalha');
+      expect(ctl.text, isEmpty, reason: 'o texto só deve aparecer depois que a IA terminar de trabalhar');
       slow.completer.complete('O chuveiro não esquenta.');
       await t.pump();
       await t.pump();

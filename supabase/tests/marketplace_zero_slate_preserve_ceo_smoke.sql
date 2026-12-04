@@ -2,12 +2,13 @@
 -- Suíte Smoke de Validação — Marco Zero do Marketplace & Preservação Soberana CEO
 --
 -- Verifica que:
---   1. `private.founder_audit_log` preserva cadeia WORM SHA-256 intacta mesmo
---      quando um usuário intruso de `auth.users` é removido do banco;
---   2. A limpeza de todos os usuários do marketplace (Cliente, Profissional e
---      Cliente+Profissional) e seus pedidos/transações zera 100% das tabelas
---      operacionais preservando integralmente `wagneroliveira2395@gmail.com`
---      e todas as tabelas soberanas `private.ceo_*`.
+--   1. `public.warranty_pool_ledger` e `public.escrow_maturation_entries` bloqueiam
+--      `DELETE` e `UPDATE` com erro `42501` (`ERR_WORM_LEDGER_IMMUTABLE`) fora da
+--      cerimônia controlada do CEO;
+--   2. `private.ceo_reset_marketplace()` ativa a GUC transacional controlada
+--      `desperrengue.allow_zero_slate_purge = 'authorized_ceo_reset'`, purga 100%
+--      das tabelas operacionais do marketplace e preserva `wagneroliveira2395@gmail.com`
+--      e todas as tabelas soberanas `private.ceo_*` e `private.founder_audit_log`.
 -- =============================================================================
 
 begin;
@@ -20,8 +21,8 @@ declare
   v_dual_id     uuid := '33333333-0000-4000-8000-000000000003';
   v_job_id      uuid := '44444444-0000-4000-8000-000000000004';
   v_audit_cnt   bigint;
+  v_blocked     boolean := false;
 begin
-  -- 1. Semeia CEO + 3 perfis do marketplace (Cliente, Profissional e Híbrido) em transação reversível
   insert into auth.users (id, email, raw_user_meta_data, created_at, updated_at)
   values
     (v_ceo_id, 'wagneroliveira2395@gmail.com', '{"full_name":"Wagner CEO"}'::jsonb, now(), now()),
@@ -42,35 +43,56 @@ begin
   values (v_provider_id, 'Eletricista'), (v_dual_id, 'Encanador')
   on conflict (user_id) do nothing;
 
-  insert into public.jobs (id, client_id, provider_id, category, title, description, status, agreed_price)
-  values (v_job_id, v_client_id, v_provider_id, 'eletrica', 'Troca de disjuntor', 'Quadro principal', 'open', 180.00);
+  insert into public.jobs (id, client_id, provider_id, category, title, description, status, agreed_price, labor_amount)
+  values (v_job_id, v_client_id, v_provider_id, 'eletrica', 'Troca de disjuntor', 'Quadro principal', 'completed', 180.00, 180.00);
+
+  insert into public.warranty_pool_ledger (job_id, entry_type, amount, labor_reference_cap, original_provider_id, client_id, notes)
+  values (v_job_id, 'CARVEOUT_CONTRIBUTION_1_5_PCT', 2.70, 180.00, v_provider_id, v_client_id, 'Teste WORM');
+
+  insert into public.escrow_maturation_entries (
+    job_id, provider_id, gross_labor_amount, materials_reimbursement_amount,
+    platform_operational_fee, warranty_carveout_fee, net_provider_amount,
+    maturation_status, available_at
+  ) values (
+    v_job_id, v_provider_id, 180.00, 0.00, 24.30, 2.70, 153.00,
+    'MATURING', now() + interval '5 days'
+  );
+
+  -- 1. Verifica que DELETE sem GUC em `warranty_pool_ledger` falha com `42501`
+  begin
+    delete from public.warranty_pool_ledger where job_id = v_job_id;
+  exception when insufficient_privilege then
+    v_blocked := true;
+  end;
+  if not v_blocked then
+    raise exception 'SMOKE_FAIL: DELETE sem GUC em warranty_pool_ledger não foi bloqueado pelo WORM.';
+  end if;
+
+  -- 2. Verifica que DELETE sem GUC em `escrow_maturation_entries` falha com `42501`
+  v_blocked := false;
+  begin
+    delete from public.escrow_maturation_entries where job_id = v_job_id;
+  exception when insufficient_privilege then
+    v_blocked := true;
+  end;
+  if not v_blocked then
+    raise exception 'SMOKE_FAIL: DELETE sem GUC em escrow_maturation_entries não foi bloqueado pelo WORM.';
+  end if;
 
   select count(*) into v_audit_cnt from private.founder_audit_log;
 
-  -- 2. Executa a mesma lógica de purga seletiva preservando `wagneroliveira2395@gmail.com`
-  delete from public.jobs;
-  delete from public.provider_profiles;
-  delete from public.client_wallets;
-  delete from public.wallet_statement;
-  delete from public.ledger_lines;
-  delete from public.ledger_txns;
-  delete from public.profiles;
-  delete from private.ceo_live_events;
+  -- 3. Executa a purga atômica soberana `private.ceo_reset_marketplace()`
+  perform private.ceo_reset_marketplace();
 
-  delete from auth.users au
-   where lower(btrim(coalesce(au.email, ''))) <> 'wagneroliveira2395@gmail.com';
-
-  -- 3. Asserções estritas
-  if (select count(*) from public.profiles) <> 0 then
-    raise exception 'SMOKE_FAIL: public.profiles deveria estar zerada.';
+  if (select count(*) from public.profiles) <> 0
+     or (select count(*) from public.jobs) <> 0
+     or (select count(*) from public.warranty_pool_ledger) <> 0
+     or (select count(*) from public.escrow_maturation_entries) <> 0 then
+    raise exception 'SMOKE_FAIL: Tabelas operacionais deveriam estar zeradas após ceo_reset_marketplace().';
   end if;
 
-  if (select count(*) from public.provider_profiles) <> 0 then
-    raise exception 'SMOKE_FAIL: public.provider_profiles deveria estar zerada.';
-  end if;
-
-  if (select count(*) from public.jobs) <> 0 then
-    raise exception 'SMOKE_FAIL: public.jobs deveria estar zerada.';
+  if coalesce(current_setting('desperrengue.allow_zero_slate_purge', true), '') <> '' then
+    raise exception 'SMOKE_FAIL: GUC desperrengue.allow_zero_slate_purge deveria ser limpa ao final.';
   end if;
 
   if not exists (

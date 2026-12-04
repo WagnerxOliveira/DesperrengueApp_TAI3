@@ -15,11 +15,15 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
-const WEBHOOK_SECRET = Deno.env.get("WEBHOOK_SECRET") ?? "";
+const CONFIGURED_WEBHOOK_SECRETS = [
+  Deno.env.get("WEBHOOK_SECRET") ?? "",
+  Deno.env.get("KYC_WEBHOOK_SECRET") ?? "",
+  Deno.env.get("SUPABASE_KYC_WEBHOOK_SECRET") ?? "",
+].map((s) => s.trim()).filter((s) => s.length > 0);
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const SERVICE_ROLE_KEY = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
 const FROM = Deno.env.get("EMAIL_FROM") ??
-  "Desperrengue <onboarding@desperrengue.tech>";
+  "Desperrengue <nao-responda@desperrengue.com.br>";
 const TOKEN_TTL_HOURS = 72;
 const MIN_INTERVAL_SECONDS = 30;
 
@@ -163,13 +167,31 @@ Deno.serve(async (req: Request) => {
 
   try {
     const payload = await req.json().catch(() => ({}));
-    const providedSecret = req.headers.get("x-webhook-secret") ?? "";
-    const authHeader = req.headers.get("authorization") ?? "";
+    const providedSecret = (req.headers.get("x-webhook-secret") ?? "").trim();
+    const authHeader = (req.headers.get("authorization") ?? "").trim();
+    const bearerCandidate = authHeader.toLowerCase().startsWith("bearer ")
+      ? authHeader.slice(7).trim()
+      : "";
+
+    const matchesConfiguredWebhookSecret = (candidate: string): boolean => {
+      if (!candidate) return false;
+      let matched = false;
+      for (const sec of CONFIGURED_WEBHOOK_SECRETS) {
+        if (safeEqual(candidate, sec)) matched = true;
+      }
+      if (SERVICE_ROLE_KEY && safeEqual(candidate, SERVICE_ROLE_KEY)) {
+        matched = true;
+      }
+      return matched;
+    };
+
+    const isWebhookOrServiceCall = matchesConfiguredWebhookSecret(providedSecret) ||
+      (Boolean(payload?.record?.id) && matchesConfiguredWebhookSecret(bearerCandidate));
 
     let targetUserId: string | null = null;
     let requestedMode: "client" | "provider" | null = null;
 
-    if (WEBHOOK_SECRET && providedSecret && safeEqual(providedSecret, WEBHOOK_SECRET)) {
+    if (isWebhookOrServiceCall) {
       // Modo 1: trigger/webhook do banco (só o `id` do payload é usado)
       const record = payload?.record;
       if (!record || typeof record.id !== "string") {
@@ -177,10 +199,9 @@ Deno.serve(async (req: Request) => {
       }
       targetUserId = record.id;
       requestedMode = payload?.target_mode === "provider" ? "provider" : null;
-    } else if (authHeader.toLowerCase().startsWith("bearer ")) {
+    } else if (bearerCandidate) {
       // Modo 2: usuário autenticado no app
-      const jwt = authHeader.slice(7).trim();
-      const { data: userRes, error: userErr } = await supabaseAdmin.auth.getUser(jwt);
+      const { data: userRes, error: userErr } = await supabaseAdmin.auth.getUser(bearerCandidate);
       if (userErr || !userRes?.user?.id) return json({ error: "Unauthorized" }, 401);
       targetUserId = userRes.user.id;
       requestedMode = payload?.target_mode === "provider" ? "provider" : "client";

@@ -13,7 +13,6 @@ import '../../../core/services/profile_service.dart';
 import '../../../core/services/provider_service.dart';
 import '../../../core/services/real_time_route_and_traffic_service.dart';
 import '../../../core/services/scheduling_service.dart';
-import '../../../core/state/smart_triage_controller.dart';
 import '../../../core/state/unread_orders_badge_controller.dart';
 import '../../../core/ui/app_scaffold.dart';
 import '../../../core/ui/client_atmosphere.dart';
@@ -23,7 +22,7 @@ import '../../../core/ui/widgets.dart';
 import '../../../core/utils/format.dart';
 import '../../shared/presentation/order_live_map_modal_screen.dart';
 import '../../shared/presentation/scheduled_service_screen.dart';
-import '../../shared/presentation/smart_triage_widgets.dart';
+import '../../shared/presentation/smart_triage_widgets.dart' show StructuredClientBriefView;
 import 'completion_screens.dart';
 import 'insufficient_funds_sheet.dart';
 import 'order_tracking_screen.dart';
@@ -1845,21 +1844,6 @@ class _EmergencyRadarScreenState extends State<EmergencyRadarScreen> {
               Center(
                 child: CountdownRing(remaining: remaining, total: const Duration(minutes: 5), size: 110, icon: null),
               ),
-              Builder(builder: (context) {
-                final triage = JobTriageStore.instance.resolveForJob(widget.job);
-                if (!triage.hasEmergencyContainment) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.s16),
-                  child: EmergencyContainmentBanner(
-                    guide: triage.containmentGuide!,
-                    onToggleStep: (step) {
-                      final updated = JobTriageStore.instance.toggleContainmentStepForJob(widget.job, step);
-                      maybeProviderContainer(context)?.read(jobTriageRegistryProvider.notifier).saveForJob(widget.job.id, updated);
-                      if (mounted) setState(() {});
-                    },
-                  ),
-                );
-              }),
               const SizedBox(height: AppSpace.s16),
               Text(
                 'Pode sair do app se quiser, nós avisaremos assim que ele responder.',

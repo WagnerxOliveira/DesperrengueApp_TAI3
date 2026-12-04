@@ -1,11 +1,11 @@
-# Desperrengue — Ecossistema Distribuído Multi-Modo com Custódia Financeira em 3 Camadas, Motor Antifraude $O(1) / O(\log N)$ e Arquitetura KYC Zero-Trust Argon + Carbon (`v2.8.6`)
+# Desperrengue — Ecossistema Distribuído Multi-Modo com Custódia Financeira em 3 Camadas, Motor Antifraude $O(1) / O(\log N)$ e Arquitetura KYC Zero-Trust Argon + Carbon (`v2.41.0`)
 
 [![CI](https://github.com/WagnerxOliveira/DesperrengueApp_TAI3/actions/workflows/ci.yml/badge.svg)](https://github.com/WagnerxOliveira/DesperrengueApp_TAI3/actions/workflows/ci.yml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter)](https://flutter.dev)
 [![Supabase](https://img.shields.io/badge/PostgreSQL-17%20%2B%20RLS-3ECF8E?logo=supabase)](https://supabase.com)
-[![Testes Dart](https://img.shields.io/badge/Flutter%20Tests-559%20passing-10B981)](app/test/)
-[![Testes Python KYC](https://img.shields.io/badge/Python%20KYC%20Tests-64%20passing-F59E0B)](kyc_engine/tests/)
-[![Invariantes SQL](https://img.shields.io/badge/SQL%20Assertions-577%20passing-3B82F6)](supabase/tests/)
+[![Testes Dart](https://img.shields.io/badge/Flutter%20Tests-2852%20passing-10B981)](app/test/)
+[![Testes Python KYC](https://img.shields.io/badge/Python%20KYC%20Tests-68%20passing-F59E0B)](kyc_engine/tests/)
+[![Invariantes SQL](https://img.shields.io/badge/SQL%20Migrations%20%26%20Suites-45%20migrations%20%7C%2018%20suites-3B82F6)](supabase/tests/)
 
 Tratado executivo, arquitetural e algorítmico da plataforma **Desperrengue**: uma arquitetura distribuída multi-modo (*Client $\leftrightarrow$ Provider Dual-Role Ecosystem*) voltada à intermediação de serviços residenciais sob demanda e de urgência, estruturada sobre **Particionamento Orçamentário Assimétrico (*Anti-Bypass Smart Split*)**, **Custódia Financeira Condicional Transacional em 3 Camadas (*3-Layer Self-Sustaining Warranty Escrow*)**, **Prova de Vida Biométrica Ativa Desafio-Resposta (*Active Challenge-Response Facial Liveness Detection*)**, **Scanner Documental Guiado ISO/IEC 7810 ID-1 com Reconhecimento Óptico de Caracteres (*OCR*)** e **Passaporte Oficial de Manutenção do Imóvel (ABNT NBR 5674 / Lei Federal nº 8.245/91)**.
 
@@ -88,7 +88,7 @@ flowchart TB
 
     subgraph L4["Camada 4 — Transactional Data & Immutable Ledger Layer (supabase/migrations/)"]
         Auth["Supabase Auth (GoTrue PKCE + Resend SMTP/DNS)"]
-        PG[("PostgreSQL 17 + RLS Estrito (22 Migrações)\nwarranty_pool_ledger | escrow_maturation_entries\njob_mediations | forensic_certificates | kyc_submissions | kyc_webhook_events")]
+        PG[("PostgreSQL 17 + RLS Estrito (45 Migrações)\nwarranty_pool_ledger | escrow_maturation_entries\njob_mediations | forensic_certificates | kyc_submissions | kyc_webhook_events")]
         Locks["Gerenciador de Bloqueios em Ordem Canônica\n1. jobs -> 2. job_mediations -> 3. escrow_maturation_entries -> 4. profiles"]
     end
 
@@ -109,7 +109,7 @@ flowchart TB
 3. **Camada 3 — *Domain & Worker Isolate Forensic Guards* ([`app/lib/core/security/perceptual_hash_guard.dart`](app/lib/core/security/perceptual_hash_guard.dart), [`app/lib/core/services/document_ocr_and_liveness_service.dart`](app/lib/core/services/document_ocr_and_liveness_service.dart))**:
    - Execução concorrente fora da *Main UI Thread* via `Isolate.run` combinada com *downsampling* no *Image Signal Processor* (ISP) para $1280 \times 1280\text{ px}$ ($\le 6,5\text{ MB}$ de *heap*), mantendo $0\text{ ms}$ de *UI Jank*.
 4. **Camada 4 — *Transactional Data & Immutable Ledger Layer* ([`supabase/migrations/`](supabase/migrations/))**:
-   - **22 migrações SQL idempotentes** governadas por *Row Level Security* (RLS) e funções PL/pgSQL `SECURITY DEFINER` com `SET search_path = public`.
+   - **45 migrações SQL idempotentes e 14 Edge Functions Deno** governadas por *Row Level Security* (RLS), gatilhos `WORM` e funções PL/pgSQL `SECURITY DEFINER` com `SET search_path = public`.
 
 ---
 
@@ -404,17 +404,19 @@ sequenceDiagram
 │   │       ├── auth/presentation/             # AuthGate, PostAuthRouter e Verificação Profissional (Steps 1..7)
 │   │       ├── boot/                          # AnimatedSplashScreen, BootGate e UpdateGate
 │   │       ├── client/presentation/           # ClientSetupScreen (4 Etapas), Carteira, Passaporte e Pedidos
-│   │       ├── provider/presentation/         # ProviderShell, Execução Forense, Carteira Bipartida e Dossiê
-│   │       └── shared/presentation/           # 4ª Aba Em Mediação, ForensicSplitViewComparator e PIN 4 Dígitos
-│   └── test/                                  # 27 Suítes Automatizadas (559 Testes Unitários, Widget e Red Team)
+│   │       ├── founder/                           # Desperrengue CEO (Tesouraria Bivalente, Governança Soberana, Radar e Calendário)
+│   │       ├── provider/presentation/             # ProviderShell, Execução Forense, Carteira Bipartida e Dossiê
+│   │       └── shared/presentation/               # 4ª Aba Em Mediação, ForensicSplitViewComparator e PIN 4 Dígitos
+│   └── test/                                  # 99 Suítes Automatizadas (2.852 Testes Unitários, Widget, Design Audit e Red Team)
 ├── kyc_engine/                                # Microsserviço Python/FastAPI de KYC Zero-Trust (Argon High + Carbon High)
+│   ├── Dockerfile                             # Build Multi-Stage Não-Root (kycuser) + Healthcheck
 │   ├── README.md                              # Manual Técnico do Motor KYC Zero-Trust
 │   ├── pyproject.toml                         # Configuração de Empacotamento e Suíte Pytest Asyncio
 │   ├── requirements.txt                       # Dependências Criptográficas, Visão Computacional e Google GenAI SDK
 │   ├── app/
-│   │   ├── main.py                            # Gateway FastAPI (/v1/kyc/verify-full, /v1/smart-split/verify-invoice)
+│   │   ├── main.py                            # Gateway FastAPI (/v1/* protegido por X-Internal-Service-Key em tempo constante)
 │   │   ├── core/
-│   │   │   ├── config.py                      # Configurações Zero-Trust e Invariantes Estritas de Produção
+│   │   │   ├── config.py                      # Configurações Zero-Trust e Invariantes Estritas de Produção (gemini-2.5-flash/pro)
 │   │   │   └── security.py                    # ZeroTrustSecurityEngine (Anti-Swap 180s, WORM AES-256-GCM, Redação LGPD)
 │   │   ├── models/
 │   │   │   └── schemas_argon.py               # Contratos Pydantic v2, Grounding 2D [0..1000] e Validadores Mod 11/MRZ
@@ -423,14 +425,14 @@ sequenceDiagram
 │   │       ├── crypto_doc_validator.py        # GovCryptographicDocumentValidator (VIO CMS PKCS#7, ECDSA P-256, NFC EF.SOD)
 │   │       ├── serpro_datavalid.py            # SerproDatavalidMtlsClient (Pool TLS 1.3 Mútuo ICP-Brasil + Circuit Breaker)
 │   │       └── fraud_orchestrator.py          # CarbonFraudOrchestrator (5 Hard Vetos Pré-LLM + SHAP LGPD Art. 20)
-│   └── tests/                                 # 3 Suítes Automatizadas Pytest (64 Testes Unitários, Cripto e E2E Red Team)
+│   └── tests/                                 # 4 Suítes Automatizadas Pytest (68 Testes Unitários, Auth Service-Key, Cripto e E2E)
 ├── supabase/
-│   ├── README.md                              # Catálogo do SGBD, 22 Migrações, 9 Índices e RPCs SECURITY DEFINER
-│   ├── functions/                             # Edge Functions Deno (kyc-argon-vision-gate, kyc-carbon-webhook, etc.)
-│   ├── migrations/                            # 22 Migrações SQL (incluindo 20261112150000_carbon_kyc_webhook_bridge.sql)
-│   └── tests/                                 # 9 Suítes de Contrato SQL (577 Asserções Formais)
-├── scripts/                                   # Verificadores Automatizados (check-md-links.mjs e test-dossie.mjs)
-└── docs/                                      # Biblioteca Técnico-Científica Completa (20 Documentos + 22 ADRs)
+│   ├── README.md                              # Catálogo do SGBD, 45 Migrações, Índices e RPCs SECURITY DEFINER
+│   ├── functions/                             # 14 Edge Functions Deno (asaas-pix-bridge, asaas-webhook-guard, sefaz-nfe-auditor, kyc-argon-vision-gate, etc.)
+│   ├── migrations/                            # 45 Migrações SQL Idempotentes (até 20261204160000_ledger_clawback_worm_checkout_and_gate_fixes.sql)
+│   └── tests/                                 # 18 Suítes de Contrato SQL + Bootstrap CI PostgreSQL 17
+├── scripts/                                   # Verificadores Automatizados (check-md-links, test-dossie, test-geo-privacy-sql, test-red-team-treasury-12x)
+└── docs/                                      # Biblioteca Técnico-Científica Completa + Pacote Jurídico SLU + 23 ADRs
 ```
 
 ### 9.1. Índice Clicável da Biblioteca Científica em [`/docs/`](docs/)
@@ -449,7 +451,7 @@ sequenceDiagram
 | `10` | [`docs/Planos de Negocio e Tributação.md`](docs/Planos%20de%20Negocio%20e%20Tributa%C3%A7%C3%A3o.md) | Engenharia Tributária do *Smart Split* (bitributação zero), Receitas B2C/B2B e *Unit Economics* |
 | `11` | [`docs/Analise de Ambientes e SWOT.md`](docs/Analise%20de%20Ambientes%20e%20SWOT.md) | Análise PESTEL, 5 Forças de Porter e Matriz SWOT Cruzada com Barreiras Tecnológicas |
 | `12` | [`docs/Balanced Scorecard (BSC).md`](docs/Balanced%20Scorecard%20(BSC).md) | Mapa Estratégico de Causa-Efeito nas 4 Perspectivas e KPIs Telemetrizados em SQL |
-| `13` | [`docs/TESTING.md`](docs/TESTING.md) | Verificação Formal (`559` testes Dart, `64` testes Python KYC, `577` asserções SQL) e Suítes *Red Team* |
+| `13` | [`docs/TESTING.md`](docs/TESTING.md) | Verificação Formal (`2.852` testes Dart em `99` suítes, `68` testes Python KYC, `18` suítes SQL e `22/22` + `12/12` Node Guards) |
 | `14` | [`docs/TESTE_COM_AMIGOS.md`](docs/TESTE_COM_AMIGOS.md) | Protocolo de Homologação Empírica em Campo para Smartphones Android e iOS |
 | `15` | [`docs/SETUP.md`](docs/SETUP.md) | Guia de Provisionamento de Ambiente, Banco de Dados Supabase e Compilação Multiplataforma |
 | `16` | [`docs/PLAY_STORE.md`](docs/PLAY_STORE.md) | Engenharia de Release Mobile, Permissões Nativas, LGPD Art. 11 (Biometria) e *Safe-Zone* |
@@ -473,20 +475,22 @@ cd C:\00_Desperrengue\app
 flutter pub get
 flutter analyze
 
-# 2. Executar as 27 suítes de testes automatizados Flutter (559 testes: Domínio, Widgets, Visão Computacional e Red Team)
+# 2. Executar as 99 suítes de testes automatizados Flutter (2.852 testes: Domínio, Widgets, Design Audit, Visão Computacional e Red Team)
 flutter test
 
 # 3. Executar especificamente a bateria Red Team de Fraude Financeira, Forense Biométrica/OCR e UX Zero-Trust
 flutter test test/argon_carbon_kyc_and_ux_test.dart test/red_team_warranty_and_kyc_forensics_test.dart test/fintech_warranty_security_test.dart
 
-# 4. Executar as 3 suítes Python do Microsserviço KYC Zero-Trust (64 testes: Argon Vision, Carbon Crypto/mTLS e E2E Red Team)
+# 4. Executar as 4 suítes Python do Microsserviço KYC Zero-Trust (68 testes: Argon Vision, Service-Key Auth, Carbon Crypto/mTLS e E2E Red Team)
 cd C:\00_Desperrengue
 $env:PYTHONPATH = "kyc_engine"
 pytest kyc_engine/tests/ -v
 
-# 5. Validar integridade de todos os links Markdown e motor de geração PDF na raiz
+# 5. Validar integridade de todos os links Markdown, motor PDF, invariantes SQL e Red Team 12x na raiz
 node scripts/check-md-links.mjs
 node scripts/test-dossie.mjs
+node scripts/test-geo-privacy-sql.mjs
+node scripts/test-red-team-treasury-12x.mjs --ci-offline
 
 # 6. Compilar APK Release Android ou PWA Web com variáveis de ambiente
 cd C:\00_Desperrengue\app

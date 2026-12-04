@@ -1,10 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:desperrengue_app/core/models/user_profile.dart';
-import 'package:desperrengue_app/core/services/speech_service.dart';
 import 'package:desperrengue_app/core/services/text_refine_service.dart';
 import 'package:desperrengue_app/core/ui/app_theme.dart';
 import 'package:desperrengue_app/features/client/presentation/request_wizard.dart';
@@ -48,6 +49,16 @@ class _NoRefine implements TextRefiner {
   const _NoRefine();
   @override
   Future<String> refine(String text) async => text;
+}
+
+class _DeferredRefine implements TextRefiner {
+  int calls = 0;
+  final Completer<String> completer = Completer<String>();
+  @override
+  Future<String> refine(String text) {
+    calls++;
+    return completer.future;
+  }
 }
 
 const _profile = UserProfile(
@@ -102,23 +113,27 @@ void main() {
       expect(find.byKey(const ValueKey('voice-guide-steps')), findsOneWidget);
     });
 
-    testWidgets('gravando: mostra timer e onda alimentada pelo volume real', (t) async {
-      final (_, fake) = await open(t);
+    testWidgets('gravando: mostra botão Pause, timer, onda real e NÃO escreve enquanto fala', (t) async {
+      final (ctl, fake) = await open(t);
       await t.tap(find.byKey(const ValueKey('voice-mic')));
       await t.pump();
       for (final v in [0.1, 0.5, 0.9, 0.3]) {
         fake.level(v);
       }
+      fake.say('o chuveiro parou de esquentar');
       await t.pump(const Duration(milliseconds: 120));
+      expect(ctl.text, isEmpty, reason: 'não deve escrever no campo enquanto o usuário fala');
+      expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
       expect(find.byKey(const ValueKey('voice-wave')), findsOneWidget);
       expect(find.byKey(const ValueKey('voice-timer')), findsOneWidget);
       expect(find.textContaining('Gravando 0:0'), findsOneWidget);
-      expect(find.text('Ouvindo… toque no botão para parar'), findsOneWidget);
+      expect(find.text('Gravando… toque em pausar quando terminar de falar'), findsOneWidget);
 
       await t.tap(find.byKey(const ValueKey('voice-mic')));
-      await t.pump();
+      await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('voice-wave')), findsNothing);
       expect(find.byKey(const ValueKey('voice-timer')), findsNothing);
+      expect(ctl.text, 'O chuveiro parou de esquentar.');
     });
 
     testWidgets('histórico de volume é limitado (não cresce sem fim)', (t) async {
@@ -160,11 +175,11 @@ void main() {
     });
 
     testWidgets('apagar tudo ENQUANTO grava: para a captação e parcial tardia não traz o texto de volta', (t) async {
-      final (ctl, fake) = await open(t);
+      final (ctl, fake) = await open(t, initial: 'Texto anterior.');
       await t.tap(find.byKey(const ValueKey('voice-mic')));
       await t.pump();
       fake.say('a torneira da cozinha esta vazando');
-      expect(ctl.text, isNotEmpty);
+      expect(ctl.text, 'Texto anterior.', reason: 'não escreve ao vivo enquanto fala');
       ctl.clear();
       await t.pump();
       expect(fake.listening, isFalse);
@@ -172,7 +187,32 @@ void main() {
       fake.say('a torneira da cozinha esta vazando muito'); // chegada tardia do motor
       await t.pump();
       expect(ctl.text, isEmpty);
-      expect(find.text('Toque para falar'), findsOneWidget);
+      expect(find.text('Toque no microfone para gravar seu áudio'), findsOneWidget);
+    });
+
+    testWidgets('apagar tudo DURANTE processamento da IA cancela a análise e impede retorno tardio', (t) async {
+      final deferred = _DeferredRefine();
+      final (ctl, fake) = await open(t, initial: 'Rascunho inicial.', refiner: deferred);
+      await t.tap(find.byKey(const ValueKey('voice-mic')));
+      await t.pump();
+      fake.say('a torneira da cozinha esta pingando muito', isFinal: true);
+      await t.tap(find.byKey(const ValueKey('voice-mic'))); // Pause -> IA começa a trabalhar
+      await t.pump();
+      expect(find.byKey(const ValueKey('voice-refining')), findsOneWidget);
+
+      // Toque acidental no microfone durante processamento NÃO cancela nem reinicia
+      await t.tap(find.byKey(const ValueKey('voice-mic')));
+      await t.pump();
+      expect(fake.listening, isFalse);
+      expect(find.byKey(const ValueKey('voice-refining')), findsOneWidget);
+
+      // Apagar tudo durante processamento cancela e descarta resposta tardia
+      ctl.clear();
+      await t.pump();
+      expect(find.byKey(const ValueKey('voice-refining')), findsNothing);
+      deferred.completer.complete('A torneira da cozinha está pingando muito.');
+      await t.pumpAndSettle();
+      expect(ctl.text, isEmpty);
     });
 
     testWidgets('microfone indisponível: card de aviso com o motivo', (t) async {
@@ -262,6 +302,8 @@ void main() {
       expect(t.widget<EditableText>(find.descendant(of: find.byKey(const ValueKey('description-field')), matching: find.byType(EditableText))).controller.text,
           'O disjuntor do chuveiro está desarmando.');
       expect(find.byKey(const ValueKey('btn-clear-description')), findsOneWidget);
+      expect(find.byKey(const ValueKey('btn-edit-description')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-or-type-hint')), findsOneWidget);
     });
   });
 }

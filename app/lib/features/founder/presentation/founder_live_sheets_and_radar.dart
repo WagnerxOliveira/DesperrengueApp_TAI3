@@ -2026,11 +2026,84 @@ class FounderOrderForensicSheet extends StatefulWidget {
 class _FounderOrderForensicSheetState extends State<FounderOrderForensicSheet> {
   late Future<CeoOrderForensicsDossier> _future =
       widget.repository.inspectOrderForensics(widget.jobId);
+  bool _adminBusy = false;
+  String? _adminFeedback;
 
   void _reload() {
     setState(() {
       _future = widget.repository.inspectOrderForensics(widget.jobId);
     });
+  }
+
+  Future<bool> _confirmSovereignAction({
+    required String title,
+    required String body,
+    required String confirmLabel,
+  }) async {
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: FounderSovereignTokens.obsidianCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: FounderSovereignTokens.crispBorder),
+        ),
+        title: Text(
+          title,
+          style: FounderSovereignTokens.titleStyle(fontSize: 16),
+        ),
+        content: Text(
+          body,
+          style: FounderSovereignTokens.subtitleStyle(fontSize: 13),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: FounderSovereignTokens.imperialGoldBright,
+              foregroundColor: FounderSovereignTokens.obsidianBackground,
+            ),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    return res == true;
+  }
+
+  Future<void> _executeOrderAction({
+    required String title,
+    required String body,
+    required String confirmLabel,
+    required Future<void> Function() action,
+    required String successMessage,
+  }) async {
+    if (_adminBusy) return;
+    final confirmed = await _confirmSovereignAction(
+      title: title,
+      body: body,
+      confirmLabel: confirmLabel,
+    );
+    if (!confirmed || !mounted) return;
+    setState(() {
+      _adminBusy = true;
+      _adminFeedback = null;
+    });
+    try {
+      await action();
+      if (!mounted) return;
+      setState(() => _adminFeedback = successMessage);
+      _reload();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _adminFeedback = e.toString());
+    } finally {
+      if (mounted) setState(() => _adminBusy = false);
+    }
   }
 
   @override
@@ -2122,6 +2195,8 @@ class _FounderOrderForensicSheetState extends State<FounderOrderForensicSheet> {
               const SizedBox(height: 12),
               _buildTimelineSection(d),
               const SizedBox(height: 12),
+              _buildSovereignOrderActionsSection(d),
+              const SizedBox(height: 12),
               _buildActorsSection(d),
               const SizedBox(height: 12),
               _buildLocationAndCheckinSection(d),
@@ -2134,6 +2209,147 @@ class _FounderOrderForensicSheetState extends State<FounderOrderForensicSheet> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildSovereignOrderActionsSection(CeoOrderForensicsDossier d) {
+    final escrowRaw = (d.job['escrow_status'] ?? '').toString().toUpperCase();
+    final hasDuress = escrowRaw == 'FROZEN_UNDER_DURESS' ||
+        d.maturationEntries.any(
+          (m) => (m['maturation_status'] ?? '').toString().toUpperCase() == 'FROZEN_UNDER_DURESS',
+        );
+    final hasOpenMediation =
+        d.status == 'disputed' || d.mediations.isNotEmpty || escrowRaw == 'FROZEN_BY_DISPUTE';
+
+    return FounderGlassCard(
+      key: const ValueKey<String>('ceo-order-sovereign-actions-card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const FounderPrecisionIcon(
+                FounderIconGlyph.mediationBalance,
+                size: 18,
+                color: FounderSovereignTokens.imperialGoldBright,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Ações Administrativas Soberanas (Auditadas WORM)',
+                  style: FounderSovereignTokens.titleStyle(fontSize: 14),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            hasDuress
+                ? 'Alerta Anti-Coação detectado neste pedido. Decida com confirmação registrada no livro-razão.'
+                : hasOpenMediation
+                    ? 'Mediação ativa ou retenção em análise. Toda decisão exige sessão Step-Up e grava auditoria imutável.'
+                    : 'Governança monocrática de mediação e contingência Anti-Coação.',
+            style: FounderSovereignTokens.subtitleStyle(fontSize: 12),
+          ),
+          if (_adminFeedback != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              _adminFeedback!,
+              style: const TextStyle(
+                color: FounderSovereignTokens.solvencyEmerald,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              OutlinedButton(
+                key: const ValueKey<String>('ceo-btn-mediation-refund'),
+                onPressed: _adminBusy
+                    ? null
+                    : () => _executeOrderAction(
+                          title: 'Decidir Mediação: Estornar ao Cliente',
+                          body:
+                              'Confirma o estorno integral da custódia ao cliente do pedido ${d.orderCode}? Esta decisão será assinada no log WORM.',
+                          confirmLabel: 'Confirmar Estorno',
+                          action: () => widget.repository.resolveJobMediation(
+                            jobId: widget.jobId,
+                            resolution: 'REFUND_CLIENT',
+                            notes: 'Estorno decidido pelo CEO no Dossiê Forense.',
+                          ),
+                          successMessage: 'Mediação decidida: valor estornado ao cliente.',
+                        ),
+                child: const Text('Decidir Mediação · Estornar Cliente'),
+              ),
+              OutlinedButton(
+                key: const ValueKey<String>('ceo-btn-mediation-release'),
+                onPressed: _adminBusy
+                    ? null
+                    : () => _executeOrderAction(
+                          title: 'Decidir Mediação: Liberar ao Profissional',
+                          body:
+                              'Confirma a liberação da custódia do pedido ${d.orderCode} para a janela de maturação do profissional?',
+                          confirmLabel: 'Liberar Repasse',
+                          action: () => widget.repository.resolveJobMediation(
+                            jobId: widget.jobId,
+                            resolution: 'RELEASE_PROVIDER',
+                            notes: 'Repasse liberado pelo CEO após análise forense.',
+                          ),
+                          successMessage: 'Mediação decidida: repasse liberado para maturação.',
+                        ),
+                child: const Text('Decidir Mediação · Liberar Repasse'),
+              ),
+              if (hasDuress)
+                FilledButton(
+                  key: const ValueKey<String>('ceo-btn-release-duress'),
+                  onPressed: _adminBusy
+                      ? null
+                      : () => _executeOrderAction(
+                            title: 'Liberar Congelamento Anti-Coação',
+                            body:
+                                'Confirma o encerramento do bloqueio silencioso Anti-Coação (FROZEN_UNDER_DURESS) estornando os fundos com segurança ao cliente?',
+                            confirmLabel: 'Encerrar Bloqueio Anti-Coação',
+                            action: () => widget.repository.releaseDuressFreeze(
+                              jobId: widget.jobId,
+                              resolution: 'REFUND_CLIENT',
+                              notes: 'Congelamento Anti-Coação encerrado com segurança pelo CEO.',
+                            ),
+                            successMessage:
+                                'Congelamento Anti-Coação liberado e registrado em auditoria.',
+                          ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: FounderSovereignTokens.crimsonAlert,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Liberar Congelamento Anti-Coação'),
+                )
+              else
+                OutlinedButton(
+                  key: const ValueKey<String>('ceo-btn-release-duress'),
+                  onPressed: _adminBusy
+                      ? null
+                      : () => _executeOrderAction(
+                            title: 'Liberar Congelamento Anti-Coação',
+                            body:
+                                'Deseja verificar e destravar eventual bloqueio Anti-Coação vinculado a este pedido?',
+                            confirmLabel: 'Confirmar Destravamento',
+                            action: () => widget.repository.releaseDuressFreeze(
+                              jobId: widget.jobId,
+                              resolution: 'RELEASE_PROVIDER',
+                              notes: 'Destravamento verificado pelo CEO.',
+                            ),
+                            successMessage: 'Verificação Anti-Coação concluída e registrada.',
+                          ),
+                  child: const Text('Liberar Congelamento Anti-Coação'),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -3744,7 +3960,9 @@ class _FounderUsersCrmDirectoryCardState
                             FounderUserDetailSheet.show(
                               context,
                               user: u,
+                              repository: widget.repository,
                               privacyBlurActive: widget.privacyBlurActive,
+                              onUpdated: _loadUsers,
                             );
                           },
                           child: Padding(
@@ -3903,20 +4121,26 @@ class _FounderUsersCrmDirectoryCardState
 }
 
 /// Ficha executiva detalhada de Cliente ou Profissional ao tocar no diretório.
-class FounderUserDetailSheet extends StatelessWidget {
+class FounderUserDetailSheet extends StatefulWidget {
   const FounderUserDetailSheet({
     super.key,
     required this.user,
+    this.repository,
     this.privacyBlurActive = false,
+    this.onUpdated,
   });
 
   final CeoRealUserDirectoryRow user;
+  final FounderCockpitRepository? repository;
   final bool privacyBlurActive;
+  final VoidCallback? onUpdated;
 
   static Future<void> show(
     BuildContext context, {
     required CeoRealUserDirectoryRow user,
+    FounderCockpitRepository? repository,
     bool privacyBlurActive = false,
+    VoidCallback? onUpdated,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -3926,13 +4150,78 @@ class FounderUserDetailSheet extends StatelessWidget {
       builder: (_) => FounderUserDetailSheet(
         key: const ValueKey<String>('ceo-user-detail-sheet'),
         user: user,
+        repository: repository,
         privacyBlurActive: privacyBlurActive,
+        onUpdated: onUpdated,
       ),
     );
   }
 
   @override
+  State<FounderUserDetailSheet> createState() => _FounderUserDetailSheetState();
+}
+
+class _FounderUserDetailSheetState extends State<FounderUserDetailSheet> {
+  late bool _kycApproved = widget.user.isKycApproved;
+  bool _trustedAnchor = false;
+  bool _busy = false;
+  String? _feedback;
+
+  Future<void> _confirmAndRun({
+    required String title,
+    required String body,
+    required String confirmLabel,
+    required Future<void> Function() run,
+  }) async {
+    final repo = widget.repository;
+    if (repo == null || _busy) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: FounderSovereignTokens.obsidianCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: FounderSovereignTokens.crispBorder),
+        ),
+        title: Text(title, style: FounderSovereignTokens.titleStyle(fontSize: 16)),
+        content: Text(body, style: FounderSovereignTokens.subtitleStyle(fontSize: 13)),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: FounderSovereignTokens.imperialGoldBright,
+              foregroundColor: FounderSovereignTokens.obsidianBackground,
+            ),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _feedback = null;
+    });
+    try {
+      await run();
+      widget.onUpdated?.call();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _feedback = e.toString());
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final user = widget.user;
+    final privacyBlurActive = widget.privacyBlurActive;
     final safeBottom = FounderSovereignTokens.modalBottomSafeSpace(
       context,
       extraWhenKeyboardClosed: 20,
@@ -3982,13 +4271,18 @@ class FounderUserDetailSheet extends StatelessWidget {
                                     : FounderSovereignTokens.secondaryInk),
                           ),
                           _StatusTag(
-                            label: user.isKycApproved
+                            label: _kycApproved
                                 ? 'Documentos aprovados'
                                 : 'Documentos pendentes',
-                            color: user.isKycApproved
+                            color: _kycApproved
                                 ? FounderSovereignTokens.solvencyEmerald
                                 : FounderSovereignTokens.warmAmber,
                           ),
+                          if (_trustedAnchor)
+                            const _StatusTag(
+                              label: 'Profissional Âncora',
+                              color: FounderSovereignTokens.imperialGoldBright,
+                            ),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -4004,6 +4298,139 @@ class FounderUserDetailSheet extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
+            if (widget.repository != null) ...<Widget>[
+              FounderGlassCard(
+                key: const ValueKey<String>('ceo-user-sovereign-actions-card'),
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        const FounderPrecisionIcon(
+                          FounderIconGlyph.shieldVerified,
+                          size: 16,
+                          color: FounderSovereignTokens.imperialGoldBright,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Governança Soberana do CEO',
+                            style: FounderSovereignTokens.titleStyle(fontSize: 13.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_feedback != null) ...<Widget>[
+                      const SizedBox(height: 6),
+                      Text(
+                        _feedback!,
+                        style: const TextStyle(
+                          color: FounderSovereignTokens.solvencyEmerald,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: <Widget>[
+                        OutlinedButton(
+                          key: const ValueKey<String>('ceo-btn-approve-kyc'),
+                          onPressed: _busy
+                              ? null
+                              : () => _confirmAndRun(
+                                    title: 'Aprovar KYC manualmente',
+                                    body:
+                                        'Confirma a aprovação soberana do KYC de ${user.fullName}? O evento será gravado de forma imutável na auditoria.',
+                                    confirmLabel: 'Aprovar KYC',
+                                    run: () async {
+                                      await widget.repository!.decideUserKyc(
+                                        targetUserId: user.userId,
+                                        approve: true,
+                                        reason: 'Aprovado no Diretório Executivo pelo CEO.',
+                                      );
+                                      if (mounted) {
+                                        setState(() {
+                                          _kycApproved = true;
+                                          _feedback = 'KYC aprovado e registrado na auditoria.';
+                                        });
+                                      }
+                                    },
+                                  ),
+                          child: const Text('Aprovar KYC'),
+                        ),
+                        OutlinedButton(
+                          key: const ValueKey<String>('ceo-btn-reject-kyc'),
+                          onPressed: _busy
+                              ? null
+                              : () => _confirmAndRun(
+                                    title: 'Reprovar / Suspender KYC',
+                                    body:
+                                        'Confirma a reprovação do KYC e suspensão cautelar de ${user.fullName}?',
+                                    confirmLabel: 'Reprovar KYC',
+                                    run: () async {
+                                      await widget.repository!.decideUserKyc(
+                                        targetUserId: user.userId,
+                                        approve: false,
+                                        reason: 'Reprovado no Diretório Executivo pelo CEO.',
+                                      );
+                                      if (mounted) {
+                                        setState(() {
+                                          _kycApproved = false;
+                                          _trustedAnchor = false;
+                                          _feedback = 'KYC reprovado e registrado na auditoria.';
+                                        });
+                                      }
+                                    },
+                                  ),
+                          child: const Text('Reprovar KYC'),
+                        ),
+                        if (user.isProvider)
+                          OutlinedButton(
+                            key: const ValueKey<String>('ceo-btn-toggle-anchor'),
+                            onPressed: _busy
+                                ? null
+                                : () {
+                                    final nextGrant = !_trustedAnchor;
+                                    _confirmAndRun(
+                                      title: nextGrant
+                                          ? 'Conceder Selo Profissional Âncora'
+                                          : 'Revogar Selo Profissional Âncora',
+                                      body: nextGrant
+                                          ? 'Confirma a concessão do Selo Âncora (liquidação prioritária D+2) para ${user.fullName}?'
+                                          : 'Confirma a revogação do Selo Âncora de ${user.fullName}?',
+                                      confirmLabel: nextGrant ? 'Conceder Selo' : 'Revogar Selo',
+                                      run: () async {
+                                        await widget.repository!.setTrustedAnchor(
+                                          targetUserId: user.userId,
+                                          grant: nextGrant,
+                                          reason: 'Atualizado pelo CEO no Diretório Executivo.',
+                                        );
+                                        if (mounted) {
+                                          setState(() {
+                                            _trustedAnchor = nextGrant;
+                                            _feedback = nextGrant
+                                                ? 'Selo Profissional Âncora concedido.'
+                                                : 'Selo Profissional Âncora revogado.';
+                                          });
+                                        }
+                                      },
+                                    );
+                                  },
+                            child: Text(
+                              _trustedAnchor ? 'Revogar Selo Âncora' : 'Conceder Selo Âncora',
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             FounderGlassCard(
               variant: FounderCardVariant.elevated,
               padding: const EdgeInsets.all(16),

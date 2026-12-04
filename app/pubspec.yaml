@@ -1,7 +1,7 @@
 name: desperrengue_app
 description: "Desperrengue: marketplace de serviços residenciais."
 publish_to: "none"
-version: 2.40.0+239921500
+version: 2.41.0+239921600
 
 environment:
   sdk: ^3.13.4
@@ -34,8 +34,8 @@ dependencies:
   path_provider: ^2.1.6
   permission_handler: ^13.0.2
   qr_flutter: ^4.1.0
+  record: ^7.2.0
   shared_preferences: ^2.5.6
-  speech_to_text: ^7.5.0
   supabase_flutter: ^2.17.2
   url_launcher: ^6.3.3
   video_player: ^2.14.1

@@ -7,11 +7,15 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
-const WEBHOOK_SECRET = Deno.env.get("WEBHOOK_SECRET") ?? "";
+const CONFIGURED_WEBHOOK_SECRETS = [
+  Deno.env.get("WEBHOOK_SECRET") ?? "",
+  Deno.env.get("KYC_WEBHOOK_SECRET") ?? "",
+  Deno.env.get("SUPABASE_KYC_WEBHOOK_SECRET") ?? "",
+].map((s) => s.trim()).filter((s) => s.length > 0);
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const SERVICE_ROLE_KEY = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
 const FROM = Deno.env.get("EMAIL_FROM") ??
-  "Desperrengue Segurança <onboarding@desperrengue.tech>";
+  "Desperrengue Segurança <seguranca@desperrengue.com.br>";
 const DEEP_LINK = Deno.env.get("ONBOARDING_DEEP_LINK") ??
   "desperrengue://onboarding/ativar";
 
@@ -139,11 +143,19 @@ function buildReminderEmail(row: ReminderRow): { subject: string; html: string }
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
-  const providedSecret = req.headers.get("x-webhook-secret") ?? "";
-  const authHeader = req.headers.get("authorization") ?? "";
-  const isWebhookAuthed = Boolean(WEBHOOK_SECRET) && safeEqual(providedSecret, WEBHOOK_SECRET);
-  const isServiceRoleAuthed = Boolean(SERVICE_ROLE_KEY) &&
-    authHeader === `Bearer ${SERVICE_ROLE_KEY}`;
+  const providedSecret = (req.headers.get("x-webhook-secret") ?? "").trim();
+  const authHeader = (req.headers.get("authorization") ?? "").trim();
+  const bearerToken = authHeader.toLowerCase().startsWith("bearer ")
+    ? authHeader.slice(7).trim()
+    : "";
+
+  let isWebhookAuthed = false;
+  for (const sec of CONFIGURED_WEBHOOK_SECRETS) {
+    if (providedSecret && safeEqual(providedSecret, sec)) isWebhookAuthed = true;
+    if (bearerToken && safeEqual(bearerToken, sec)) isWebhookAuthed = true;
+  }
+  const isServiceRoleAuthed = Boolean(SERVICE_ROLE_KEY && bearerToken) &&
+    safeEqual(bearerToken, SERVICE_ROLE_KEY);
 
   if (!isWebhookAuthed && !isServiceRoleAuthed) {
     return json({ error: "Unauthorized" }, 401);

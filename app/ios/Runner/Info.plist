@@ -68,14 +68,14 @@
 		</array>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>O Desperrengue usa o microfone para você descrever o serviço por voz.</string>
-		<key>NSSpeechRecognitionUsageDescription</key>
-		<string>O Desperrengue transforma a sua fala em texto para montar o pedido de serviço.</string>
 		<key>NSCameraUsageDescription</key>
 		<string>O Desperrengue usa a câmera para fotografar seus documentos e selfie na verificação de identidade.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>O Desperrengue usa sua localização para preencher o endereço do atendimento e encontrar profissionais perto de você.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>O Desperrengue acessa suas fotos para anexar o documento de identificação na verificação.</string>
+		<key>ITSAppUsesNonExemptEncryption</key>
+		<false/>
 		<key>CFBundleURLTypes</key>
 		<array>
 			<dict>

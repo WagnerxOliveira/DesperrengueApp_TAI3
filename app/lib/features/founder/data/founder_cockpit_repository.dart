@@ -1574,6 +1574,94 @@ class FounderCockpitRepository {
     await fetchLiveSnapshot();
   }
 
+  /// Ação administrativa soberana (`DIV-12`): aprova ou reprova o KYC de Cliente/Profissional
+  /// registrando trilha imutável WORM em `founder_audit_events`.
+  Future<Map<String, dynamic>> decideUserKyc({
+    required String targetUserId,
+    required bool approve,
+    String? reason,
+  }) async {
+    final session = _requireActiveSession();
+    final res = await _gateway.callRpc(
+      'ceo_admin_decide_user_kyc',
+      <String, dynamic>{
+        'p_stepup_token': session.stepUpCredentialHex,
+        'p_device_hash': session.deviceHashHex,
+        'p_target_user_id': targetUserId.trim(),
+        'p_decision': approve ? 'APPROVE' : 'REJECT',
+        if (reason != null && reason.trim().isNotEmpty) 'p_reason': reason.trim(),
+      },
+    );
+    await fetchLiveSnapshot();
+    return res;
+  }
+
+  /// Ação administrativa soberana (`DIV-12`): concede ou revoga o Selo Profissional Âncora
+  /// (`is_trusted_anchor` / `VERIFIED_ANCHOR`).
+  Future<Map<String, dynamic>> setTrustedAnchor({
+    required String targetUserId,
+    required bool grant,
+    String? reason,
+  }) async {
+    final session = _requireActiveSession();
+    final res = await _gateway.callRpc(
+      'ceo_admin_set_trusted_anchor',
+      <String, dynamic>{
+        'p_stepup_token': session.stepUpCredentialHex,
+        'p_device_hash': session.deviceHashHex,
+        'p_target_user_id': targetUserId.trim(),
+        'p_grant': grant,
+        if (reason != null && reason.trim().isNotEmpty) 'p_reason': reason.trim(),
+      },
+    );
+    await fetchLiveSnapshot();
+    return res;
+  }
+
+  /// Ação administrativa soberana (`DIV-12`): decide mediação de pedido (`REFUND_CLIENT`,
+  /// `RELEASE_PROVIDER` ou `TRIGGER_LAYER3`).
+  Future<Map<String, dynamic>> resolveJobMediation({
+    required String jobId,
+    required String resolution,
+    String? notes,
+  }) async {
+    final session = _requireActiveSession();
+    final res = await _gateway.callRpc(
+      'ceo_admin_resolve_job_mediation',
+      <String, dynamic>{
+        'p_stepup_token': session.stepUpCredentialHex,
+        'p_device_hash': session.deviceHashHex,
+        'p_job_id': jobId.trim(),
+        'p_resolution': resolution.trim().toUpperCase(),
+        if (notes != null && notes.trim().isNotEmpty) 'p_notes': notes.trim(),
+      },
+    );
+    await fetchLiveSnapshot();
+    return res;
+  }
+
+  /// Ação administrativa soberana (`DIV-12`): libera congelamento silencioso Anti-Coação
+  /// (`FROZEN_UNDER_DURESS`) estornando ao cliente ou liberando repasse após verificação.
+  Future<Map<String, dynamic>> releaseDuressFreeze({
+    String? jobId,
+    String resolution = 'REFUND_CLIENT',
+    String? notes,
+  }) async {
+    final session = _requireActiveSession();
+    final res = await _gateway.callRpc(
+      'ceo_admin_release_duress_freeze',
+      <String, dynamic>{
+        'p_stepup_token': session.stepUpCredentialHex,
+        'p_device_hash': session.deviceHashHex,
+        if (jobId != null && jobId.trim().isNotEmpty) 'p_job_id': jobId.trim(),
+        'p_resolution': resolution.trim().toUpperCase(),
+        if (notes != null && notes.trim().isNotEmpty) 'p_notes': notes.trim(),
+      },
+    );
+    await fetchLiveSnapshot();
+    return res;
+  }
+
   /// Solicita retirada de lucro / pró-labore exclusivamente para o destino titular travado
   /// (Zero digitação de chave PIX), operando em `SANDBOX_PRE_CNPJ` (R$ 0) ou `PRODUCTION_SLU`.
   Future<Map<String, dynamic>> requestProfitDistribution({

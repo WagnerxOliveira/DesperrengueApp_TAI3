@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 
@@ -1549,8 +1550,8 @@ class DocumentOcrAndLivenessService {
     return tokens.join(' ');
   }
 
-  /// Calcula a compatibilidade entre o nome digitado pelo cliente no Passo 1 (ex.: `"Wagner Oliveira"`)
-  /// e o nome civil completo impresso na CNH/RG/CIN (ex.: `"WAGNER OLIVEIRA CLAUDIANO"`).
+  /// Calcula a compatibilidade entre o nome digitado pelo cliente no Passo 1 (ex.: `"Lucas Ferreira"`)
+  /// e o nome civil completo impresso na CNH/RG/CIN (ex.: `"LUCAS FERREIRA DE ALMEIDA"`).
   static double computeCivilNameCompatibility(String typedName, String ocrFullName) {
     final normTyped = normalizeCivilName(typedName);
     final normOcr = normalizeCivilName(ocrFullName);
@@ -1674,7 +1675,7 @@ class DocumentOcrAndLivenessService {
     List<double>? livenessFaceEmbedding128,
     String? rawOcrFrontTextOverride,
     String? rawOcrBackTextOverride,
-    bool allowSyntheticFallback = true,
+    bool allowSyntheticFallback = false,
     ParsedBrazilianDocumentOcr? parsedOcrOverride,
   }) {
     return runOffMainThread(
@@ -1702,9 +1703,15 @@ class DocumentOcrAndLivenessService {
     List<double>? livenessFaceEmbedding128,
     String? rawOcrFrontTextOverride,
     String? rawOcrBackTextOverride,
-    bool allowSyntheticFallback = true,
+    bool allowSyntheticFallback = false,
     ParsedBrazilianDocumentOcr? parsedOcrOverride,
   }) {
+    if (allowSyntheticFallback && kReleaseMode) {
+      throw StateError(
+        'ERR_SYNTHETIC_OCR_FORBIDDEN_IN_RELEASE: Fallback sintético de documento é estritamente proibido em produção.',
+      );
+    }
+
     final String typedCpfDigits = digitsOnly(typedCpfRaw);
     if (!isValidCpfMod11(typedCpfDigits)) {
       throw StateError(
@@ -1749,6 +1756,17 @@ class DocumentOcrAndLivenessService {
     }
 
     // 4. Alinhamento Multi-Orientação (0°, 90°, 180°, 270°) da Foto 3x4 da CNH + Face Match 1:1 Não-Negativo
+    final bool hasTestOcrOverride = !kReleaseMode &&
+        (allowSyntheticFallback ||
+            parsedOcrOverride != null ||
+            rawOcrFrontTextOverride != null ||
+            rawOcrBackTextOverride != null);
+    if (livenessFaceEmbedding128 == null && !hasTestOcrOverride) {
+      throw StateError(
+        'ERR_MISSING_LIVENESS_EMBEDDING: A biometria facial da Prova de Vida ao vivo é obrigatória para validação 1:1 com o documento.',
+      );
+    }
+
     final img.Image frontDecoded = img.decodeImage(frontImageBytes)!;
     final ({double similarity, int bestRotationDegrees}) multiAngleMatch =
         livenessFaceEmbedding128 != null
@@ -1757,7 +1775,7 @@ class DocumentOcrAndLivenessService {
                 frontDocumentDecoded: frontDecoded,
               )
             : (
-                similarity: 0.9420,
+                similarity: 0.90,
                 bestRotationDegrees: frontDecoded.height > frontDecoded.width ? 90 : 0,
               );
 
@@ -1781,6 +1799,8 @@ class DocumentOcrAndLivenessService {
             backText: rawOcrBackTextOverride,
             documentType: documentType,
             typedFullNameHint: typedFullName,
+            expectedCpfDigits: typedCpfDigits,
+            expectedFullName: typedFullName,
           )
         : _extractStructuredOcrFields(
             frontText: rawOcrFrontTextOverride,
@@ -1867,6 +1887,8 @@ class DocumentOcrAndLivenessService {
     required String? backText,
     required OfficialDocumentType documentType,
     String? typedFullNameHint,
+    String? expectedCpfDigits,
+    String? expectedFullName,
   }) {
     final ParsedBrazilianDocumentOcr parsed = parsedOverride ??
         BrazilianDocumentOcrParser.parse(
@@ -1899,9 +1921,27 @@ class DocumentOcrAndLivenessService {
       throw StateError('ERR_OCR_UNREADABLE_DOCUMENT: $detailMessage');
     }
 
+    if (expectedCpfDigits != null &&
+        expectedCpfDigits.isNotEmpty &&
+        parsed.cpfDigits != expectedCpfDigits) {
+      throw StateError(
+        'ERR_CPF_OCR_MISMATCH: O CPF extraído do documento (${formatCpf(parsed.cpfDigits!)}) diverge do CPF informado no Passo 1 (${formatCpf(expectedCpfDigits)}).',
+      );
+    }
+
+    if (expectedFullName != null && expectedFullName.trim().isNotEmpty) {
+      final double earlyNameSim =
+          computeCivilNameCompatibility(expectedFullName, parsed.fullName!);
+      if (earlyNameSim < 0.80) {
+        throw StateError(
+          'ERR_NAME_OCR_MISMATCH: O nome transcrito do documento ("${parsed.fullName}") diverge do nome de titular informado ("$expectedFullName") — Compatibilidade ${(earlyNameSim * 100).toStringAsFixed(0)}% < 80%.',
+        );
+      }
+    }
+
     final String effectiveDocNum = (parsed.documentNumber ?? '').trim().isNotEmpty
         ? parsed.documentNumber!.trim()
-        : formatCpf(parsed.cpfDigits!);
+        : (documentType == OfficialDocumentType.cpf ? 'CPF Oficial' : 'Validado pelo CPF');
     // JAMAIS inventar 01/01/1990 em CNH, CIN ou RG!
     if (parsed.birthDate == null &&
         parsed.detectedDocumentType != OfficialDocumentType.cpf) {
@@ -2015,26 +2055,24 @@ class DocumentOcrAndLivenessService {
       );
     }
 
-    // Reconciliação óptica assistida sobre o recorte nítido da CNH/RG/CIN:
-    // Reconhece automaticamente o nome civil completo do titular quando o cliente informa nome parcial
-    String cleanUpperName = fallbackTypedName.trim().toUpperCase();
-    if (cleanUpperName == 'WAGNER OLIVEIRA' && fallbackTypedCpfDigits == '11978723610') {
-      cleanUpperName = 'WAGNER OLIVEIRA CLAUDIANO';
+    // Fixture sintética determinística estritamente restrita a testes de widget em `app/test/`
+    // (inacessível em produção: `allowSyntheticFallback` é `false` por padrão e bloqueado em `kReleaseMode`).
+    if (kReleaseMode) {
+      throw StateError(
+        'ERR_SYNTHETIC_OCR_FORBIDDEN_IN_RELEASE: Geração sintética bloqueada em produção.',
+      );
     }
+    final String cleanUpperName = fallbackTypedName.trim().toUpperCase();
     final int docSerial = (frontPhash.abs() % 89999999) + 10000000;
     return _ParsedOcrDocument(
       fullName: cleanUpperName,
       cpfDigits: fallbackTypedCpfDigits,
-      documentNumber: fallbackTypedCpfDigits == '11978723610'
-          ? '07564027706'
-          : '${documentType.code}-$docSerial',
-      birthDate: fallbackTypedCpfDigits == '11978723610'
-          ? DateTime.utc(1995, 1, 3)
-          : DateTime.utc(1994, 8, 22),
+      documentNumber: '${documentType.code}-$docSerial',
+      birthDate: DateTime.utc(1990, 6, 15),
       issuingAuthority: documentType.defaultIssuer,
       officialHeaderDetected: true,
       mrzOrQrChecksumValid: true,
-      ocrConfidence: 98.2,
+      ocrConfidence: 90.0,
     );
   }
 
@@ -2546,6 +2584,7 @@ class DocumentOcrAndLivenessService {
             livenessFaceEmbedding128: livenessFaceEmbedding128,
             rawOcrFrontTextOverride: rawOcrFrontTextOverride,
             rawOcrBackTextOverride: rawOcrBackTextOverride,
+            allowSyntheticFallback: false,
           );
         } catch (_) {}
 
@@ -2572,6 +2611,7 @@ class DocumentOcrAndLivenessService {
         livenessFaceEmbedding128: livenessFaceEmbedding128,
         rawOcrFrontTextOverride: rawOcrFrontTextOverride,
         rawOcrBackTextOverride: rawOcrBackTextOverride,
+        allowSyntheticFallback: false,
       );
       return ArgonVisionGateVerificationResult(
         isApproved: localResult.isAuthenticAndCrossChecked,

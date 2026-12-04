@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/ui/design_system/design_system.dart';
+import 'widgets/account_sheet_illustrations.dart';
 
 /// Ações possíveis ao interagir com [ExistingAccountDetectedSheet].
 enum ExistingAccountSheetAction {
@@ -21,60 +22,15 @@ enum ExistingCpfSheetAction {
   reviewCpfDigits,
 }
 
-class _SheetIdentifierPill extends StatelessWidget {
-  const _SheetIdentifierPill({
+class _ProtectionKickerChip extends StatelessWidget {
+  const _ProtectionKickerChip({
     required this.label,
-    this.icon,
-  });
-
-  final String label;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final tk = context.tk;
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.s16,
-          vertical: AppSpace.s8,
-        ),
-        decoration: BoxDecoration(
-          color: tk.surface,
-          borderRadius: BorderRadius.circular(AppGeometry.pillRadius),
-          border: Border.all(color: tk.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 18, color: tk.accentInk),
-              const SizedBox(width: AppSpace.s8),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: AppType.tabular(AppType.bodySm).copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: tk.accentInk,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetBadgeIcon extends StatelessWidget {
-  const _SheetBadgeIcon({
     required this.icon,
     required this.background,
     required this.foreground,
   });
 
+  final String label;
   final IconData icon;
   final Color background;
   final Color foreground;
@@ -82,16 +38,167 @@ class _SheetBadgeIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Container(
-        width: 58,
-        height: 58,
+      child: DecoratedBox(
         decoration: BoxDecoration(
           color: background,
-          shape: BoxShape.circle,
-          border: Border.all(color: foreground.withValues(alpha: 0.22)),
+          borderRadius: BorderRadius.circular(AppGeometry.pillRadius),
+          border: Border.all(color: foreground.withValues(alpha: 0.28)),
         ),
-        child: Icon(icon, color: foreground, size: 30),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.s12,
+            vertical: AppSpace.s4,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: foreground),
+              const SizedBox(width: AppSpace.s8),
+              Flexible(
+                child: Text(
+                  label,
+                  style: AppType.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: foreground,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _IdentityCredentialCard extends StatelessWidget {
+  const _IdentityCredentialCard({
+    super.key,
+    required this.glyph,
+    required this.overline,
+    required this.value,
+    required this.accentColor,
+    required this.softFillColor,
+    this.tabular = false,
+    this.showVerifiedBadge = false,
+  });
+
+  final AccountTileGlyph glyph;
+  final String overline;
+  final String value;
+  final Color accentColor;
+  final Color softFillColor;
+  final bool tabular;
+  final bool showVerifiedBadge;
+
+  @override
+  Widget build(BuildContext context) {
+    final tk = context.tk;
+    final showTrailing = showVerifiedBadge && !context.layout.isLargeText;
+    final valueStyle = (tabular
+            ? AppType.tabular(AppType.titleSm)
+            : AppType.bodyStrong)
+        .copyWith(color: tk.text);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tk.surface,
+        borderRadius: BorderRadius.circular(AppGeometry.itemRadius),
+        border: Border.all(
+          color: accentColor.withValues(alpha: tk.isDark ? 0.30 : 0.24),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.s12,
+          vertical: AppSpace.s12,
+        ),
+        child: Row(
+          children: [
+            AccountDuotoneIconTile(
+              glyph: glyph,
+              accentColor: accentColor,
+              softFillColor: softFillColor,
+              size: 40,
+            ),
+            const SizedBox(width: AppSpace.s12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    overline,
+                    style: AppType.overline.copyWith(color: tk.textMuted),
+                  ),
+                  const SizedBox(height: AppSpace.s2),
+                  Text(value, style: valueStyle),
+                ],
+              ),
+            ),
+            if (showTrailing) ...[
+              const SizedBox(width: AppSpace.s8),
+              AccountDuotoneIconTile(
+                glyph: AccountTileGlyph.activeProtection,
+                accentColor: tk.successInk,
+                softFillColor: tk.successSoft,
+                size: 32,
+                radius: 10,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SecurityFeatureRow extends StatelessWidget {
+  const _SecurityFeatureRow({
+    required this.glyph,
+    required this.accentColor,
+    required this.softFillColor,
+    required this.title,
+    required this.description,
+  });
+
+  final AccountTileGlyph glyph;
+  final Color accentColor;
+  final Color softFillColor;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final tk = context.tk;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AccountDuotoneIconTile(
+          glyph: glyph,
+          accentColor: accentColor,
+          softFillColor: softFillColor,
+          size: 38,
+        ),
+        const SizedBox(width: AppSpace.s12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: AppType.bodyStrong.copyWith(color: tk.text),
+              ),
+              const SizedBox(height: AppSpace.s2),
+              Text(
+                description,
+                style: AppType.bodySm.copyWith(color: tk.textMuted),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -139,23 +246,29 @@ class ExistingAccountDetectedSheet extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: AppSpace.s8),
-        _SheetBadgeIcon(
-          icon: Icons.verified_user_rounded,
-          background: tk.accentSoft,
-          foreground: tk.accentInk,
+        const SizedBox(height: AppSpace.s4),
+        const Center(
+          child: AccountSheetHeroEmblem(
+            kind: AccountEmblemKind.verifiedAccount,
+          ),
         ),
-        const SizedBox(height: AppSpace.s16),
-        Text(
-          'Você já possui uma conta no Desperrengue',
-          textAlign: TextAlign.center,
-          style: AppType.headline.copyWith(color: tk.accentInk),
+        const SizedBox(height: AppSpace.s12),
+        Semantics(
+          header: true,
+          child: Text(
+            'Você já possui uma conta no Desperrengue',
+            textAlign: TextAlign.center,
+            style: AppType.headline.copyWith(color: tk.text),
+          ),
         ),
         if (cleanEmail.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.s12),
-          _SheetIdentifierPill(
-            label: cleanEmail,
-            icon: Icons.mail_outline_rounded,
+          const SizedBox(height: AppSpace.s16),
+          _IdentityCredentialCard(
+            glyph: AccountTileGlyph.mailEnvelope,
+            overline: 'CONTA LOCALIZADA',
+            value: cleanEmail,
+            accentColor: tk.accentInk,
+            softFillColor: tk.accentSoft,
           ),
         ],
         const SizedBox(height: AppSpace.s16),
@@ -173,10 +286,11 @@ class ExistingAccountDetectedSheet extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.swap_horiz_rounded,
-                color: tk.successInk,
-                size: 22,
+              AccountDuotoneIconTile(
+                glyph: AccountTileGlyph.dualProfiles,
+                accentColor: tk.successInk,
+                softFillColor: tk.card,
+                size: 38,
               ),
               const SizedBox(width: AppSpace.s12),
               Expanded(
@@ -195,6 +309,8 @@ class ExistingAccountDetectedSheet extends StatelessWidget {
         AppButton(
           key: const Key('btn-existing-account-go-login'),
           label: 'Entrar na minha conta',
+          icon: Icons.login_rounded,
+          trailingArrow: true,
           onPressed: () {
             if (onGoToLogin != null) {
               onGoToLogin!();
@@ -209,6 +325,7 @@ class ExistingAccountDetectedSheet extends StatelessWidget {
         AppButton(
           key: const Key('btn-existing-account-recover-password'),
           label: 'Esqueci minha senha',
+          icon: Icons.lock_reset_rounded,
           variant: AppButtonVariant.secondary,
           onPressed: () {
             if (onRecoverPassword != null) {
@@ -240,10 +357,24 @@ class ExistingAccountDetectedSheet extends StatelessWidget {
               ),
               foregroundColor: tk.accentInk,
             ),
-            child: Text(
-              'Usar outro e-mail',
-              textAlign: TextAlign.center,
-              style: AppType.button.copyWith(color: tk.accentInk),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.alternate_email_rounded,
+                  size: 18,
+                  color: tk.accentInk,
+                ),
+                const SizedBox(width: AppSpace.s8),
+                Flexible(
+                  child: Text(
+                    'Usar outro e-mail',
+                    textAlign: TextAlign.center,
+                    style: AppType.button.copyWith(color: tk.accentInk),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -291,23 +422,29 @@ class PendingVerificationDetectedSheet extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: AppSpace.s8),
-        _SheetBadgeIcon(
-          icon: Icons.mark_email_unread_rounded,
-          background: tk.warningSoft,
-          foreground: tk.warningInk,
+        const SizedBox(height: AppSpace.s4),
+        const Center(
+          child: AccountSheetHeroEmblem(
+            kind: AccountEmblemKind.pendingEmail,
+          ),
         ),
-        const SizedBox(height: AppSpace.s16),
-        Text(
-          'Confirmação de e-mail pendente',
-          textAlign: TextAlign.center,
-          style: AppType.headline.copyWith(color: tk.accentInk),
+        const SizedBox(height: AppSpace.s12),
+        Semantics(
+          header: true,
+          child: Text(
+            'Confirmação de e-mail pendente',
+            textAlign: TextAlign.center,
+            style: AppType.headline.copyWith(color: tk.text),
+          ),
         ),
         if (cleanEmail.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.s12),
-          _SheetIdentifierPill(
-            label: cleanEmail,
-            icon: Icons.mail_outline_rounded,
+          const SizedBox(height: AppSpace.s16),
+          _IdentityCredentialCard(
+            glyph: AccountTileGlyph.mailEnvelope,
+            overline: 'E-MAIL PENDENTE',
+            value: cleanEmail,
+            accentColor: tk.warningInk,
+            softFillColor: tk.warningSoft,
           ),
         ],
         const SizedBox(height: AppSpace.s16),
@@ -320,6 +457,7 @@ class PendingVerificationDetectedSheet extends StatelessWidget {
         AppButton(
           key: const Key('btn-pending-resend-and-verify'),
           label: 'Enviar novo código e confirmar agora',
+          icon: Icons.mark_email_read_rounded,
           onPressed: () {
             if (onResendAndVerify != null) {
               onResendAndVerify!();
@@ -334,6 +472,7 @@ class PendingVerificationDetectedSheet extends StatelessWidget {
         AppButton(
           key: const Key('btn-pending-verification-back'),
           label: 'Voltar',
+          icon: Icons.arrow_back_rounded,
           variant: AppButtonVariant.tertiary,
           onPressed: () {
             if (onBack != null) {
@@ -389,35 +528,92 @@ class ExistingCpfAccountSheet extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: AppSpace.s8),
-        _SheetBadgeIcon(
-          icon: Icons.shield_rounded,
-          background: tk.accentSoft,
-          foreground: tk.accentInk,
-        ),
-        const SizedBox(height: AppSpace.s16),
-        Text(
-          'CPF já vinculado a uma conta existente',
-          textAlign: TextAlign.center,
-          style: AppType.headline.copyWith(color: tk.accentInk),
-        ),
-        if (cleanCpf.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.s12),
-          _SheetIdentifierPill(
-            label: 'CPF: $cleanCpf',
-            icon: Icons.badge_outlined,
+        const SizedBox(height: AppSpace.s4),
+        const Center(
+          child: AccountSheetHeroEmblem(
+            kind: AccountEmblemKind.cpfVault,
           ),
-        ],
-        const SizedBox(height: AppSpace.s16),
+        ),
+        const SizedBox(height: AppSpace.s12),
+        _ProtectionKickerChip(
+          label: 'Conta protegida',
+          icon: Icons.verified_user_rounded,
+          background: tk.successSoft,
+          foreground: tk.successInk,
+        ),
+        const SizedBox(height: AppSpace.s12),
+        Semantics(
+          header: true,
+          child: Text(
+            'CPF já vinculado a uma conta existente',
+            textAlign: TextAlign.center,
+            style: AppType.headline.copyWith(color: tk.text),
+          ),
+        ),
+        const SizedBox(height: AppSpace.s8),
         Text(
-          'Identificamos que este CPF já possui cadastro no Desperrengue. Para sua proteção contra fraudes, cada pessoa mantém uma única conta — que já libera tanto o modo Cliente quanto o modo Profissional.',
+          'Este CPF já possui cadastro ativo no Desperrengue.',
           textAlign: TextAlign.center,
           style: AppType.bodySm.copyWith(color: tk.textMuted),
         ),
-        const SizedBox(height: AppSpace.s24),
+        if (cleanCpf.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.s16),
+          _IdentityCredentialCard(
+            key: const Key('cpf-conflict-credential-card'),
+            glyph: AccountTileGlyph.cpfDocument,
+            overline: 'DOCUMENTO IDENTIFICADO',
+            value: 'CPF: $cleanCpf',
+            accentColor: tk.accentInk,
+            softFillColor: tk.accentSoft,
+            tabular: true,
+            showVerifiedBadge: true,
+          ),
+        ],
+        const SizedBox(height: AppSpace.s12),
+        AppCard(
+          key: const Key('cpf-conflict-security-highlights'),
+          variant: AppCardVariant.tonal,
+          color: tk.surface,
+          borderColor: tk.border,
+          radius: 18,
+          padding: const EdgeInsets.all(AppSpace.s16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _SecurityFeatureRow(
+                glyph: AccountTileGlyph.shieldLock,
+                accentColor: tk.accentInk,
+                softFillColor: tk.accentSoft,
+                title: 'Proteção antifraude',
+                description:
+                    'Mantemos um único cadastro por CPF para proteger seus dados.',
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
+                child: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: tk.border.withValues(alpha: 0.7),
+                ),
+              ),
+              _SecurityFeatureRow(
+                glyph: AccountTileGlyph.dualProfiles,
+                accentColor: tk.successInk,
+                softFillColor: tk.successSoft,
+                title: 'Cliente e Profissional juntos',
+                description:
+                    'A mesma conta libera os dois modos sem criar novo cadastro.',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpace.s20),
         AppButton(
           key: const Key('btn-cpf-conflict-go-login'),
-          label: 'Sair e entrar na minha conta principal',
+          label: 'Entrar na conta principal',
+          icon: Icons.login_rounded,
+          trailingArrow: true,
           onPressed: () {
             if (onSignOutAndGoLogin != null) {
               onSignOutAndGoLogin!();
@@ -432,6 +628,7 @@ class ExistingCpfAccountSheet extends StatelessWidget {
         AppButton(
           key: const Key('btn-cpf-conflict-review-digits'),
           label: 'Conferir dígitos do CPF',
+          icon: Icons.pin_outlined,
           variant: AppButtonVariant.secondary,
           onPressed: () {
             if (onReviewDigits != null) {
@@ -443,6 +640,7 @@ class ExistingCpfAccountSheet extends StatelessWidget {
             }
           },
         ),
+        const SizedBox(height: AppSpace.s4),
       ],
     );
   }

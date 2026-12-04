@@ -203,8 +203,10 @@ begin
   delete from private.founder_sovereign_acl;
   delete from public.job_mediations;
   delete from public.job_fiscal_documents;
+  perform set_config('desperrengue.allow_zero_slate_purge', 'authorized_ceo_reset', true);
   delete from public.escrow_maturation_entries;
   delete from public.warranty_pool_ledger;
+  perform set_config('desperrengue.allow_zero_slate_purge', '', true);
   delete from public.payments;
   delete from public.quotes;
   delete from public.jobs;

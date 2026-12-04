@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' show Random;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,9 +15,12 @@ import '../../../core/ui/design_system/design_system.dart';
 import '../../../core/ui/widgets.dart' show BannerTone, InfoBanner, friendlyError;
 import '../../boot/animated_splash_screen.dart' show ConfettiPainter;
 
-/// Modo de homologação: mostra o card "Simular Pagamento Pix". Desligue em produção com
-/// `--dart-define=PIX_SANDBOX=false` (o servidor também bloqueia a simulação).
-const bool kPixSandboxUi = bool.fromEnvironment('PIX_SANDBOX', defaultValue: true);
+/// Modo de homologação: mostra o card "Simular Pagamento Pix" apenas em debug/testes
+/// ou quando explicitamente habilitado (`--dart-define=PIX_SANDBOX=true`).
+/// Em builds release (`!kDebugMode`), nasce desativado (`false`) por padrão.
+const bool kPixSandboxUi = bool.hasEnvironment('PIX_SANDBOX')
+    ? bool.fromEnvironment('PIX_SANDBOX')
+    : kDebugMode;
 
 /// Cash-in: recarga de saldo por Pix.
 ///

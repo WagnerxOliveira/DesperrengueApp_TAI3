@@ -108,8 +108,8 @@ class StructuredVoiceRefiner implements TextRefiner {
     this.existingTextProvider,
     this.multimodalService,
     this.onBriefReady,
-    this.maxLength = 900,
-    this.remoteTimeout = const Duration(seconds: 6),
+    this.maxLength = 1500,
+    this.remoteTimeout = const Duration(seconds: 15),
   }) : _grammarRefiner =
             grammarRefiner ??
             LanguageToolRefiner(timeout: const Duration(milliseconds: 3500));
@@ -148,7 +148,7 @@ class StructuredVoiceRefiner implements TextRefiner {
         category: categoryHint,
         existingText: existingText,
       );
-      if (brief != null && brief.problemSummary.trim().isNotEmpty) {
+      if (brief != null && brief.hasUsableText) {
         onBriefReady?.call(brief);
         return brief.toStructuredText(maxLength: maxLength);
       }
@@ -163,7 +163,7 @@ class StructuredVoiceRefiner implements TextRefiner {
         photoNotes: photoNotes,
       ).timeout(remoteTimeout);
 
-      if (remote != null && remote.problemSummary.trim().isNotEmpty) {
+      if (remote != null && remote.hasUsableText) {
         onBriefReady?.call(remote);
         return remote.toStructuredText(maxLength: maxLength);
       }

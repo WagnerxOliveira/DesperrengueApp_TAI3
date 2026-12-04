@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode, kReleaseMode;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -102,7 +103,7 @@ class OrderFintechDossierState {
 class AntiBypassFintechGlobalState {
   const AntiBypassFintechGlobalState({
     this.orders = const <String, OrderFintechDossierState>{},
-    this.reserveFundBalance = 1480.00,
+    this.reserveFundBalance = 0.00,
     this.providerClawbackLedger = const <String, double>{},
     required this.propertyPassport,
   });
@@ -361,11 +362,16 @@ class FintechLedgerStore extends ValueNotifier<AntiBypassFintechGlobalState> {
   AntiBypassFintechGlobalState get _state => value;
   set _state(AntiBypassFintechGlobalState next) => value = next;
 
+  static const bool _kSandboxSeedEnabled = !kReleaseMode &&
+      (bool.hasEnvironment('PIX_SANDBOX')
+          ? bool.fromEnvironment('PIX_SANDBOX')
+          : kDebugMode);
+
   static AntiBypassFintechGlobalState _createInitialSeedState() {
     final now = DateTime.now().toUtc();
 
     return AntiBypassFintechGlobalState(
-      reserveFundBalance: 1480.00,
+      reserveFundBalance: _kSandboxSeedEnabled ? 1480.00 : 0.00,
       propertyPassport: PropertyMaintenancePassport(
         passportId: 'PASS-IMOVEL-2026-BR01',
         propertyAddress: '',

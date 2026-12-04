@@ -470,6 +470,34 @@ class SmartOrderHeadlineFormatter {
       final extracted = fallbackHeader.group(1)?.trim() ?? '';
       if (extracted.isNotEmpty) return extracted;
     }
+
+    final lines = raw
+        .split(RegExp(r'\r?\n'))
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    if (lines.length >= 2) {
+      final hasNaturalBullets = lines.any(
+        (l) => RegExp(r'^[•\-]\s+[^:]{2,36}\s*:').hasMatch(l),
+      );
+      if (hasNaturalBullets) {
+        final firstNonBullet = lines.firstWhere(
+          (l) => !l.startsWith('•') && !l.startsWith('- '),
+          orElse: () => '',
+        );
+        if (firstNonBullet.isNotEmpty) return firstNonBullet;
+      }
+    }
+
+    final naturalBulletHeader = RegExp(
+      r'^[•\-]\s*(?:O\s+que\s+precisa\s+ser\s+feito|O\s+que\s+est[áa]\s+acontecendo|Onde\s+fica(?:\s*/\s*Qual\s+item)?|Detalhes\s+na\s+foto)\s*:\s*(.+)$',
+      caseSensitive: false,
+      multiLine: true,
+    ).firstMatch(raw);
+    if (naturalBulletHeader != null) {
+      final extracted = naturalBulletHeader.group(1)?.trim() ?? '';
+      if (extracted.isNotEmpty) return extracted;
+    }
     return raw;
   }
 

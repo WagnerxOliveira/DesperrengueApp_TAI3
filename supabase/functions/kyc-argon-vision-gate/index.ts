@@ -18,13 +18,15 @@
 //      materiais consumíveis do Smart Split (Chave 44 dígitos Mod 11, CNPJ Mod 11,
 //      exclusão de ferramentas permanentes e conferência de soma aritmética).
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { createClient } from "@supabase/supabase-js";
 
-const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
-const GEMINI_ARGON_MODEL = Deno.env.get("GEMINI_ARGON_MODEL") ?? "gemini-2.5-flash";
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const GEMINI_API_KEY = (Deno.env.get("GEMINI_API_KEY") ?? "").trim();
+const GEMINI_ARGON_MODEL = (Deno.env.get("GEMINI_ARGON_MODEL") ?? "gemini-2.5-flash").trim();
+const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") ?? "").trim();
+const SUPABASE_SERVICE_ROLE_KEY = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
 const KYC_ENV = (Deno.env.get("KYC_ENV") ?? "production").trim().toLowerCase();
+const IS_EXPLICIT_LOCAL_TEST = KYC_ENV === "test" || KYC_ENV === "local_dev";
+const GEMINI_TIMEOUT_MS = 25_000;
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -387,6 +389,16 @@ function ensureThreeShapFactors(factors: unknown, defaults: [string, string, str
   return defaults;
 }
 
+function buildThinkingConfigForModel(modelId: string): Record<string, unknown> | undefined {
+  if (/^gemini-(?:[3-9]|\d{2,})/i.test(modelId)) {
+    return { thinkingLevel: "HIGH" };
+  }
+  if (/^gemini-2\.5/i.test(modelId)) {
+    return { thinkingBudget: 1024 };
+  }
+  return undefined;
+}
+
 async function callGeminiArgonJson(
   systemInstruction: string,
   parts: Array<Record<string, unknown>>,
@@ -395,33 +407,53 @@ async function callGeminiArgonJson(
   const geminiUrl =
     `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_ARGON_MODEL}:generateContent`;
 
+  const thinkingConfig = buildThinkingConfigForModel(GEMINI_ARGON_MODEL);
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0.0,
+    responseMimeType: "application/json",
+    responseSchema,
+  };
+  if (thinkingConfig) {
+    generationConfig.thinkingConfig = thinkingConfig;
+  }
+
   const payload = {
     systemInstruction: { parts: [{ text: systemInstruction }] },
     contents: [{ role: "user", parts }],
-    generationConfig: {
-      temperature: 0.0,
-      thinkingConfig: { thinkingLevel: "HIGH" },
-      responseMimeType: "application/json",
-      responseSchema,
-    },
+    generationConfig,
   };
 
-  const resp = await fetch(geminiUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": GEMINI_API_KEY,
-    },
-    body: JSON.stringify(payload),
-  });
+  const controller = new AbortController();
+  const timeoutHandle = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+
+  let resp: Response;
+  try {
+    resp = await fetch(geminiUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": GEMINI_API_KEY,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeoutHandle);
+  }
 
   if (!resp.ok) {
     throw new Error(`Gemini API HTTP ${resp.status}`);
   }
   const data = await resp.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const candidateParts = Array.isArray(data?.candidates?.[0]?.content?.parts)
+    ? (data.candidates[0].content.parts as Array<Record<string, unknown>>)
+    : [];
+  const jsonPart = candidateParts.find(
+    (p) => !p?.thought && typeof p?.text === "string" && String(p.text).trim().length > 0,
+  );
+  const rawText = typeof jsonPart?.text === "string" ? jsonPart.text : undefined;
   if (typeof rawText !== "string" || !rawText.trim()) {
-    throw new Error("Empty JSON response from Gemini 4 Argon High");
+    throw new Error(`Empty JSON response from Gemini (${GEMINI_ARGON_MODEL})`);
   }
   return JSON.parse(rawText);
 }
@@ -586,7 +618,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse({ error: "Empty Bearer token" }, 401);
     }
 
-    const isHomologationEnv = ["homologation", "development", "test"].includes(KYC_ENV);
     const supabase = SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
       ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
       : null;
@@ -598,7 +629,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return jsonResponse({ error: "Unauthorized token" }, 401);
       }
       authenticatedUserId = userData.user.id;
-    } else if (!isHomologationEnv) {
+    } else if (!IS_EXPLICIT_LOCAL_TEST) {
       return jsonResponse({ error: "Service authentication unavailable" }, 503);
     }
 
@@ -720,6 +751,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
             "Seus documentos e antecedentes já estão validados pelo ciclo vigente de 6 meses.",
         });
       }
+    }
+
+    // ENG-03: Fail-closed obrigatório nos 3 modos quando GEMINI_API_KEY estiver ausente
+    // fora de ambiente explícito de teste local (`KYC_ENV === "test" | "local_dev"`).
+    if (!GEMINI_API_KEY && !IS_EXPLICIT_LOCAL_TEST) {
+      return jsonResponse(
+        {
+          error:
+            "Serviço de verificação óptica temporariamente indisponível. Tente novamente em instantes.",
+          code: "ERR_VISION_GATE_UNAVAILABLE",
+          mode,
+        },
+        503,
+      );
     }
 
     if (mode === "smart_split_invoice") {

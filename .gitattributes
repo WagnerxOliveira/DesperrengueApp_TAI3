@@ -1,0 +1,26 @@
+* text=auto eol=lf
+
+# Scripts Windows com CRLF explícito
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Artefatos binários sem conversão de fim de linha
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.gif binary
+*.pdf binary
+*.mp4 binary
+*.m4a binary
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.zip binary
+*.keystore binary
+*.jks binary

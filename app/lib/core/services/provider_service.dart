@@ -173,6 +173,68 @@ class ProviderService {
 
   // ---------------------------------------------------------- próprio perfil
 
+  /// Certificações técnicas aceitas no Marco Zero para alimentar o cálculo do RTS (`DIV-11`).
+  static const List<String> marcoZeroSupportedCertifications = <String>[
+    'NR-10',
+    'NR-35',
+    'SENAI',
+    'CREA/CFT',
+  ];
+
+  /// Validação matemática exata dos 2 dígitos verificadores de CNPJ (Módulo 11 — 14 dígitos).
+  static bool isValidCnpjMod11(String rawCnpj) {
+    final digits = rawCnpj.replaceAll(RegExp(r'\D'), '');
+    if (digits.length != 14) return false;
+    if (RegExp(r'^(\d)\1{13}$').hasMatch(digits)) return false;
+
+    const w1 = <int>[5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const w2 = <int>[6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+
+    var sum1 = 0;
+    for (var i = 0; i < 12; i++) {
+      sum1 += int.parse(digits[i]) * w1[i];
+    }
+    final rem1 = sum1 % 11;
+    final dv1 = rem1 < 2 ? 0 : 11 - rem1;
+    if (int.parse(digits[12]) != dv1) return false;
+
+    var sum2 = 0;
+    for (var i = 0; i < 13; i++) {
+      sum2 += int.parse(digits[i]) * w2[i];
+    }
+    final rem2 = sum2 % 11;
+    final dv2 = rem2 < 2 ? 0 : 11 - rem2;
+    return int.parse(digits[13]) == dv2;
+  }
+
+  /// Atualiza opcionalmente o CNPJ MEI (Módulo 11) e certificações técnicas (`NR-10`, `NR-35`, `SENAI`, `CREA/CFT`)
+  /// alimentando automaticamente o cálculo do `Relative Trust Score` (`RTS`).
+  Future<Map<String, dynamic>> saveMarcoZeroCredentials({
+    String? meiCnpjRaw,
+    int meiActiveMonths = 12,
+    Iterable<String> certifications = const <String>[],
+  }) async {
+    final cleanCnpj = (meiCnpjRaw ?? '').replaceAll(RegExp(r'\D'), '');
+    if (cleanCnpj.isNotEmpty && !isValidCnpjMod11(cleanCnpj)) {
+      throw ArgumentError('O CNPJ MEI informado é inválido. Confira os 14 números.');
+    }
+    final normalizedCerts = certifications
+        .map((c) => c.trim().toUpperCase())
+        .where((c) => marcoZeroSupportedCertifications.contains(c))
+        .toSet()
+        .toList();
+
+    final res = await _client.rpc(
+      'update_provider_marco_zero_credentials',
+      params: <String, dynamic>{
+        'p_mei_cnpj': cleanCnpj.isEmpty ? null : cleanCnpj,
+        'p_mei_active_months': cleanCnpj.isEmpty ? 0 : meiActiveMonths,
+        'p_certifications': normalizedCerts,
+      },
+    );
+    return res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{'ok': true};
+  }
+
   Future<Map<String, dynamic>?> myProviderRow() =>
       _client.from('provider_profiles').select().eq('user_id', uid).maybeSingle();
 

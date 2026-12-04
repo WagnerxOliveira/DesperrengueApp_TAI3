@@ -36,12 +36,20 @@ class KYCZeroTrustSettings(BaseSettings):
         validation_alias=AliasChoices("GEMINI_API_KEY", "gemini_api_key"),
     )
     argon_model_id: str = Field(
-        default="gemini-4-argon-high",
+        default="gemini-2.5-flash",
         validation_alias=AliasChoices("GEMINI_ARGON_MODEL", "argon_model_id"),
     )
     carbon_model_id: str = Field(
-        default="gemini-4-carbon-high",
+        default="gemini-2.5-pro",
         validation_alias=AliasChoices("GEMINI_CARBON_MODEL", "carbon_model_id"),
+    )
+    internal_service_key: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "KYC_INTERNAL_SERVICE_KEY",
+            "INTERNAL_SERVICE_KEY",
+            "internal_service_key",
+        ),
     )
 
     # Cryptographic KMS / Vault secrets
@@ -121,6 +129,10 @@ class KYCZeroTrustSettings(BaseSettings):
     @model_validator(mode="after")
     def _enforce_zero_trust_secrets(self) -> "KYCZeroTrustSettings":
         if self.environment == "production":
+            if self.master_kek_hex == _HOMOLOGATION_MASTER_KEK_HEX:
+                raise ValueError(
+                    "Chave de homologação não é permitida quando environment='production'."
+                )
             missing = []
             if not self.master_kek_hex:
                 missing.append("KYC_MASTER_KEK_HEX")
@@ -134,13 +146,11 @@ class KYCZeroTrustSettings(BaseSettings):
                 missing.append("SUPABASE_KYC_WEBHOOK_URL")
             if not self.gemini_api_key:
                 missing.append("GEMINI_API_KEY")
+            if not self.internal_service_key or len(self.internal_service_key.strip()) < 16:
+                missing.append("KYC_INTERNAL_SERVICE_KEY (>= 16 chars)")
             if missing:
                 raise ValueError(
                     f"Segredos obrigatórios ausentes em ambiente de produção: {', '.join(missing)}"
-                )
-            if self.master_kek_hex == _HOMOLOGATION_MASTER_KEK_HEX:
-                raise ValueError(
-                    "Chave de homologação não é permitida quando environment='production'."
                 )
         else:
             if not self.master_kek_hex:

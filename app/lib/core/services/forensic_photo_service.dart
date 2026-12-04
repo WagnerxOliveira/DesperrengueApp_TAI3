@@ -2,10 +2,10 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/models/fintech_warranty_models.dart' show ForensicStage;
-import '../core/security/geo_privacy_policy_engine.dart';
-import '../core/security/perceptual_hash_guard.dart';
-import '../core/services/media_service.dart';
+import '../models/fintech_warranty_models.dart' show ForensicStage;
+import '../security/geo_privacy_policy_engine.dart';
+import '../security/perceptual_hash_guard.dart';
+import 'media_service.dart';
 
 /// Guarda no cofre PRIVADO `forensic-evidence` (sem EXIF/GPS) e devolve uma URL assinada.
 abstract class ForensicStoragePort {

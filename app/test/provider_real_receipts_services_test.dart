@@ -5,8 +5,8 @@ import 'package:desperrengue_app/core/security/geo_privacy_policy_engine.dart';
 import 'package:desperrengue_app/core/security/perceptual_hash_guard.dart';
 import 'package:desperrengue_app/core/utils/nfe_access_key.dart';
 import 'package:desperrengue_app/features/shared/presentation/scheduled_service_screen.dart';
-import 'package:desperrengue_app/services/fiscal_receipt_service.dart';
-import 'package:desperrengue_app/services/forensic_photo_service.dart';
+import 'package:desperrengue_app/core/services/fiscal_receipt_service.dart';
+import 'package:desperrengue_app/core/services/forensic_photo_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 

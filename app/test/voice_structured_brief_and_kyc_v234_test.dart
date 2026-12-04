@@ -9,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:desperrengue_app/core/models/user_profile.dart';
 import 'package:desperrengue_app/core/services/criminal_background_service.dart';
-import 'package:desperrengue_app/core/services/speech_service.dart';
 import 'package:desperrengue_app/core/services/text_refine_service.dart';
 import 'package:desperrengue_app/core/ui/app_theme.dart';
 import 'package:desperrengue_app/core/ui/duotone_service_icons.dart';
@@ -111,18 +110,26 @@ void main() {
       expect(brief.safetyRisk, equals('attention'));
 
       final text = brief.toStructuredText(maxLength: 900);
-      expect(text, contains('RESUMO:'));
-      expect(text, contains('LOCAL E EQUIPAMENTO:'));
-      expect(text, contains('SINTOMAS:'));
-      expect(text, contains('HISTÓRICO:'));
-      expect(text, contains('OBSERVAÇÕES:'));
-      expect(text, contains('URGÊNCIA / HORÁRIO:'));
+      expect(text, isNot(contains('RESUMO:')));
+      expect(text, contains('• Onde fica / Qual item:'));
+      expect(text, contains('• O que está acontecendo:'));
+      expect(text, contains('• Desde quando:'));
+      expect(text, contains('• Observações:'));
+      expect(text, contains('• Urgência ou melhor horário:'));
 
-      // Parser reverso reconstrói fielmente sem vazar prefixo "RESUMO:" no título do pedido
+      // Parser reverso reconstrói fielmente o novo formato natural e o formato legado RESUMO:
       final reparsed = StructuredVoiceBrief.tryParseStructuredText(text);
       expect(reparsed, isNotNull);
       expect(reparsed!.locationAndEquipment, contains('Lorenzetti'));
       expect(reparsed.observedSymptoms, isNotEmpty);
+
+      const legacyDesc =
+          'RESUMO: Disjuntor do chuveiro desarmando.\n'
+          'LOCAL E EQUIPAMENTO: Chuveiro · Lorenzetti · 220V — Suíte\n'
+          'HISTÓRICO: Começou ontem à noite.';
+      final reparsedLegacy = StructuredVoiceBrief.tryParseStructuredText(legacyDesc);
+      expect(reparsedLegacy, isNotNull);
+      expect(reparsedLegacy!.locationAndEquipment, contains('Lorenzetti'));
 
       final headline = SmartOrderHeadlineFormatter.formatHeadline(
         text,
@@ -130,6 +137,7 @@ void main() {
         maxChars: 48,
       );
       expect(headline.startsWith('RESUMO:'), isFalse);
+      expect(headline.startsWith('•'), isFalse);
     });
 
     test('mantém omissão limpa quando cliente não cita histórico nem marca', () {
@@ -197,9 +205,9 @@ void main() {
       final out = await refiner.refine(
         'oi gente a pia da cozinha ta vazando la no sifao que soltou depois do almoco',
       );
-      expect(out, contains('RESUMO: Sifão da pia da cozinha soltou'));
-      expect(out, contains('LOCAL E EQUIPAMENTO: Pia · Sifão — Cozinha'));
-      expect(out, contains('URGÊNCIA / HORÁRIO: Para hoje à tarde'));
+      expect(out, contains('Sifão da pia da cozinha soltou'));
+      expect(out, contains('• Onde fica / Qual item: Pia · Sifão — Cozinha.'));
+      expect(out, contains('• Urgência ou melhor horário: Para hoje à tarde.'));
     });
 
     test('cai para LanguageTool gratuito + motor semântico local quando remoto falha', () async {
@@ -234,14 +242,13 @@ void main() {
       final out = await refiner.refine(
         'o ar condicionado split do quarto nao gela e ta pingando agua desde ontem',
       );
-      expect(out, contains('RESUMO:'));
       expect(out, contains('Ar-condicionado'));
-      expect(out, contains('HISTÓRICO:'));
+      expect(out, contains('• Desde quando:'));
     });
   });
 
   group('3. Widgets: VoiceDictationPanel Alternância & StructuredClientBriefView', () {
-    testWidgets('VoiceDictationPanel estrutura ao finalizar gravação e permite alternar versão original', (tester) async {
+    testWidgets('VoiceDictationPanel não escreve durante a fala, estrutura após Pause e permite alternar versão original', (tester) async {
       final ctl = TextEditingController();
       addTearDown(ctl.dispose);
       final speech = _FakeSpeech();
@@ -281,11 +288,12 @@ void main() {
         'o disjuntor do chuveiro lorenzetti 220v no banheiro ta desarmando desde ontem e quero atendimento amanha',
         isFinal: true,
       );
+      expect(ctl.text, isEmpty, reason: 'não escreve enquanto o usuário está falando');
       await tester.tap(find.byKey(const ValueKey('voice-mic')));
       await tester.pumpAndSettle();
 
-      expect(ctl.text, contains('RESUMO:'));
-      expect(ctl.text, contains('LOCAL E EQUIPAMENTO:'));
+      expect(ctl.text, contains('• Onde fica / Qual item:'));
+      expect(ctl.text, contains('• Desde quando:'));
       final toggleBtn = find.byKey(const ValueKey('voice-toggle-structured'));
       expect(toggleBtn, findsOneWidget);
       expect(find.text('Ver fala original'), findsOneWidget);
@@ -293,7 +301,7 @@ void main() {
       await tester.ensureVisible(toggleBtn);
       await tester.tap(toggleBtn);
       await tester.pump();
-      expect(ctl.text, isNot(contains('RESUMO:')));
+      expect(ctl.text, isNot(contains('• Onde fica / Qual item:')));
       expect(find.text('Usar versão organizada'), findsOneWidget);
     });
 

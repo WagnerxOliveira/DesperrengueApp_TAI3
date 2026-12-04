@@ -3,9 +3,9 @@
 -- Descrição:
 --   1. Unificação do Ledger de Carteira (`_wallet_of` + `request_withdrawal`):
 --      - Respeita a janela de maturação (`escrow_maturation_entries`: D+2/D+5/D+7)
---        para serviços com split registrado, mantendo compatibilidade com
---        pagamentos legados sem registro em `escrow_maturation_entries`;
---      - Desconta eventual `clawback_debt_balance` do saldo disponível;
+--        usando as colunas reais (`net_provider_amount`, `maturation_status`),
+--        eliminando dupla contagem em `escrow_held`;
+--      - Desconta eventual `clawback_debt_balance` do saldo disponível e retido;
 --      - Aplica Circuit Breaker Preventivo (`has_open_dispute`) e Trava
 --        Same-Holder PIX (`cpf_hash`) diretamente na RPC `request_withdrawal`.
 --   2. Blindagem de RLS de Avaliações Cegas (`public.reviews`):
@@ -17,8 +17,9 @@
 --        `client_approve_job(uuid)` e `process_mock_kyc_approvals()`;
 --      - Remove o agendamento `kyc-mock-approval` do `pg_cron` (se presente) e
 --        agenda `process_autonomous_escrow_and_mediation_queues()` a cada 10 min.
---   4. Imutabilidade WORM nos livros-razão `warranty_reserve_pool_ledger` e
---      `escrow_carveout_ledger`.
+--   4. Imutabilidade WORM nos livros-razão reais `public.warranty_pool_ledger` e
+--      `public.escrow_maturation_entries`, permitindo purga exclusivamente sob a
+--      GUC transacional controlada `desperrengue.allow_zero_slate_purge`.
 -- =============================================================================
 
 begin;
@@ -84,25 +85,25 @@ as $fn$
        )
   ),
   matured_entries as (
-    select coalesce(sum(eme.net_amount), 0) as total
+    select coalesce(sum(eme.net_provider_amount), 0) as total
       from public.escrow_maturation_entries eme
      where eme.provider_id = p_user
        and (
-         eme.status = 'RELEASED_AVAILABLE'
+         eme.maturation_status = 'AVAILABLE_FOR_PIX'
          or (
-           eme.status = 'MATURING'
+           eme.maturation_status = 'MATURING'
            and eme.available_at <= timezone('utc', now())
          )
        )
   ),
   maturing_held as (
-    select coalesce(sum(eme.net_amount), 0) as total
+    select coalesce(sum(eme.net_provider_amount), 0) as total
       from public.escrow_maturation_entries eme
      where eme.provider_id = p_user
        and (
-         eme.status = 'FROZEN_DISPUTE'
+         eme.maturation_status in ('FROZEN_BY_DISPUTE', 'FROZEN_UNDER_DURESS')
          or (
-           eme.status = 'MATURING'
+           eme.maturation_status = 'MATURING'
            and eme.available_at > timezone('utc', now())
          )
        )
@@ -112,6 +113,11 @@ as $fn$
       from public.payments pay
      where pay.provider_id = p_user
        and pay.status = 'escrow'
+       and not exists (
+         select 1
+           from public.escrow_maturation_entries eme
+          where eme.job_id = pay.job_id
+       )
   ),
   withdrawn_total as (
     select coalesce(sum(w.amount), 0) as total
@@ -123,16 +129,20 @@ as $fn$
     select coalesce(pr.clawback_debt_balance, 0) as total
       from public.profiles pr
      where pr.id = p_user
+  ),
+  net_calc as (
+    select
+      ((select total from legacy_released) + (select total from matured_entries) - (select total from withdrawn_total)) as raw_avail,
+      ((select total from escrow_held) + (select total from maturing_held)) as raw_held,
+      coalesce((select total from clawback_debt), 0) as debt
   )
   select
+    greatest(0::numeric, net_calc.raw_avail - net_calc.debt) as available,
     greatest(
       0::numeric,
-      (select total from legacy_released)
-      + (select total from matured_entries)
-      - (select total from withdrawn_total)
-      - coalesce((select total from clawback_debt), 0)
-    ) as available,
-    (select total from escrow_held) + (select total from maturing_held) as held;
+      net_calc.raw_held - greatest(0::numeric, net_calc.debt - greatest(0::numeric, net_calc.raw_avail))
+    ) as held
+  from net_calc;
 $fn$;
 
 revoke all on function public._wallet_of(uuid) from public, anon, authenticated;
@@ -146,7 +156,7 @@ create or replace function public.request_withdrawal(
 returns uuid
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $fn$
 declare
   v_uid        uuid := auth.uid();
@@ -237,7 +247,7 @@ revoke all on function public.request_withdrawal(numeric, text, text, boolean) f
 grant execute on function public.request_withdrawal(numeric, text, text, boolean) to authenticated;
 
 -- -----------------------------------------------------------------------------
--- 5. Imutabilidade WORM para `warranty_reserve_pool_ledger` e `escrow_carveout_ledger`
+-- 5. Imutabilidade WORM para `public.warranty_pool_ledger` e `public.escrow_maturation_entries`
 -- -----------------------------------------------------------------------------
 create or replace function public._enforce_fintech_ledger_worm()
 returns trigger
@@ -247,10 +257,13 @@ set search_path = public
 as $fn$
 begin
   if tg_op = 'DELETE' then
+    if coalesce(current_setting('desperrengue.allow_zero_slate_purge', true), '') = 'authorized_ceo_reset' then
+      return old;
+    end if;
     raise exception 'ERR_WORM_LEDGER_IMMUTABLE: Exclusão proibida em livro-razão financeiro auditável (%).', tg_table_name
       using errcode = '42501';
   end if;
-  if tg_op = 'UPDATE' and tg_table_name = 'warranty_reserve_pool_ledger' then
+  if tg_op = 'UPDATE' and tg_table_name = 'warranty_pool_ledger' then
     raise exception 'ERR_WORM_LEDGER_IMMUTABLE: Alteração proibida no livro-razão do Fundo Garantidor (%).', tg_table_name
       using errcode = '42501';
   end if;
@@ -260,15 +273,15 @@ $fn$;
 
 revoke all on function public._enforce_fintech_ledger_worm() from public, anon, authenticated;
 
-drop trigger if exists trg_worm_warranty_reserve_pool_ledger on public.warranty_reserve_pool_ledger;
-create trigger trg_worm_warranty_reserve_pool_ledger
-  before update or delete on public.warranty_reserve_pool_ledger
+drop trigger if exists trg_worm_warranty_pool_ledger on public.warranty_pool_ledger;
+create trigger trg_worm_warranty_pool_ledger
+  before update or delete on public.warranty_pool_ledger
   for each row
   execute function public._enforce_fintech_ledger_worm();
 
-drop trigger if exists trg_worm_escrow_carveout_ledger_no_delete on public.escrow_carveout_ledger;
-create trigger trg_worm_escrow_carveout_ledger_no_delete
-  before delete on public.escrow_carveout_ledger
+drop trigger if exists trg_worm_escrow_maturation_entries_no_delete on public.escrow_maturation_entries;
+create trigger trg_worm_escrow_maturation_entries_no_delete
+  before delete on public.escrow_maturation_entries
   for each row
   execute function public._enforce_fintech_ledger_worm();
 

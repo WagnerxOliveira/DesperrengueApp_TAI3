@@ -1015,7 +1015,7 @@ class BrazilianDocumentOcrParser {
     final List<String> sources = <String>[frontText, backText];
 
     // 1. Mesma linha: com ou sem ":" / "-" (ex.: "NOME: FULANO DE TAL",
-    //    "NOME FULANO DE TAL", "2 e 1 NOME E SOBRENOME WAGNER OLIVEIRA CLAUDIANO")
+    //    "NOME FULANO DE TAL", "2 e 1 NOME E SOBRENOME LUCAS FERREIRA DE ALMEIDA")
     final RegExp sameLineColon = RegExp(
       r'(?:^|\n)[ \t]*(?:(?:2[ \t]*[E&/\-]?[ \t]*1|1[ \t]*[E&/\-]?[ \t]*2)[ \t]*[\.\-]?[ \t]*)?(?:[NM][O0]M[EF])(?:[ \t]+E[ \t]+SOBREN[O0]M[EF]|[ \t]+COMPLETO|[ \t]+CIVIL)?(?:[ \t]*[/|][ \t]*(?:NAME|NOMBRE|NOME))?[ \t]*[:\-][ \t]*([^\r\n]{5,80})',
       caseSensitive: false,

@@ -16,7 +16,7 @@ Enquanto estamos em `SANDBOX_PRE_CNPJ`, caso deseje testar webhooks e transferê
 1. **Asaas Sandbox (100% Gratuito, aceita cadastro de desenvolvedor com CPF, separado da Produção):**
    - Acesse `https://sandbox.asaas.com` (ambiente isolado de testes — não gera cobrança real nem exige CNPJ).
    - Gere sua chave de API de testes em *Integrações -> Chaves de API* (`ASAAS_SANDBOX_API_KEY`).
-   - Em *Integrações -> Webhooks* e *Mecanismos de Segurança*, aponte para a Edge Function `https://<PROJECT_REF>.supabase.co/functions/v1/asaas-webhook-guard` informando um segredo exclusivo de 32 a 64 caracteres (`ASAAS_WEBHOOK_AUTH_TOKEN`, estritamente diferente da `ASAAS_SANDBOX_API_KEY`).
+   - Em *Integrações -> Webhooks*, aponte os eventos de cobrança PIX inbound (`PAYMENT_RECEIVED` / `PAYMENT_CONFIRMED`) para `https://<PROJECT_REF>.supabase.co/functions/v1/asaas-pix-bridge` e, em *Mecanismos de Segurança -> Autorização de Transferência*, aponte para `https://<PROJECT_REF>.supabase.co/functions/v1/asaas-webhook-guard`, informando em ambos o segredo exclusivo de 32 a 64 caracteres (`ASAAS_WEBHOOK_ACCESS_TOKEN`, estritamente diferente de `ASAAS_SANDBOX_API_KEY` e `ASAAS_PRODUCTION_API_KEY`).
 2. **Efí Bank — Ambiente de Homologação PIX mTLS (Gratuito, permite emitir certificado `.p12` de homologação com CPF):**
    - Crie conta gratuita na Efí (`https://sejaefi.com.br`), acesse o painel *API -> Minhas Aplicações -> Homologação*, gere `Client_Id`, `Client_Secret` e baixe o certificado `.p12` gratuito de homologação.
 3. **Portal de Desenvolvedores Banco Inter (Opcional agora; obrigatório no Marco `D-12` com CNPJ):**
@@ -50,24 +50,30 @@ openssl pkcs12 -in certificado_pj.pfx -out mtls_client_cert.pem -clcerts -nokeys
 openssl pkcs12 -in certificado_pj.pfx -out mtls_client_key.pem -nocerts -nodes
 ```
 
-### Passo 2 — Gravar os Segredos Criptografados no Supabase (`Deno v2`)
+### Passo 2 — Gravar os Segredos Criptografados no Supabase (`Deno v2` — Nomes Reais Auditados)
 
 ```bash
 npx supabase secrets set \
   CEO_TREASURY_OPERATING_MODE="PRODUCTION_SLU" \
   ASAAS_ENV="production" \
-  ASAAS_API_KEY="<CHAVE_PRODUCAO_ASAAS>" \
-  ASAAS_WEBHOOK_AUTH_TOKEN="<TOKEN_EXCLUSIVO_WEBHOOK_64_CHARS>" \
+  ASAAS_PRODUCTION_API_KEY="<CHAVE_PRODUCAO_ASAAS>" \
+  ASAAS_WEBHOOK_ACCESS_TOKEN="<TOKEN_EXCLUSIVO_WEBHOOK_64_CHARS>" \
+  CEO_VAULT_EDGE_PEPPER="$(openssl rand -hex 32)" \
   MTLS_BANK_PROVIDER="INTER_MTLS" \
-  MTLS_CLIENT_CERT_PEM="$(cat mtls_client_cert.pem)" \
-  MTLS_CLIENT_KEY_PEM="$(cat mtls_client_key.pem)" \
-  INTER_CLIENT_ID="<INTER_CLIENT_ID_PJ>" \
-  INTER_CLIENT_SECRET="<INTER_CLIENT_SECRET_PJ>" \
-  INTER_CONTA_CORRENTE="<NUMERO_CONTA_INTER_PJ>"
+  INTER_PROD_MTLS_CERT_PEM="$(cat mtls_client_cert.pem)" \
+  INTER_PROD_MTLS_KEY_PEM="$(cat mtls_client_key.pem)" \
+  INTER_PROD_CLIENT_ID="<INTER_CLIENT_ID_PJ>" \
+  INTER_PROD_CLIENT_SECRET="<INTER_CLIENT_SECRET_PJ>" \
+  INTER_CONTA_CORRENTE="<NUMERO_CONTA_INTER_PJ>" \
+  WEBHOOK_SECRET="$(openssl rand -hex 32)" \
+  PIX_WEBHOOK_SECRET="$(openssl rand -hex 32)" \
+  SUPABASE_KYC_WEBHOOK_SECRET="$(openssl rand -hex 32)"
 
 # Apague imediatamente as cópias temporárias em disco após subir para o cofre:
 shred -u mtls_client_cert.pem mtls_client_key.pem 2>/dev/null || rm -f mtls_client_cert.pem mtls_client_key.pem
 ```
+
+> **Conferência de Pareamento no Vault PostgreSQL (`vault.secrets`):** certifique-se de que o segredo `project_url` (`https://<PROJECT_REF>.supabase.co`), `webhook_secret` (idêntico a `WEBHOOK_SECRET`), `cpf_hmac_pepper` (64 hex exclusivos para `private.compute_cpf_hash`) e `sefaz_auditor_secret` estejam gravados no Supabase Vault para disparo autenticado dos gatilhos SQL e `pg_cron`.
 
 ### Passo 3 — Executar a Migração SQL Única de Destravamento da SLU
 Crie uma nova migração `supabase/migrations/YYYYMMDDHHMMSS_unlock_production_slu.sql` preenchendo os 14 dígitos reais do CNPJ da SLU e os 11 dígitos reais do CPF do sócio único (a função SQL valida matematicamente os dígitos verificadores Módulo-11 de ambos antes de aceitar a virada!):
@@ -75,7 +81,7 @@ Crie uma nova migração `supabase/migrations/YYYYMMDDHHMMSS_unlock_production_s
 ```sql
 SELECT private.ceo_activate_production_slu_mode(
   p_slu_cnpj_digits      := '00000000000100', -- Substituir pelos 14 dígitos reais do CNPJ da SLU
-  p_sole_partner_cpf     := '00000000000',    -- Substituir pelos 11 dígitos reais do CPF de Wagner Oliveira
+  p_sole_partner_cpf     := '00000000000',    -- Substituir pelos 11 dígitos reais do CPF de WAGNER OLIVEIRA CLAUDIANO
   p_slu_legal_name       := 'DESPERRENGUE TECNOLOGIA E PORTAL DE CONTEUDO LTDA',
   p_municipal_reg_pocos  := 'INSCRICAO_MUNICIPAL_POCOS',
   p_settlement_bank_code := '077'             -- 077 = Banco Inter S.A. | 364 = Efí S.A.

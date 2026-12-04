@@ -937,10 +937,15 @@ class CarbonFraudOrchestrator:
             return self._llm_responder(telemetry_summary)
 
         if self._genai_client is not None:
+            thinking_cfg = (
+                types.ThinkingConfig(thinking_budget=1024)
+                if self._settings.carbon_model_id.lower().startswith("gemini-2.5")
+                else types.ThinkingConfig(thinking_level="HIGH")
+            )
             config = types.GenerateContentConfig(
                 system_instruction=self.CARBON_SYSTEM_INSTRUCTION,
                 temperature=0.0,
-                thinking_config=types.ThinkingConfig(thinking_level="HIGH"),
+                thinking_config=thinking_cfg,
                 response_mime_type="application/json",
                 response_schema=_CarbonLLMCorrelationSchema,
             )

@@ -1038,6 +1038,79 @@ check('21. Escudo Zero-Trust Anti-Recadastro Duplicado (`20261118220000` + `sign
   assert.match(edgeGuard, /429/);
 });
 
+check('22. Blindagem Transacional Unificada (`20261128230000` + `20261204160000` + `ledger_clawback_worm_and_gate_smoke.sql`): colunas/tabelas reais em `_wallet_of` e WORM, Clawback D+N atômico, `complete_job_with_pin` (Geofence <= 150m + dHash >= 5 + Duress), `is_account_approval_email_ok` fail-closed, `compute_cpf_hash` HMAC-SHA256 e trava `ENG-06` (`42501`)', () => {
+  const mig44Path = path.join(
+    MIGRATIONS_DIR,
+    '20261128230000_audit_hardening_and_ledger_unification.sql'
+  );
+  const mig45Path = path.join(
+    MIGRATIONS_DIR,
+    '20261204160000_ledger_clawback_worm_checkout_and_gate_fixes.sql'
+  );
+  const testLedgerPath = path.join(TESTS_DIR, 'ledger_clawback_worm_and_gate_smoke.sql');
+
+  assert.ok(fs.existsSync(mig44Path), 'Migration 20261128230000 obrigatória');
+  assert.ok(fs.existsSync(mig45Path), 'Migration 20261204160000 obrigatória');
+  assert.ok(fs.existsSync(testLedgerPath), 'Suíte ledger_clawback_worm_and_gate_smoke.sql obrigatória');
+
+  const mig44 = fs.readFileSync(mig44Path, 'utf8');
+  const mig45 = fs.readFileSync(mig45Path, 'utf8');
+  const testLedger = fs.readFileSync(testLedgerPath, 'utf8');
+
+  const stripped44 = lexSql(mig44, '20261128230000_audit_hardening_and_ledger_unification.sql');
+  const stripped45 = lexSql(mig45, '20261204160000_ledger_clawback_worm_checkout_and_gate_fixes.sql');
+  const strippedTestLedger = lexSql(testLedger, 'ledger_clawback_worm_and_gate_smoke.sql');
+
+  assert.match(stripped44, /^\s*begin\s*;/i);
+  assert.match(stripped44, /commit\s*;\s*$/i);
+  assert.match(stripped45, /^\s*begin\s*;/i);
+  assert.match(stripped45, /commit\s*;\s*$/i);
+  assert.match(strippedTestLedger, /^\s*begin\s*;/i);
+  assert.match(strippedTestLedger, /rollback\s*;\s*$/i);
+
+  assert.doesNotMatch(stripped44, /\bgrant\b[\s\S]{0,240}?\bto\s+(?:anon|public)\b/i);
+  assert.doesNotMatch(stripped45, /\bgrant\b[\s\S]{0,240}?\bto\s+(?:anon|public)\b/i);
+
+  // Remove apenas comentários SQL preservando corpos PL/pgSQL dollar-quoted para inspeção real de catálogo!
+  const noComments = (raw) =>
+    raw
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/--[^\n]*/g, ' ');
+
+  const body44 = noComments(mig44);
+  const body45 = noComments(mig45);
+
+  // Zero nomes de tabelas/colunas fantasmas nas migrations #44 e #45 (inclusive dentro de corpos $fn$/$$)
+  for (const [label, sql] of [['20261128230000', body44], ['20261204160000', body45]]) {
+    assert.doesNotMatch(sql, /\beme\.net_amount\b/i, `${label} não pode referenciar coluna inexistente eme.net_amount`);
+    assert.doesNotMatch(sql, /\beme\.status\b/i, `${label} não pode referenciar coluna inexistente eme.status`);
+    assert.doesNotMatch(sql, /\bwarranty_reserve_pool_ledger\b/i, `${label} não pode referenciar tabela fantasma warranty_reserve_pool_ledger`);
+    assert.doesNotMatch(sql, /\bescrow_carveout_ledger\b/i, `${label} não pode referenciar tabela fantasma escrow_carveout_ledger`);
+    assert.match(sql, /\beme\.net_provider_amount\b/i, `${label} deve usar eme.net_provider_amount`);
+    assert.match(sql, /\beme\.maturation_status\b/i, `${label} deve usar eme.maturation_status`);
+    assert.match(sql, /AVAILABLE_FOR_PIX/, `${label} deve checar AVAILABLE_FOR_PIX`);
+    assert.match(sql, /FROZEN_BY_DISPUTE/, `${label} deve checar FROZEN_BY_DISPUTE`);
+    assert.match(sql, /FROZEN_UNDER_DURESS/, `${label} deve checar FROZEN_UNDER_DURESS`);
+    assert.match(sql, /on\s+public\.warranty_pool_ledger/i, `${label} deve acoplar WORM em public.warranty_pool_ledger`);
+    assert.match(sql, /on\s+public\.escrow_maturation_entries/i, `${label} deve acoplar WORM em public.escrow_maturation_entries`);
+    assert.match(sql, /desperrengue\.allow_zero_slate_purge/, `${label} deve validar GUC controlada de Zero-Slate`);
+  }
+
+  // Invariantes exclusivas da consolidação #45
+  assert.match(mig45, /create\s+or\s+replace\s+function\s+private\.compute_cpf_hash\s*\(\s*p_cpf_raw\s+text\s*\)/i);
+  assert.match(mig45, /extensions\.hmac\s*\(/i);
+  assert.match(mig45, /create\s+or\s+replace\s+function\s+private\.ceo_reset_marketplace\s*\(\s*\)/i);
+  assert.match(mig45, /create\s+or\s+replace\s+function\s+public\.complete_job_with_pin\s*\([\s\S]*?p_checkout_phash\s+bigint/i);
+  assert.match(mig45, /ERR_GEOFENCE_VIOLATION/);
+  assert.match(mig45, /ERR_DUPLICATE_FORENSIC_PHOTO/);
+  assert.match(mig45, /SILENT_DURESS_REVERSE_PIN_TRIGGERED/);
+  assert.doesNotMatch(mig45, /eisfkemgooqbgqljvwvs\.supabase\.co/i, '20261204160000 não pode conter URL hardcoded em notify_kyc_approved');
+  assert.match(mig45, /create\s+or\s+replace\s+function\s+private\.is_sandbox_financial_mode_enabled\s*\(\s*\)/i);
+  assert.match(mig45, /ERR_PRODUCTION_MOCK_BLOCKED/);
+  assert.match(mig45, /create\s+or\s+replace\s+function\s+public\.pay_job_from_wallet/i);
+  assert.match(mig45, /create\s+or\s+replace\s+function\s+public\.request_emergency_from_wallet/i);
+});
+
 const failed = results.filter((r) => !r.ok);
 console.log(`\nResumo: ${results.length - failed.length}/${results.length} verificações aprovadas.`);
 if (failed.length > 0) {

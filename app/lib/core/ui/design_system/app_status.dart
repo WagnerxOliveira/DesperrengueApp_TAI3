@@ -32,15 +32,24 @@ extension AppToneColors on AppTone {
 /// AppStatusChip('Em andamento', tone: AppTone.info, icon: Icons.sync_rounded)
 /// ```
 class AppStatusChip extends StatelessWidget {
-  const AppStatusChip(this.label, {super.key, this.tone = AppTone.info, this.icon, this.color, this.background});
+  const AppStatusChip(
+    this.label, {
+    super.key,
+    this.tone = AppTone.info,
+    this.icon,
+    this.color,
+    this.background,
+    this.fontSize,
+  });
 
   final String label;
   final AppTone tone;
   final IconData? icon;
 
-  /// Sobrescritas legadas (cor do texto/ícone e fundo).
+  /// Sobrescritas legadas (cor do texto/ícone, fundo e tamanho tipográfico).
   final Color? color;
   final Color? background;
+  final double? fontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -48,8 +57,12 @@ class AppStatusChip extends StatelessWidget {
     final (toneBg, toneFg) = tone.resolve(tk);
     final fg = color ?? toneFg;
     final bg = background ?? (color != null ? color!.withValues(alpha: 0.12) : toneBg);
+    final textStyle = (fontSize != null && fontSize! >= 14
+            ? AppType.bodySm.copyWith(fontSize: fontSize)
+            : AppType.caption.copyWith(fontSize: fontSize))
+        .copyWith(fontWeight: FontWeight.w600, color: fg);
     final chip = Container(
-      key: ValueKey('$label|${bg.toARGB32()}|${fg.toARGB32()}'),
+      key: ValueKey('$label|${bg.toARGB32()}|${fg.toARGB32()}|${fontSize ?? 0}'),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12 - 2, vertical: AppSpace.s4 + 1),
       decoration: BoxDecoration(
         color: bg,
@@ -63,7 +76,7 @@ class AppStatusChip extends StatelessWidget {
         children: [
           if (icon != null) ...[Icon(icon, size: 14, color: fg), const SizedBox(width: AppSpace.s4)],
           Flexible(
-            child: Text(label, style: AppType.caption.copyWith(fontWeight: FontWeight.w600, color: fg)),
+            child: Text(label, style: textStyle),
           ),
         ],
       ),

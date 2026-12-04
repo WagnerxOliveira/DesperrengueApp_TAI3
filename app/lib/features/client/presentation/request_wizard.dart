@@ -4,21 +4,18 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/models/marketplace_models.dart';
-import '../../../core/models/smart_triage_models.dart';
 import '../../../core/models/structured_service_address.dart';
 import '../../../core/models/user_profile.dart';
 import '../../../core/models/wallet_models.dart';
+import '../../../core/services/audio_capture_service.dart';
 import '../../../core/services/geocoding_service.dart';
 import '../../../core/services/job_service.dart';
 import '../../../core/services/media_service.dart';
 import '../../../core/services/multimodal_request_ai_service.dart';
 import '../../../core/services/provider_service.dart';
 import '../../../core/services/scheduling_service.dart';
-import '../../../core/services/smart_triage_service.dart';
-import '../../../core/services/speech_service.dart';
 import '../../../core/services/text_refine_service.dart';
 import '../../../core/utils/structured_voice_brief.dart';
-import '../../../core/state/smart_triage_controller.dart';
 import '../../../core/ui/app_scaffold.dart';
 import '../../../core/ui/design_system/design_system.dart';
 import '../../../core/ui/image_picking.dart';
@@ -28,7 +25,7 @@ import '../../../core/utils/format.dart';
 import '../../../core/utils/order_utils.dart';
 import '../../../core/utils/provider_filters.dart';
 import '../../shared/presentation/live_location_map.dart';
-import '../../shared/presentation/smart_triage_widgets.dart';
+import '../../shared/presentation/smart_triage_widgets.dart' show StructuredClientBriefView;
 import 'address_form.dart';
 import 'client_job_screen.dart';
 import 'client_setup_screen.dart';
@@ -48,6 +45,7 @@ class RequestWizardScreen extends StatefulWidget {
     this.provider,
     this.category,
     @visibleForTesting this.speechEngine,
+    @visibleForTesting this.audioCaptureEngine,
     @visibleForTesting this.textRefiner,
     @visibleForTesting this.multimodalAiService,
     @visibleForTesting this.imagePickerOverride,
@@ -70,6 +68,7 @@ class RequestWizardScreen extends StatefulWidget {
 
   /// Injetáveis nos testes (padrão: microfone real / Supabase / mapa real).
   final SpeechEngine? speechEngine;
+  final AudioCaptureEngine? audioCaptureEngine;
   final TextRefiner? textRefiner;
   final MultimodalRequestAiService? multimodalAiService;
   final Future<PickedImage?> Function(
@@ -229,26 +228,16 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
   double? _pinLat;
   double? _pinLng;
 
-  /// Resultado da Triagem Inteligente Multimodal + Contenção de Emergência em 60s.
-  SmartTriageResult? _triage;
-  bool _analyzingTriage = false;
-  bool _structuringTypedText = false;
-
-  /// Estado da IA multimodal (pré-análise automática de foto + fusão áudio/foto/categoria).
+  /// Estado da IA de estruturação de áudio -> texto detalhado em "O que precisa ser feito?".
   StructuredVoiceBrief? _latestBrief;
   StructuredVoiceBrief? _pendingAiBrief;
-  String? _lastAiRenderedText;
-  String? _lastRawVoiceTranscript;
-  bool _analyzingMultimodalAi = false;
+  bool _analyzingAudioAi = false;
   bool _processingAudioFile = false;
-  bool _awaitingVoiceBriefTextSync = false;
-  String? _multimodalStatusLabel;
+  bool _structuringTypedText = false;
+  String? _audioStatusLabel;
   int _aiRequestSeq = 0;
 
-  final TextEditingController _clarifyingAnswerCtrl = TextEditingController();
-  String? _activeClarifyingQuestion;
-  bool _submittingClarifyingAnswer = false;
-  final Set<String> _answeredClarifyingQuestions = <String>{};
+  final FocusNode _descriptionFocus = FocusNode();
 
   late final MultimodalRequestAiService? _lazyDefaultAiService =
       (widget.multimodalAiService == null && widget.textRefiner == null)
@@ -259,6 +248,7 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
       widget.multimodalAiService ?? _lazyDefaultAiService;
 
   static const _hours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+  static const int _descriptionMaxLength = 1500;
 
   ProviderCard? get _provider => widget.provider;
 
@@ -291,7 +281,7 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
 
   @override
   void dispose() {
-    _clarifyingAnswerCtrl.dispose();
+    _descriptionFocus.dispose();
     _description.dispose();
     super.dispose();
   }
@@ -342,142 +332,45 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
 
   // ------------------------------------------------------------------- ações
 
-  bool _shouldRunPreAudioMode() {
-    final current = _description.text.trim();
-    if (current.isEmpty) return true;
-    final hasNoVoiceYet =
-        _lastRawVoiceTranscript == null || _lastRawVoiceTranscript!.isEmpty;
-    return hasNoVoiceYet &&
-        _latestBrief != null &&
-        _latestBrief!.isPhotoPreAudio &&
-        current == (_lastAiRenderedText ?? '').trim();
-  }
-
   Future<void> _addImage() async {
-    final ai = _effectiveAiService;
-    final PhotoContextAnalyzer? analyzer = ai == null
-        ? null
-        : (image, photoIndex, category) => ai.analyzeSinglePhotoForStudio(
-              image: image,
-              photoIndex: photoIndex,
-              category: category,
-            );
     final img = widget.imagePickerOverride != null
         ? await widget.imagePickerOverride!(
             context,
             categoryName: _category,
             photoIndex: _images.length,
-            photoAnalyzer: analyzer,
           )
         : await pickImage(
             context,
             promptContextStudio: true,
             categoryName: _category,
             photoIndex: _images.length,
-            photoAnalyzer: analyzer,
           );
     if (img == null || !mounted) return;
     setState(() => _images.add(img));
-    await _triggerAutomaticMultimodalStructuring(
-      mode: _shouldRunPreAudioMode()
-          ? RequestAiAnalysisMode.photoPreAudio
-          : RequestAiAnalysisMode.multimodalFusion,
-    );
   }
 
   Future<void> _editImage(int index) async {
     if (index < 0 || index >= _images.length) return;
-    final ai = _effectiveAiService;
-    final PhotoContextAnalyzer? analyzer = ai == null
-        ? null
-        : (image, photoIndex, category) => ai.analyzeSinglePhotoForStudio(
-              image: image,
-              photoIndex: photoIndex,
-              category: category,
-            );
     final updated = await showPhotoContextStudioSheet(
       context,
       image: _images[index],
       photoIndex: index,
       categoryName: _category,
-      photoAnalyzer: analyzer,
     );
     if (updated == null || !mounted) return;
     setState(() => _images[index] = updated);
-    await _triggerAutomaticMultimodalStructuring(
-      mode: _shouldRunPreAudioMode()
-          ? RequestAiAnalysisMode.photoPreAudio
-          : RequestAiAnalysisMode.multimodalFusion,
-    );
   }
 
   Future<void> _removeImage(int index) async {
     if (index < 0 || index >= _images.length) return;
     setState(() => _images.removeAt(index));
-    if (_images.isNotEmpty &&
-        _description.text.trim() == (_lastAiRenderedText ?? '').trim()) {
-      await _triggerAutomaticMultimodalStructuring(
-        mode: _shouldRunPreAudioMode()
-            ? RequestAiAnalysisMode.photoPreAudio
-            : RequestAiAnalysisMode.multimodalFusion,
-      );
-    }
   }
 
-  Future<void> _triggerAutomaticMultimodalStructuring({
-    required RequestAiAnalysisMode mode,
-  }) async {
-    final ai = _effectiveAiService;
-    if (ai == null || !mounted) return;
-    if (_images.isEmpty && _description.text.trim().length < 4) return;
-
-    final seq = ++_aiRequestSeq;
-    final textAtStart = _description.text.trim();
-    setState(() {
-      _analyzingMultimodalAi = true;
-      _multimodalStatusLabel = mode == RequestAiAnalysisMode.photoPreAudio
-          ? 'IA analisando a foto e estruturando o pedido...'
-          : 'IA integrando áudio, foto e categoria...';
-    });
-
-    try {
-      final StructuredVoiceBrief? brief;
-      if (mode == RequestAiAnalysisMode.photoPreAudio) {
-        brief = await ai.analyzePhotosPreAudio(
-          images: List<PickedImage>.from(_images),
-          category: _category,
-        );
-      } else {
-        brief = await ai.fuseWithUpdatedContext(
-          currentText: textAtStart,
-          rawVoiceTranscript: _lastRawVoiceTranscript,
-          images: List<PickedImage>.from(_images),
-          category: _category,
-        );
-      }
-      if (!mounted || seq != _aiRequestSeq) return;
-      if (brief != null && brief.problemSummary.trim().isNotEmpty) {
-        _applyMultimodalBriefResult(brief, textBeforeCall: textAtStart);
-      }
-    } catch (_) {
-      // Falha silenciosa: o cliente continua podendo gravar áudio ou digitar normalmente.
-    } finally {
-      if (mounted && seq == _aiRequestSeq) {
-        setState(() {
-          _analyzingMultimodalAi = false;
-          _multimodalStatusLabel = null;
-        });
-      }
-    }
-  }
-
-  void _applyMultimodalBriefResult(
+  void _applyAudioBriefResult(
     StructuredVoiceBrief brief, {
     required String textBeforeCall,
     bool forceApplyDirect = false,
   }) {
-    _enrichImagesFromBrief(brief);
-
     final suggestedCat = StructuredVoiceBrief.normalizeCategoryName(
       brief.suggestedCategory,
     );
@@ -487,14 +380,11 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
       _category = suggestedCat;
     }
 
-    final formatted = brief.toStructuredText(maxLength: 1200).trim();
+    final formatted = brief.toStructuredText(maxLength: _descriptionMaxLength).trim();
     if (formatted.isEmpty) return;
 
     final nowText = _description.text.trim();
-    final autoBaseline = (_lastAiRenderedText ?? '').trim();
-    final canApplyDirectly = forceApplyDirect ||
-        ((nowText.isEmpty || nowText == autoBaseline) &&
-            nowText == textBeforeCall);
+    final canApplyDirectly = forceApplyDirect || nowText == textBeforeCall;
 
     if (canApplyDirectly) {
       setState(() {
@@ -502,13 +392,9 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
           text: formatted,
           selection: TextSelection.collapsed(offset: formatted.length),
         );
-        _lastAiRenderedText = formatted;
         _latestBrief = brief;
         _pendingAiBrief = null;
       });
-      if (formatted.length >= 6) {
-        _runSmartTriage(silentIfEmpty: true);
-      }
     } else {
       setState(() {
         _pendingAiBrief = brief;
@@ -519,114 +405,23 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
   void _acceptPendingAiBrief() {
     final pending = _pendingAiBrief;
     if (pending == null) return;
-    final formatted = pending.toStructuredText(maxLength: 1200).trim();
+    final formatted = pending.toStructuredText(maxLength: _descriptionMaxLength).trim();
     if (formatted.isEmpty) return;
-    _enrichImagesFromBrief(pending);
     setState(() {
       _description.value = TextEditingValue(
         text: formatted,
         selection: TextSelection.collapsed(offset: formatted.length),
       );
-      _lastAiRenderedText = formatted;
       _latestBrief = pending;
       _pendingAiBrief = null;
     });
-    if (formatted.length >= 6) {
-      _runSmartTriage(silentIfEmpty: true);
-    }
   }
 
-  Future<void> _submitClarifyingAnswer(
-    String question,
-    String rawAnswer,
-  ) async {
-    final answer = rawAnswer.trim();
-    if (answer.isEmpty) {
-      AppSnackbar.show(
-        context,
-        'Escreva uma resposta rápida para a IA refinar o pedido.',
-        kind: AppSnackKind.error,
-      );
-      return;
-    }
-    if (_submittingClarifyingAnswer) return;
-
-    final seq = ++_aiRequestSeq;
-    final textAtStart = _description.text.trim();
-    setState(() {
-      _submittingClarifyingAnswer = true;
-      _analyzingMultimodalAi = true;
-      _multimodalStatusLabel =
-          'IA incorporando sua resposta aos detalhes do pedido...';
-    });
-
-    try {
-      final ai = _effectiveAiService;
-      StructuredVoiceBrief? updated;
-      if (ai != null) {
-        updated = await ai.fuseWithUpdatedContext(
-          currentText: textAtStart,
-          rawVoiceTranscript: _lastRawVoiceTranscript,
-          images: List<PickedImage>.from(_images),
-          category: _category,
-          supplementalAnswer:
-              'Pergunta da triagem: $question | Resposta do cliente: $answer',
-        );
-      } else {
-        final merged = [
-          if (textAtStart.isNotEmpty) textAtStart,
-          '$question $answer',
-        ].join('\n');
-        updated = StructuredVoiceBriefEngine.structureLocally(
-          merged,
-          currentCategory: _category,
-          photoNotes: [
-            for (final img in _images)
-              if (img.hasContextAnnotation) img.combinedSummary,
-          ],
-        );
-      }
-
-      if (!mounted || seq != _aiRequestSeq) return;
-      _answeredClarifyingQuestions.add(question.trim().toLowerCase());
-      _clarifyingAnswerCtrl.clear();
-      _activeClarifyingQuestion = null;
-
-      if (updated != null && updated.problemSummary.trim().isNotEmpty) {
-        _applyMultimodalBriefResult(
-          updated,
-          textBeforeCall: textAtStart,
-          forceApplyDirect: true,
-        );
-      } else {
-        setState(() {});
-      }
-    } finally {
-      if (mounted && seq == _aiRequestSeq) {
-        setState(() {
-          _submittingClarifyingAnswer = false;
-          _analyzingMultimodalAi = false;
-          _multimodalStatusLabel = null;
-        });
-      }
-    }
-  }
-
-  void _enrichImagesFromBrief(StructuredVoiceBrief brief) {
-    if (brief.photoSummaries.isEmpty || _images.isEmpty) return;
-    for (final ps in brief.photoSummaries) {
-      final idx = ps.photoIndex - 1;
-      if (idx < 0 || idx >= _images.length) continue;
-      final current = _images[idx];
-      final hasCap = (current.caption ?? '').trim().isNotEmpty;
-      final hasSug = (current.actionSuggestion ?? '').trim().isNotEmpty;
-      if (!hasCap || (!hasSug && ps.suggestedAction != null)) {
-        _images[idx] = current.copyWith(
-          caption: hasCap ? current.caption : ps.caption,
-          actionSuggestion: hasSug ? current.actionSuggestion : ps.suggestedAction,
-        );
-      }
-    }
+  void _focusDescriptionForEdit() {
+    _descriptionFocus.requestFocus();
+    _description.selection = TextSelection.collapsed(
+      offset: _description.text.length,
+    );
   }
 
   Future<void> _pickAndStructureAudioFile() async {
@@ -697,104 +492,93 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
     final textBefore = _description.text.trim();
     setState(() {
       _processingAudioFile = true;
-      _analyzingMultimodalAi = true;
-      _multimodalStatusLabel =
-          'IA transcrevendo e estruturando o áudio enviado...';
+      _analyzingAudioAi = true;
+      _audioStatusLabel =
+          'A IA está analisando seu áudio com cuidado e organizando o pedido...';
     });
 
     try {
       final brief = await ai.structureAudioAndContext(
         audioFile: attachment,
-        images: List<PickedImage>.from(_images),
         category: _category,
         existingText: textBefore.isNotEmpty ? textBefore : null,
       );
       if (!mounted || seq != _aiRequestSeq) return;
-      if (brief == null || brief.problemSummary.trim().isEmpty) {
+      if (brief == null || !brief.hasUsableText) {
         AppSnackbar.show(
           context,
-          'Não foi possível transcrever o arquivo de áudio agora. Você pode gravar pelo microfone ou digitar.',
+          'Não foi possível analisar o arquivo de áudio agora. Você pode gravar pelo microfone ou escrever abaixo.',
           kind: AppSnackKind.error,
         );
         return;
       }
-      final transcript = brief.audioTranscript?.trim();
-      if (transcript != null && transcript.isNotEmpty) {
-        _lastRawVoiceTranscript = transcript;
-      }
-      _applyMultimodalBriefResult(brief, textBeforeCall: textBefore);
+      _applyAudioBriefResult(brief, textBeforeCall: textBefore);
+    } on AudioUnintelligibleException {
+      if (!mounted || seq != _aiRequestSeq) return;
+      AppSnackbar.show(
+        context,
+        'Não conseguimos entender a fala nesse áudio. Tente outro áudio ou escreva abaixo.',
+        kind: AppSnackKind.error,
+      );
     } finally {
       if (mounted && seq == _aiRequestSeq) {
         setState(() {
           _processingAudioFile = false;
-          _analyzingMultimodalAi = false;
-          _multimodalStatusLabel = null;
+          _analyzingAudioAi = false;
+          _audioStatusLabel = null;
         });
       }
     }
   }
 
-  /// Organiza com a IA o relato digitado (o mesmo motor usado pela voz).
+  /// Organiza com a IA o relato digitado manualmente (mesmo motor usado pelo áudio).
   Future<void> _structureTypedText() async {
     final raw = _description.text.trim();
     if (raw.length < 15) return;
+    final seq = ++_aiRequestSeq;
     setState(() => _structuringTypedText = true);
     try {
       StructuredVoiceBrief? capturedBrief;
       final refiner = widget.textRefiner ??
           StructuredVoiceRefiner(
             categoryProvider: () => _category,
-            photoNotesProvider: () => [
-              for (final img in _images)
-                if (img.hasContextAnnotation) img.combinedSummary,
-            ],
-            imagesProvider: () => _images,
             multimodalService: _effectiveAiService,
-            maxLength: 1200,
+            maxLength: _descriptionMaxLength,
             onBriefReady: (b) => capturedBrief = b,
           );
       final structured = await refiner.refine(raw);
-      if (!mounted) return;
+      if (!mounted || seq != _aiRequestSeq) return;
       if (structured.trim().isNotEmpty && _description.text.trim() == raw) {
         _description.value = TextEditingValue(
           text: structured,
           selection: TextSelection.collapsed(offset: structured.length),
         );
-        _lastAiRenderedText = structured.trim();
         if (capturedBrief != null) {
           _latestBrief = capturedBrief;
-          _enrichImagesFromBrief(capturedBrief!);
         }
-      }
-      if (_description.text.trim().length >= 6) {
-        _runSmartTriage(silentIfEmpty: true);
       }
     } finally {
       if (mounted) setState(() => _structuringTypedText = false);
     }
   }
 
-  /// "Apagar tudo": limpa o relato (digitado, falado ou organizado pela IA) e a triagem derivada
-  /// dele. O painel de voz percebe o campo vazio e descarta a versão organizada/fala original.
-  /// Sem diálogo de confirmação: o snackbar oferece **Desfazer** (ação reversível > pergunta).
+  /// "Apagar tudo": limpa o relato (digitado, falado ou organizado pela IA) e cancela
+  /// qualquer análise pendente. O painel de voz percebe o campo vazio e descarta a versão
+  /// organizada/fala original. Sem diálogo de confirmação: o snackbar oferece **Desfazer**.
   void _clearDescription() {
     final previous = _description.text;
     if (previous.isEmpty) return;
     final prevLatestBrief = _latestBrief;
     final prevPendingAiBrief = _pendingAiBrief;
-    final prevLastAiRenderedText = _lastAiRenderedText;
-    final prevLastRawVoiceTranscript = _lastRawVoiceTranscript;
-    final prevTriage = _triage;
+    _aiRequestSeq++;
     FocusManager.instance.primaryFocus?.unfocus();
     _description.clear();
     setState(() {
-      _triage = null;
-      _analyzingTriage = false;
+      _analyzingAudioAi = false;
+      _processingAudioFile = false;
+      _audioStatusLabel = null;
       _latestBrief = null;
       _pendingAiBrief = null;
-      _lastAiRenderedText = null;
-      _lastRawVoiceTranscript = null;
-      _activeClarifyingQuestion = null;
     });
     AppSnackbar.show(
       context,
@@ -809,97 +593,9 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
         setState(() {
           _latestBrief = prevLatestBrief;
           _pendingAiBrief = prevPendingAiBrief;
-          _lastAiRenderedText = prevLastAiRenderedText;
-          _lastRawVoiceTranscript = prevLastRawVoiceTranscript;
-          _triage = prevTriage;
         });
       },
     );
-  }
-
-  /// Executa a Triagem Inteligente Multimodal (descrição + transcrição de voz + anexos + legendas das fotos).
-  void _runSmartTriage({bool silentIfEmpty = false}) {
-    final raw = _description.text.trim();
-    if (raw.length < 4 && _images.isEmpty && _category == null) {
-      if (!silentIfEmpty) {
-        AppSnackbar.show(context, 'Descreva ou fale o que aconteceu para a IA diagnosticar.', kind: AppSnackKind.error);
-      }
-      return;
-    }
-    setState(() => _analyzingTriage = true);
-    final attachments = _images.map((i) => i.name).toList();
-    final photoNotes = [
-      for (final img in _images)
-        if (img.hasContextAnnotation) img.combinedSummary,
-    ].join('. ');
-    final enrichedText = photoNotes.isEmpty ? raw : (raw.isEmpty ? photoNotes : '$raw. $photoNotes');
-    final container = maybeProviderContainer(context);
-    SmartTriageResult result;
-    if (container != null) {
-      result = container.read(smartTriageControllerProvider.notifier).analyzeDraft(
-            rawText: enrichedText,
-            mediaAttachments: attachments,
-            currentCategory: _category,
-            aiBrief: _latestBrief,
-          );
-    } else {
-      result = SmartTriageService.instance.analyze(
-        rawText: enrichedText,
-        mediaAttachments: attachments,
-        currentCategory: _category,
-      );
-      result = SmartTriageService.instance.enrichWithAiBrief(
-        result,
-        _latestBrief,
-      );
-      if (_triage != null) {
-        final ownedIds = {
-          for (final m in _triage!.probableMaterials)
-            if (m.clientAlreadyHasIt) m.id,
-        };
-        final ownedNames = {
-          for (final m in _triage!.probableMaterials)
-            if (m.clientAlreadyHasIt) m.name.trim().toLowerCase(),
-        };
-        result = result.copyWith(
-          probableMaterials: [
-            for (final m in result.probableMaterials)
-              m.copyWith(
-                clientAlreadyHasIt: ownedIds.contains(m.id) ||
-                    ownedNames.contains(m.name.trim().toLowerCase()),
-              ),
-          ],
-        );
-      }
-    }
-    setState(() {
-      _triage = result;
-      _analyzingTriage = false;
-      if (_category == null && kCategories.any((c) => c.name == result.suggestedCategoryName)) {
-        _category = result.suggestedCategoryName;
-      }
-    });
-  }
-
-  void _toggleMaterial(String materialId) {
-    final current = _triage;
-    if (current == null) return;
-    final updated = current.toggleMaterial(materialId);
-    maybeProviderContainer(context)?.read(smartTriageControllerProvider.notifier).setResult(updated);
-    setState(() => _triage = updated);
-  }
-
-  void _toggleContainmentStep(int stepNumber) {
-    final current = _triage;
-    if (current == null) return;
-    final updated = current.toggleContainmentStep(stepNumber);
-    maybeProviderContainer(context)?.read(smartTriageControllerProvider.notifier).setResult(updated);
-    setState(() => _triage = updated);
-  }
-
-  void _applySuggestedCategory(String suggestedName) {
-    if (!kCategories.any((c) => c.name == suggestedName)) return;
-    setState(() => _category = suggestedName);
   }
 
   Future<void> _submit() async {
@@ -911,10 +607,12 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
       AppSnackbar.show(context, 'Informe o endereço do atendimento.', kind: AppSnackKind.error);
       return;
     }
-    // Emergência = reserva a taxa de visita na hora: trava de saldo ANTES de criar o pedido.
-    if (_emergency && _provider != null) {
+    // Emergência = reserva a taxa de visita/atendimento na hora: trava de saldo ANTES de criar o pedido.
+    // Suporta tanto convite direto (`_provider != null`) quanto despacho aberto regional (`_provider == null` — DIV-02).
+    if (_emergency) {
+      final double emergencyReserveReais = _provider?.visitFee ?? 120.0;
       setState(() => _submitting = true);
-      final enough = await ensureFunds(context, Money.fromReais(_provider!.visitFee));
+      final enough = await ensureFunds(context, Money.fromReais(emergencyReserveReais));
       if (!mounted) return;
       setState(() => _submitting = false);
       if (!enough) return;
@@ -982,17 +680,6 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
         if (n == 0) throw 'Não foi possível convidar o profissional. Tente outro.';
       }
       if (_emergency) await _jobs.requestEmergency(jobId, 'wallet');
-
-      final finalTriage = _triage ??
-          SmartTriageService.instance.analyze(
-            rawText: text,
-            mediaAttachments: _images.map((i) => i.name).toList(),
-            currentCategory: _category,
-          );
-      JobTriageStore.instance.saveForJob(jobId, finalTriage);
-      if (mounted) {
-        maybeProviderContainer(context)?.read(jobTriageRegistryProvider.notifier).saveForJob(jobId, finalTriage);
-      }
 
       if (!mounted) return;
       final nav = Navigator.of(context);
@@ -1117,9 +804,6 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
       );
       return;
     }
-    if (_triage == null && _description.text.trim().isNotEmpty) {
-      _runSmartTriage(silentIfEmpty: true);
-    }
     setState(() => _step++);
   }
 
@@ -1205,27 +889,63 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
                       if (_provider!.matchesCategory(c.name)) c,
                   ]
                 : null,
-            onSelected: (name) {
-              setState(() => _category = name);
-              if (_images.isNotEmpty ||
-                  (_description.text.trim().length >= 15 &&
-                      _description.text.trim() ==
-                          (_lastAiRenderedText ?? '').trim())) {
-                unawaited(
-                  _triggerAutomaticMultimodalStructuring(
-                    mode: _shouldRunPreAudioMode()
-                        ? RequestAiAnalysisMode.photoPreAudio
-                        : RequestAiAnalysisMode.multimodalFusion,
-                  ),
-                );
-              }
-            },
+            onSelected: (name) => setState(() => _category = name),
           ),
           const SizedBox(height: AppSpace.s20),
         ] else if (_category != null) ...[
           _CategoryBanner(name: _category!),
           const SizedBox(height: AppSpace.s20),
         ],
+        VoiceDictationPanel(
+          textController: _description,
+          maxLength: _descriptionMaxLength,
+          engine: widget.speechEngine,
+          audioCapture: widget.audioCaptureEngine,
+          refiner: widget.textRefiner,
+          enableStructuredBrief: widget.textRefiner == null,
+          showWriteOptionHint: true,
+          category: _category,
+          multimodalAiService: _effectiveAiService,
+          onPickAudioFile:
+              _effectiveAiService != null ? _pickAndStructureAudioFile : null,
+          audioFileProcessing: _processingAudioFile,
+          onStructuredBriefReady: (brief) {
+            if (!mounted) return;
+            setState(() {
+              _latestBrief = brief;
+              _pendingAiBrief = null;
+              final suggested = StructuredVoiceBrief.normalizeCategoryName(
+                    brief.suggestedCategory,
+                  ) ??
+                  brief.suggestedCategory;
+              if (_category == null &&
+                  suggested != null &&
+                  kCategories.any((c) => c.name == suggested)) {
+                _category = suggested;
+              }
+            });
+          },
+          onPendingBriefReady: (brief) {
+            if (!mounted) return;
+            setState(() {
+              _pendingAiBrief = brief;
+              final suggested = StructuredVoiceBrief.normalizeCategoryName(
+                    brief.suggestedCategory,
+                  ) ??
+                  brief.suggestedCategory;
+              if (_category == null &&
+                  suggested != null &&
+                  kCategories.any((c) => c.name == suggested)) {
+                _category = suggested;
+              }
+            });
+          },
+          onChanged: () {
+            if (!mounted) return;
+            setState(() {});
+          },
+        ),
+        const SizedBox(height: AppSpace.s20),
         Text.rich(
           TextSpan(
             children: [
@@ -1236,21 +956,10 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
         ),
         const SizedBox(height: AppSpace.s4),
         Text(
-          'Descreva com detalhes digitando ou fale o que aconteceu — você escolhe.',
+          'Preenchido pela IA assim que você pausar o microfone — você também pode escrever, editar ou apagar tudo livremente.',
           style: AppType.bodySm.copyWith(color: tk.textMuted),
         ),
-        const SizedBox(height: AppSpace.s8),
-        AppTextField(
-          key: const ValueKey('description-field'),
-          controller: _description,
-          maxLines: 8,
-          minLines: 4,
-          maxLength: 1200,
-          textCapitalization: TextCapitalization.sentences,
-          onChanged: (_) => setState(() {}),
-          hint: 'Ex: Meu disjuntor do chuveiro está desarmando toda vez que ligo na temperatura quente...',
-        ),
-        if (_analyzingMultimodalAi) ...[
+        if (_analyzingAudioAi) ...[
           const SizedBox(height: AppSpace.s8),
           AppCard(
             key: const ValueKey('multimodal-ai-loading'),
@@ -1261,24 +970,40 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
               horizontal: AppSpace.s12,
               vertical: AppSpace.s8 + 2,
             ),
-            child: Row(
-              children: [
-                const AppSkeleton(width: 16, height: 16, circle: true),
-                const SizedBox(width: AppSpace.s12),
-                Expanded(
-                  child: Text(
-                    _multimodalStatusLabel ??
-                        'IA estruturando os detalhes do pedido...',
-                    style: AppType.bodySm.copyWith(
-                      color: tk.accentInk,
-                      fontWeight: FontWeight.w600,
+            child: Semantics(
+              liveRegion: true,
+              child: Row(
+                children: [
+                  const AppSkeleton(width: 16, height: 16, circle: true),
+                  const SizedBox(width: AppSpace.s12),
+                  Expanded(
+                    child: Text(
+                      _audioStatusLabel ??
+                          'A IA está analisando seu áudio com cuidado e estruturando o pedido...',
+                      style: AppType.bodySm.copyWith(
+                        color: tk.accentInk,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ] else if (_pendingAiBrief != null) ...[
+        ],
+        const SizedBox(height: AppSpace.s8),
+        AppTextField(
+          key: const ValueKey('description-field'),
+          controller: _description,
+          focusNode: _descriptionFocus,
+          maxLines: 12,
+          minLines: 5,
+          maxLength: _descriptionMaxLength,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: (_) => setState(() {}),
+          hint: 'Você pode mandar um áudio acima ou escrever aqui com detalhes o que precisa ser feito...',
+        ),
+        if (_pendingAiBrief != null) ...[
           const SizedBox(height: AppSpace.s8),
           AppCard(
             key: const ValueKey('multimodal-ai-pending-merge'),
@@ -1295,7 +1020,7 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
                     const SizedBox(width: AppSpace.s8),
                     Expanded(
                       child: Text(
-                        'A IA analisou a foto e sugeriu melhorias para o texto sem alterar o que você digitou.',
+                        'A IA organizou o seu áudio sem alterar o que você digitou agora. Deseja aplicar o texto estruturado?',
                         style: AppType.bodySm.copyWith(
                           color: tk.text,
                           fontWeight: FontWeight.w600,
@@ -1311,8 +1036,8 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
                   children: [
                     AppButton(
                       key: const ValueKey('btn-merge-ai-brief'),
-                      label: 'Integrar ao relato',
-                      icon: Icons.merge_type_rounded,
+                      label: 'Aplicar texto do áudio',
+                      icon: Icons.check_circle_outline_rounded,
                       variant: AppButtonVariant.secondary,
                       compact: true,
                       expand: false,
@@ -1331,34 +1056,9 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
               ],
             ),
           ),
-        ] else if (_latestBrief != null) ...[
+        ] else if (_latestBrief != null && _description.text.trim().isNotEmpty) ...[
           const SizedBox(height: AppSpace.s8),
-          _MultimodalAiStatusBanner(
-            brief: _latestBrief!,
-            hasImages: _images.isNotEmpty,
-            hasCategory: _category != null,
-            activeQuestion: _activeClarifyingQuestion,
-            answerController: _clarifyingAnswerCtrl,
-            submittingAnswer: _submittingClarifyingAnswer,
-            answeredQuestions: _answeredClarifyingQuestions,
-            onSelectQuestion: (q) {
-              setState(() {
-                if (_activeClarifyingQuestion == q) {
-                  _activeClarifyingQuestion = null;
-                } else {
-                  _activeClarifyingQuestion = q;
-                }
-                _clarifyingAnswerCtrl.clear();
-              });
-            },
-            onCancelQuestion: () {
-              setState(() {
-                _activeClarifyingQuestion = null;
-                _clarifyingAnswerCtrl.clear();
-              });
-            },
-            onSubmitAnswer: _submitClarifyingAnswer,
-          ),
+          _AudioAiStatusBanner(brief: _latestBrief!),
         ],
         if (_description.text.isNotEmpty) ...[
           const SizedBox(height: AppSpace.s4),
@@ -1369,7 +1069,8 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
             spacing: AppSpace.s8,
             runSpacing: AppSpace.s4,
             children: [
-              if (StructuredVoiceBrief.tryParseStructuredText(_description.text) != null)
+              if (_latestBrief != null ||
+                  StructuredVoiceBrief.tryParseStructuredText(_description.text) != null)
                 Row(
                   key: const ValueKey('description-organized-chip'),
                   mainAxisSize: MainAxisSize.min,
@@ -1382,11 +1083,21 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
                     ),
                   ],
                 ),
+              AppButton(
+                key: const ValueKey('btn-edit-description'),
+                label: 'Editar',
+                icon: Icons.edit_outlined,
+                variant: AppButtonVariant.tertiary,
+                compact: true,
+                expand: false,
+                onPressed: _focusDescriptionForEdit,
+              ),
               if (_description.text.trim().length >= 15 &&
+                  _latestBrief == null &&
                   StructuredVoiceBrief.tryParseStructuredText(_description.text) == null)
                 AppButton(
                   key: const ValueKey('btn-structure-typed-text'),
-                  label: _structuringTypedText ? 'Estruturando relato...' : 'Estruturar relato digitado',
+                  label: _structuringTypedText ? 'Organizando relato…' : 'Organizar relato digitado',
                   icon: Icons.auto_awesome_outlined,
                   variant: AppButtonVariant.tertiary,
                   compact: true,
@@ -1406,62 +1117,6 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
             ],
           ),
         ],
-        const SizedBox(height: AppSpace.s8),
-        VoiceDictationPanel(
-          textController: _description,
-          maxLength: 1200,
-          engine: widget.speechEngine,
-          refiner: widget.textRefiner,
-          enableStructuredBrief: widget.textRefiner == null,
-          category: _category,
-          photoNotes: [
-            for (final img in _images)
-              if (img.hasContextAnnotation) img.combinedSummary,
-          ],
-          images: _images,
-          multimodalAiService: _effectiveAiService,
-          onPickAudioFile:
-              _effectiveAiService != null ? _pickAndStructureAudioFile : null,
-          audioFileProcessing: _processingAudioFile,
-          onRawTranscriptCaptured: (raw) => _lastRawVoiceTranscript = raw,
-          onStructuredBriefReady: (brief) {
-            if (!mounted) return;
-            setState(() {
-              _latestBrief = brief;
-              _awaitingVoiceBriefTextSync = true;
-              _lastAiRenderedText =
-                  brief.toStructuredText(maxLength: 1200).trim();
-              _pendingAiBrief = null;
-              _enrichImagesFromBrief(brief);
-              final suggested = StructuredVoiceBrief.normalizeCategoryName(
-                    brief.suggestedCategory,
-                  ) ??
-                  brief.suggestedCategory;
-              if (_category == null &&
-                  suggested != null &&
-                  kCategories.any((c) => c.name == suggested)) {
-                _category = suggested;
-              }
-            });
-          },
-          onChanged: () {
-            if (!mounted) return;
-            final syncedBriefText = _awaitingVoiceBriefTextSync;
-            if (_awaitingVoiceBriefTextSync) {
-              _awaitingVoiceBriefTextSync = false;
-              _lastAiRenderedText = _description.text.trim();
-            }
-            setState(() {});
-            if (syncedBriefText && _description.text.trim().length >= 6) {
-              _runSmartTriage(silentIfEmpty: true);
-            }
-          },
-          onSpeechCompleted: () {
-            if (mounted && _description.text.trim().length >= 6) {
-              _runSmartTriage(silentIfEmpty: true);
-            }
-          },
-        ),
         const SizedBox(height: AppSpace.s20),
         Text.rich(
           TextSpan(
@@ -1499,35 +1154,12 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
             ],
           ),
         ],
-        const SizedBox(height: AppSpace.s16),
-        SmartTriageTriggerBar(
-          hasResult: _triage != null,
-          analyzing: _analyzingTriage,
-          onTrigger: _runSmartTriage,
-        ),
-        if (_triage != null) ...[
-          if (_triage!.hasEmergencyContainment) ...[
-            const SizedBox(height: AppSpace.s16),
-            EmergencyContainmentBanner(
-              guide: _triage!.containmentGuide!,
-              onToggleStep: _toggleContainmentStep,
-            ),
-          ],
-          const SizedBox(height: AppSpace.s16),
-          SmartTriageCard(
-            result: _triage!,
-            selectedCategory: _category,
-            onApplyCategory: _applySuggestedCategory,
-            onToggleMaterial: _toggleMaterial,
-          ),
-        ],
       ],
     );
   }
 
   Widget _buildWhen() {
     final tk = context.tk;
-    final canEmergency = _provider != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1540,14 +1172,6 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
           ],
           selected: _emergency,
           onChanged: (isUrgent) {
-            if (isUrgent && !canEmergency) {
-              AppSnackbar.show(
-                context,
-                'Para emergências, escolha antes um profissional no perfil dele.',
-                kind: AppSnackKind.error,
-              );
-              return;
-            }
             setState(() => _emergency = isUrgent);
           },
         ),
@@ -1579,8 +1203,10 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
                           ),
                           const SizedBox(height: AppSpace.s8),
                           Text(
-                            "O modo 'Para Agora' é exclusivo para situações críticas que exigem atenção imediata. "
-                            'Seu pedido será enviado com prioridade máxima e o profissional terá 5 minutos para avaliar a gravidade pelas fotos e descrição.',
+                            _provider != null
+                                ? "O modo 'Para Agora' é exclusivo para situações críticas que exigem atenção imediata. "
+                                    'Seu pedido será enviado com prioridade máxima e o profissional terá 5 minutos para avaliar a gravidade pelas fotos e descrição.'
+                                : "O modo 'Para Agora' dispara seu chamado com prioridade máxima para os especialistas verificados e disponíveis na sua região (reserva padrão de R\$ 120,00 em custódia protegida).",
                             style: AppType.bodySm.copyWith(color: tk.text),
                           ),
                           const SizedBox(height: AppSpace.s12),
@@ -1795,8 +1421,10 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
         const SizedBox(height: AppSpace.s12),
         if (_emergency)
           InfoBanner(
-            '${p?.fullName ?? 'O profissional'} terá 5 minutos para aceitar. Se recusar ou não responder, a reserva é estornada.',
-            title: 'Resposta em até 5 minutos',
+            p != null
+                ? '${p.fullName} terá 5 minutos para aceitar. Se recusar ou não responder, a reserva é estornada.'
+                : 'Os especialistas elegíveis da região receberão alerta prioritário imediato (até 15 min). Se nenhum aceitar no prazo, a reserva volta integralmente para sua carteira.',
+            title: p != null ? 'Resposta em até 5 minutos' : 'Despacho regional imediato',
           )
         else
           _QuoteInfoCard(
@@ -1857,22 +1485,6 @@ class _RequestWizardScreenState extends State<RequestWizardScreen> {
             ),
           ),
         ),
-        if (_triage != null) ...[
-          if (_triage!.hasEmergencyContainment) ...[
-            const SizedBox(height: AppSpace.s16),
-            EmergencyContainmentBanner(
-              guide: _triage!.containmentGuide!,
-              onToggleStep: _toggleContainmentStep,
-            ),
-          ],
-          const SizedBox(height: AppSpace.s16),
-          SmartTriageCard(
-            result: _triage!,
-            selectedCategory: _category,
-            onApplyCategory: _applySuggestedCategory,
-            onToggleMaterial: _toggleMaterial,
-          ),
-        ],
         if (_emergency && p != null) ...[
           const SizedBox(height: AppSpace.s20),
           AppSection(
@@ -2162,49 +1774,18 @@ class _QuoteInfoCard extends StatelessWidget {
   }
 }
 
-class _MultimodalAiStatusBanner extends StatelessWidget {
-  const _MultimodalAiStatusBanner({
-    required this.brief,
-    required this.hasImages,
-    required this.hasCategory,
-    this.activeQuestion,
-    this.answerController,
-    this.submittingAnswer = false,
-    this.answeredQuestions = const <String>{},
-    this.onSelectQuestion,
-    this.onCancelQuestion,
-    this.onSubmitAnswer,
-  });
+class _AudioAiStatusBanner extends StatelessWidget {
+  const _AudioAiStatusBanner({required this.brief});
 
   final StructuredVoiceBrief brief;
-  final bool hasImages;
-  final bool hasCategory;
-  final String? activeQuestion;
-  final TextEditingController? answerController;
-  final bool submittingAnswer;
-  final Set<String> answeredQuestions;
-  final ValueChanged<String>? onSelectQuestion;
-  final VoidCallback? onCancelQuestion;
-  final Future<void> Function(String question, String answer)? onSubmitAnswer;
 
   @override
   Widget build(BuildContext context) {
     final tk = context.tk;
-    final parts = <String>[
-      if (!brief.isPhotoPreAudio) 'Áudio',
-      if (hasImages || brief.hasVisualAnalysis) 'Foto',
-      if (hasCategory || brief.suggestedCategory != null) 'Categoria',
-    ];
-    final suffix = parts.isEmpty ? '' : ' • ${parts.join(' + ')}';
-    final headline = brief.isPhotoPreAudio
-        ? 'Texto inicial estruturado automaticamente$suffix'
-        : 'Texto estruturado com clareza$suffix';
     final guidance = brief.clientGuidance?.trim();
-    final photoTip = brief.photoQualityTip?.trim();
-    final pendingQuestions = [
-      for (final q in brief.clarifyingQuestions)
-        if (!answeredQuestions.contains(q.trim().toLowerCase())) q,
-    ];
+    final helper = (guidance != null && guidance.isNotEmpty)
+        ? guidance
+        : 'Revise o texto acima: você pode editar qualquer detalhe ou apagar tudo quando quiser.';
 
     return AppCard(
       key: const ValueKey('multimodal-ai-status-banner'),
@@ -2224,7 +1805,7 @@ class _MultimodalAiStatusBanner extends StatelessWidget {
               const SizedBox(width: AppSpace.s8),
               Expanded(
                 child: Text(
-                  headline,
+                  'Texto estruturado pela IA a partir do seu áudio',
                   style: AppType.bodySm.copyWith(
                     color: tk.text,
                     fontWeight: FontWeight.w700,
@@ -2233,210 +1814,11 @@ class _MultimodalAiStatusBanner extends StatelessWidget {
               ),
             ],
           ),
-          if (guidance != null && guidance.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.s4),
-            Text(
-              guidance,
-              style: AppType.bodySm.copyWith(color: tk.textMuted),
-            ),
-          ],
-          if (photoTip != null && photoTip.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.s8),
-            Container(
-              key: const ValueKey('multimodal-photo-quality-tip'),
-              padding: const EdgeInsets.all(AppSpace.s8),
-              decoration: BoxDecoration(
-                color: tk.warningSoft,
-                borderRadius: BorderRadius.circular(AppGeometry.iconTileRadius),
-                border: Border.all(
-                  color: tk.warning.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.photo_camera_outlined,
-                    size: 16,
-                    color: tk.warningInk,
-                  ),
-                  const SizedBox(width: AppSpace.s8),
-                  Expanded(
-                    child: Text(
-                      'Dica para a foto: $photoTip',
-                      style: AppType.bodySm.copyWith(
-                        color: tk.warningInk,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          if (pendingQuestions.isNotEmpty && onSelectQuestion != null) ...[
-            const SizedBox(height: AppSpace.s12),
-            Column(
-              key: const ValueKey('ai-clarifying-questions-card'),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.help_outline_rounded,
-                      size: 16,
-                      color: tk.accentInk,
-                    ),
-                    const SizedBox(width: AppSpace.s8),
-                    Expanded(
-                      child: Text(
-                        'Toque em uma pergunta para detalhar e melhorar os orçamentos:',
-                        style: AppType.bodySm.copyWith(
-                          color: tk.text,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.s8),
-                Wrap(
-                  spacing: AppSpace.s8,
-                  runSpacing: AppSpace.s8,
-                  children: [
-                    for (var i = 0; i < pendingQuestions.length; i++)
-                      () {
-                        final q = pendingQuestions[i];
-                        final isSelected = activeQuestion == q;
-                        return Material(
-                          color: isSelected ? tk.accentSoft : tk.surface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppGeometry.fieldRadius,
-                            ),
-                            side: BorderSide(
-                              color: isSelected ? tk.accent : tk.border,
-                            ),
-                          ),
-                          child: InkWell(
-                            key: ValueKey('ai-question-chip-$i'),
-                            borderRadius: BorderRadius.circular(
-                              AppGeometry.fieldRadius,
-                            ),
-                            onTap: submittingAnswer
-                                ? null
-                                : () => onSelectQuestion!(q),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpace.s12,
-                                vertical: AppSpace.s8,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.chat_bubble_outline_rounded,
-                                    size: 14,
-                                    color: tk.accentInk,
-                                  ),
-                                  const SizedBox(width: AppSpace.s8),
-                                  Flexible(
-                                    child: Text(
-                                      q,
-                                      style: AppType.bodySm.copyWith(
-                                        color: tk.text,
-                                        fontWeight: isSelected
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }(),
-                  ],
-                ),
-                if (activeQuestion != null &&
-                    pendingQuestions.contains(activeQuestion) &&
-                    answerController != null &&
-                    onSubmitAnswer != null) ...[
-                  const SizedBox(height: AppSpace.s8),
-                  Container(
-                    key: const ValueKey('ai-clarifying-answer-box'),
-                    padding: const EdgeInsets.all(AppSpace.s12),
-                    decoration: BoxDecoration(
-                      color: tk.surface,
-                      borderRadius: BorderRadius.circular(
-                        AppGeometry.fieldRadius,
-                      ),
-                      border: Border.all(
-                        color: tk.accent.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          activeQuestion!,
-                          style: AppType.bodySm.copyWith(
-                            color: tk.accentInk,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpace.s8),
-                        AppTextField(
-                          key: const ValueKey('ai-clarifying-answer-field'),
-                          controller: answerController!,
-                          minLines: 1,
-                          maxLines: 3,
-                          maxLength: 240,
-                          textCapitalization: TextCapitalization.sentences,
-                          hint: 'Responda de forma simples para atualizar o relato...',
-                        ),
-                        const SizedBox(height: AppSpace.s8),
-                        Wrap(
-                          spacing: AppSpace.s8,
-                          runSpacing: AppSpace.s8,
-                          children: [
-                            AppButton(
-                              key: const ValueKey(
-                                'btn-submit-clarifying-answer',
-                              ),
-                              label: 'Atualizar relato',
-                              icon: Icons.auto_awesome_rounded,
-                              compact: true,
-                              expand: false,
-                              loading: submittingAnswer,
-                              onPressed: submittingAnswer
-                                  ? null
-                                  : () => onSubmitAnswer!(
-                                        activeQuestion!,
-                                        answerController!.text,
-                                      ),
-                            ),
-                            AppButton(
-                              key: const ValueKey(
-                                'btn-cancel-clarifying-answer',
-                              ),
-                              label: 'Fechar',
-                              variant: AppButtonVariant.tertiary,
-                              compact: true,
-                              expand: false,
-                              onPressed:
-                                  submittingAnswer ? null : onCancelQuestion,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ],
+          const SizedBox(height: AppSpace.s4),
+          Text(
+            helper,
+            style: AppType.bodySm.copyWith(color: tk.textMuted),
+          ),
         ],
       ),
     );

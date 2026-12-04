@@ -163,6 +163,19 @@ class MultimodalStructureRequest {
       };
 }
 
+/// Exceção tipada lançada quando a IA identifica áudio vazio, silencioso ou ininteligível
+/// (sem fala humana compreensível), evitando inventar um pedido fictício.
+class AudioUnintelligibleException implements Exception {
+  const AudioUnintelligibleException([
+    this.message = 'Não foi possível entender a fala no áudio enviado.',
+  ]);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 typedef RemoteMultimodalStructurer = Future<StructuredVoiceBrief?> Function(
   MultimodalStructureRequest request,
 );
@@ -282,8 +295,8 @@ class MultimodalRequestAiService {
   MultimodalRequestAiService({
     this.remoteStructurer,
     TextRefiner? grammarRefiner,
-    this.textTimeout = const Duration(seconds: 8),
-    this.multimodalTimeout = const Duration(seconds: 20),
+    this.textTimeout = const Duration(seconds: 18),
+    this.multimodalTimeout = const Duration(seconds: 35),
     this.enableCache = true,
   }) : _grammarRefiner = grammarRefiner ??
             LanguageToolRefiner(timeout: const Duration(milliseconds: 3500));
@@ -441,7 +454,7 @@ class MultimodalRequestAiService {
     );
 
     final remote = await _callRemote(request, timeout: timeout);
-    if (remote != null && remote.problemSummary.trim().isNotEmpty) {
+    if (remote != null && remote.hasUsableText) {
       return remote.copyWith(
         analysisMode: mode.wire,
         photoNotes: photoNotes,
@@ -610,7 +623,7 @@ class MultimodalRequestAiService {
       final runner = remoteStructurer ?? _defaultRemoteStructurer;
       final res = await runner(request).timeout(timeout);
       if (res != null &&
-          res.problemSummary.trim().isNotEmpty &&
+          res.hasUsableText &&
           key != null) {
         if (_cache.length >= _maxCacheEntries) {
           _cache.remove(_cache.keys.first);
@@ -618,6 +631,8 @@ class MultimodalRequestAiService {
         _cache[key] = res;
       }
       return res;
+    } on AudioUnintelligibleException {
+      rethrow;
     } catch (_) {
       return null;
     }
@@ -638,6 +653,9 @@ class MultimodalRequestAiService {
         return null;
       }
       final data = Map<String, dynamic>.from(res.data as Map);
+      if (data['reason'] == 'unintelligible_audio') {
+        throw const AudioUnintelligibleException();
+      }
       final structured = data['structured'];
       if (structured is! Map) return null;
       final provider = (data['provider'] as String?) ?? 'ai_gemini';
@@ -647,6 +665,8 @@ class MultimodalRequestAiService {
         source: provider,
         fallbackAnalysisMode: request.mode.wire,
       );
+    } on AudioUnintelligibleException {
+      rethrow;
     } catch (_) {
       return null;
     }

@@ -10,7 +10,7 @@ import '../../../core/ui/widgets.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/nfe_access_key.dart';
 import '../../../core/utils/off_thread.dart';
-import '../../../services/fiscal_receipt_service.dart';
+import '../../../core/services/fiscal_receipt_service.dart';
 
 /// Foto do cupom: bytes + dHash de 64 bits (calculado fora da thread de UI).
 typedef ReceiptPhoto = ({Uint8List bytes, int phash});

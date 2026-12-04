@@ -1034,7 +1034,7 @@ def build_chapter_4():
         [
             "[   ]",
             "P03",
-            "Protocolar o Contrato Social da SLU (Sociedade Limitada Unipessoal) com o CNAE principal 7490-1/04 (intermediação de serviços) e secundários 6319-4/00 e 6209-1/00, gerando o número do CNPJ.",
+            "Protocolar o Contrato Social da SLU (Sociedade Limitada Unipessoal) com o enquadramento oficial CNAE 6319-4/00 (Principal — Portais, provedores de conteúdo e serviços de informação na internet) + 8211-3/00 (Secundário — Apoio administrativo) — Simples Nacional Anexo III (6,0%), gerando o número do CNPJ.",
             "Contador + Assinatura Gov.br do Fundador",
             "D-24 a D-18",
         ],
@@ -1147,26 +1147,26 @@ def build_chapter_5():
         [
             "[   ]",
             "PR-01",
-            "Asaas Pagamentos (PIX Dinâmico, Custódia Escrow e Split 85% / 13,5% / 1,5%)",
-            "<b>Hoje:</b> o webhook de segurança outbound (asaas-webhook-guard) está 100% pronto, mas o pagamento do cliente na tela ainda chama a função simulada pay_job_mock.\n"
-            "<b>Falta:</b> criar uma Edge Function create-asaas-pix-charge para gerar o QR Code PIX real no Asaas, receber a confirmação automática de pagamento (WEBHOOK_PAYMENT_RECEIVED) e liberar a transferência real via API do Asaas quando o prazo D+2/D+5/D+7 vencer.",
-            "Painel Asaas PJ + Supabase Secrets (ASAAS_API_KEY, ASAAS_WEBHOOK_TOKEN)",
+            "Asaas Pagamentos — Conta Mestre SLU (PIX Dinâmico, Custódia D+2/D+5/D+7 e Mandato Art. 653 CC / CPC 47)",
+            "<b>Código Pronto:</b> as Edge Functions asaas-pix-bridge (/v3/payments inbound + /v3/transfers outbound com trava CPF/CNPJ) e asaas-webhook-guard (< 50ms) já estão 100% implementadas.\n"
+            "<b>Falta (Externo):</b> abrir a Conta Mestre PJ da SLU no Asaas, gerar a chave de produção e apontar os webhooks para asaas-pix-bridge e asaas-webhook-guard.",
+            "Painel Asaas PJ + Supabase Secrets (ASAAS_PRODUCTION_API_KEY, ASAAS_WEBHOOK_ACCESS_TOKEN)",
         ],
         [
             "[   ]",
             "PR-02",
             "Consulta Real de Notas Fiscais de Peças na SEFAZ (NF-e / NFC-e de 44 dígitos)",
-            "<b>Hoje:</b> o app valida matematicamente os 44 dígitos da chave, o CNPJ da loja e salva a foto do cupom no cofre privado com status PENDING_SEFAZ (em verificação).\n"
-            "<b>Falta:</b> conectar uma API comercial de consulta SEFAZ (ex.: NFE.io, Tecnospeed, Focus NFe ou Serpro) dentro de uma Edge Function agendada para confirmar automaticamente se a nota fiscal existe na SEFAZ e não foi cancelada pela loja.",
-            "Supabase Edge Function + Chave da API Fiscal escolhida",
+            "<b>Código Pronto:</b> a Edge Function sefaz-nfe-auditor já audita chaves de 44 dígitos pendentes e notas > 26h invocando audit_sefaz_phase2_cancellation_and_clawback.\n"
+            "<b>Falta (Externo):</b> contratar provedor fiscal REST (Focus NFe / NFE.io / Serpro), gravar SEFAZ_API_URL + SEFAZ_API_TOKEN e agendar o cron job no Supabase Pro.",
+            "Supabase Secrets (SEFAZ_API_URL, SEFAZ_API_TOKEN) + pg_cron",
         ],
         [
             "[   ]",
             "PR-03",
             "Certificado Digital mTLS 1.3 (Banco Inter Empresas ou Efí Bank) para o Cofre CEO",
-            "<b>Hoje:</b> a Edge Function ceo-treasury-authority já contém o código real de conexão criptografada mTLS 1.3 (Deno.createHttpClient) para transferir o lucro líquido do fundador.\n"
-            "<b>Falta:</b> após abrir a conta PJ (P07), gerar o certificado .crt e a chave privada .key no painel de desenvolvedor do Banco Inter ou Efí e colar nas variáveis secretas do Supabase.",
-            "Supabase Secrets (CEO_MTLS_CLIENT_CERT_PEM e CEO_MTLS_CLIENT_KEY_PEM)",
+            "<b>Código Pronto:</b> a Edge Function ceo-treasury-authority já contém o cliente criptografado mTLS 1.3 (Deno.createHttpClient) para liquidar dividendos ao Banco Inter PJ.\n"
+            "<b>Falta (Externo):</b> após abrir a conta PJ (P07), extrair os arquivos PEM do certificado mTLS e gravar nas variáveis secretas auditadas do Supabase.",
+            "Supabase Secrets (INTER_PROD_MTLS_CERT_PEM, INTER_PROD_MTLS_KEY_PEM, INTER_PROD_CLIENT_ID, INTER_PROD_CLIENT_SECRET)",
         ],
         [
             "[   ]",
@@ -1212,11 +1212,16 @@ def build_chapter_5():
         ["[   ]", "GEMINI_TRIAGE_API_KEY", "Copiloto de IA que analisa fotos do defeito e transcreve o áudio do cliente.", "Google AI Studio (chave separada)"],
         ["[   ]", "GROQ_API_KEY", "Segundo motor de voz ultrarrápido (Whisper) caso o Gemini oscile.", "Groq Cloud (console.groq.com)"],
         ["[   ]", "RESEND_API_KEY", "Envio do e-mail de ativação de conta e dos códigos de 6 dígitos do Cofre CEO.", "Resend (resend.com)"],
-        ["[   ]", "ASAAS_API_KEY", "Criação de cobranças PIX reais e divisão automática de valores (Split).", "Painel Asaas PJ -> Integrações"],
-        ["[   ]", "ASAAS_WEBHOOK_TOKEN", "Senha secreta que autoriza ou bloqueia saques externos no Asaas em < 50ms.", "Painel Asaas PJ -> Webhooks"],
-        ["[   ]", "CEO_SERVER_PEPPER_HEX", "Segredo criptográfico de 64 caracteres que protege a Senha Mestra do CEO.", "Gerado com comando criptográfico"],
-        ["[   ]", "CEO_MTLS_CLIENT_CERT_PEM", "Certificado público mTLS 1.3 para transferência bancária para a conta PJ.", "Banco Inter Empresas / Efí Bank"],
-        ["[   ]", "CEO_MTLS_CLIENT_KEY_PEM", "Chave privada mTLS 1.3 correspondente ao certificado bancário acima.", "Banco Inter Empresas / Efí Bank"],
+        ["[   ]", "ASAAS_PRODUCTION_API_KEY", "Criação de cobranças PIX reais (/v3/payments) e saques maturados (/v3/transfers) na Conta Mestre SLU.", "Painel Asaas PJ -> Integrações"],
+        ["[   ]", "ASAAS_WEBHOOK_ACCESS_TOKEN", "Segredo exclusivo que autentica o webhook inbound e o guardião outbound (< 50ms) do Asaas.", "Painel Asaas PJ -> Webhooks"],
+        ["[   ]", "CEO_VAULT_EDGE_PEPPER", "Segredo criptográfico de 64 hex que protege a Senha Mestra Argon2id do Cofre CEO.", "Gerado com openssl rand -hex 32"],
+        ["[   ]", "INTER_PROD_MTLS_CERT_PEM", "Certificado público mTLS 1.3 PEM para liquidação bancária rumo à conta Inter PJ.", "Banco Inter Empresas -> API PIX"],
+        ["[   ]", "INTER_PROD_MTLS_KEY_PEM", "Chave privada mTLS 1.3 PEM correspondente ao certificado bancário acima.", "Banco Inter Empresas -> API PIX"],
+        ["[   ]", "INTER_PROD_CLIENT_ID", "Client ID OAuth2 da aplicação PIX PJ no Banco Inter Empresas.", "Banco Inter Empresas -> API PIX"],
+        ["[   ]", "INTER_PROD_CLIENT_SECRET", "Client Secret OAuth2 da aplicação PIX PJ no Banco Inter Empresas.", "Banco Inter Empresas -> API PIX"],
+        ["[   ]", "WEBHOOK_SECRET", "Segredo interno em tempo constante para disparo de e-mails de aprovação e lembretes KYC.", "Gerado com openssl rand -hex 32"],
+        ["[   ]", "PIX_WEBHOOK_SECRET", "Segredo HMAC de verificação do endpoint legado/complementar pix-webhook.", "Gerado com openssl rand -hex 32"],
+        ["[   ]", "SUPABASE_KYC_WEBHOOK_SECRET", "Segredo HMAC-SHA256 de verificação do webhook assíncrono kyc-carbon-webhook.", "Gerado com openssl rand -hex 32"],
     ]
     story += bw_table(
         "Checklist de Variáveis Secretas de Produção no Supabase (Edge Functions)",

@@ -200,6 +200,8 @@ void main() {
                   'phone': '35999887766',
                   'is_client': true,
                 }),
+                rawOcrFrontTextOverride:
+                    'REPUBLICA FEDERATIVA DO BRASIL\nCARTEIRA NACIONAL DE HABILITACAO\nNOME: WAGNER OLIVEIRA CLAUDIANO\nCPF: 119.787.236-10\nNASCIMENTO: 15/04/1992\nIDBRA<<<',
                 customCriminalResultOverride: criminalOverride,
                 customCameraCapture: ({required String slot}) async {
                   cameraCaptureCalls++;

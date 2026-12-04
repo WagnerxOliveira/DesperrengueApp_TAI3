@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:desperrengue_app/core/ui/app_theme.dart';
 import 'package:desperrengue_app/features/provider/presentation/material_receipt_capture_screen.dart';
-import 'package:desperrengue_app/services/fiscal_receipt_service.dart';
-import 'package:desperrengue_app/services/forensic_photo_service.dart';
+import 'package:desperrengue_app/core/services/fiscal_receipt_service.dart';
+import 'package:desperrengue_app/core/services/forensic_photo_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -248,8 +248,8 @@ void main() {
 
     test('serviços novos não usam dart:io', () {
       for (final p in [
-        'lib/services/fiscal_receipt_service.dart',
-        'lib/services/forensic_photo_service.dart',
+        'lib/core/services/fiscal_receipt_service.dart',
+        'lib/core/services/forensic_photo_service.dart',
         'lib/core/utils/nfe_access_key.dart',
         'lib/features/provider/presentation/material_receipt_capture_screen.dart',
       ]) {

@@ -1478,6 +1478,7 @@ def test_production_http_guards_clock_override_vio_bypass_and_413_upload_ceiling
         supabase_webhook_secret="prod-supabase-wh-secret-2026",
         supabase_webhook_url="https://prod.supabase.co/functions/v1/kyc-carbon-webhook",
         gemini_api_key="prod-gemini-key-placeholder",
+        internal_service_key="prod-internal-service-key-2026-secure",
     )
     assert prod_cfg.is_production is True
 
@@ -1570,7 +1571,10 @@ def test_production_http_guards_clock_override_vio_bypass_and_413_upload_ceiling
     )
 
     user_uuid = "99999999-8888-4777-8666-555555555555"
-    with TestClient(app) as client:
+    with TestClient(
+        app,
+        headers={"X-Internal-Service-Key": "prod-internal-service-key-2026-secure"},
+    ) as client:
         # 1. Production POST /v1/kyc/session/init MUST ignore client-supplied now_ts (JSON & Form)
         real_now = int(time_mod.time())
         spoofed_future = real_now + 999_999

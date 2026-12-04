@@ -485,3 +485,21 @@ entrypoint = "./functions/kyc-expiry-reminder/index.ts"
 verify_jwt = false
 import_map = "./functions/confirmar-email-aprovacao/deno.json"
 entrypoint = "./functions/confirmar-email-aprovacao/index.ts"
+
+[functions.signup-eligibility-guard]
+# Escudo anti-enumeracao com piso temporal constante de 180ms para elegibilidade de cadastro.
+verify_jwt = false
+import_map = "./functions/signup-eligibility-guard/deno.json"
+entrypoint = "./functions/signup-eligibility-guard/index.ts"
+
+[functions.asaas-pix-bridge]
+# Ponte PIX Conta Mestre SLU no Asaas (/v3/payments inbound + webhook idempotente + /v3/transfers D+N).
+verify_jwt = false
+import_map = "./functions/asaas-pix-bridge/deno.json"
+entrypoint = "./functions/asaas-pix-bridge/index.ts"
+
+[functions.sefaz-nfe-auditor]
+# Worker pg_cron de auditoria SEFAZ Fase 1 e Fase 2 (> 26h) com Clawback atomico de estorno de balcao.
+verify_jwt = false
+import_map = "./functions/sefaz-nfe-auditor/deno.json"
+entrypoint = "./functions/sefaz-nfe-auditor/index.ts"

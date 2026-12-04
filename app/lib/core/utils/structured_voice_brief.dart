@@ -55,6 +55,7 @@ class StructuredVoiceBrief {
   const StructuredVoiceBrief({
     required this.headline,
     required this.problemSummary,
+    this.formattedDescription,
     this.serviceScope,
     this.locationAndEquipment,
     this.observedSymptoms = const [],
@@ -83,6 +84,10 @@ class StructuredVoiceBrief {
 
   final String headline;
   final String problemSummary;
+
+  /// Texto final reformulado pela IA com pontuação PT-BR impecável, linguagem
+  /// simples de fácil entendimento e estrutura clara sem repetições.
+  final String? formattedDescription;
   final String? serviceScope;
   final String? locationAndEquipment;
   final List<String> observedSymptoms;
@@ -114,6 +119,10 @@ class StructuredVoiceBrief {
   final String? photoQualityTip;
   final List<String> photoNotes;
 
+  bool get hasUsableText =>
+      (formattedDescription?.trim().isNotEmpty ?? false) ||
+      problemSummary.trim().isNotEmpty;
+
   bool get isRemoteAiSource => source.startsWith('ai_');
 
   bool get isPhotoPreAudio => analysisMode == 'photo_pre_audio';
@@ -139,6 +148,7 @@ class StructuredVoiceBrief {
   StructuredVoiceBrief copyWith({
     String? headline,
     String? problemSummary,
+    String? formattedDescription,
     String? serviceScope,
     String? locationAndEquipment,
     List<String>? observedSymptoms,
@@ -167,6 +177,7 @@ class StructuredVoiceBrief {
     return StructuredVoiceBrief(
       headline: headline ?? this.headline,
       problemSummary: problemSummary ?? this.problemSummary,
+      formattedDescription: formattedDescription ?? this.formattedDescription,
       serviceScope: serviceScope ?? this.serviceScope,
       locationAndEquipment: locationAndEquipment ?? this.locationAndEquipment,
       observedSymptoms: observedSymptoms ?? this.observedSymptoms,
@@ -226,33 +237,42 @@ class StructuredVoiceBrief {
     return null;
   }
 
-  /// Emite o texto canônico estruturado respeitando [maxLength] sem cortar
-  /// palavras no meio.
-  String toStructuredText({int maxLength = 1200}) {
+  /// Emite o texto canônico estruturado em linguagem simples e bem pontuada (PT-BR),
+  /// priorizando [formattedDescription] quando fornecido pela IA e respeitando [maxLength]
+  /// sem cortar palavras no meio.
+  String toStructuredText({int maxLength = 1500}) {
+    final custom = formattedDescription?.trim();
+    if (custom != null && custom.isNotEmpty) {
+      final normalized = _normalizeMultilineDescription(custom);
+      if (normalized.isNotEmpty) {
+        return _clampMultilineCleanly(normalized, maxLength);
+      }
+    }
+
     final summary = problemSummary.trim();
     if (summary.isEmpty) return rawTranscript.trim();
 
-    // Para falas curtíssimas (< 5 palavras e sem campos extras), evita inflar
-    // artificialmente com cabeçalhos redundantes (exceto quando há análise de foto).
+    // Para falas curtíssimas (< 5 palavras e sem campos extras), mantém frase direta.
     final rawWords = rawTranscript.trim().isNotEmpty
         ? rawTranscript.trim().split(RegExp(r'\s+')).length
         : summary.split(RegExp(r'\s+')).length;
     if (!isPhotoPreAudio && rawWords < 5 && !hasExtraStructure) {
-      return _clampCleanly(summary, maxLength);
+      return _clampCleanly(_ensurePeriod(summary), maxLength);
     }
 
-    final lines = <String>['RESUMO: ${_ensurePeriod(summary)}'];
+    final opening = _ensurePeriod(summary);
+    final bullets = <String>[];
 
     final scope = serviceScope?.trim();
     if (scope != null &&
         scope.isNotEmpty &&
         normalizeTag(scope) != normalizeTag(summary)) {
-      lines.add('SERVIÇO SOLICITADO: ${_ensurePeriod(scope)}');
+      bullets.add('• O que precisa ser feito: ${_ensurePeriod(scope)}');
     }
 
     final loc = locationAndEquipment?.trim();
     if (loc != null && loc.isNotEmpty) {
-      lines.add('LOCAL E EQUIPAMENTO: $loc');
+      bullets.add('• Onde fica / Qual item: ${_ensurePeriod(loc)}');
     }
 
     final cleanVisual = visualFindings
@@ -260,36 +280,42 @@ class StructuredVoiceBrief {
         .where((s) => s.isNotEmpty)
         .toList();
     if (cleanVisual.isNotEmpty) {
-      lines.add('ANÁLISE DA IMAGEM: ${cleanVisual.join('; ')}.');
+      bullets.add('• Detalhes na foto: ${cleanVisual.join('; ')}.');
     }
 
     final cleanSymptoms = observedSymptoms
         .map((s) => s.trim().replaceAll(RegExp(r'[.;]+$'), ''))
-        .where((s) => s.isNotEmpty)
+        .where((s) =>
+            s.isNotEmpty && normalizeTag(s) != normalizeTag(summary))
         .toList();
     if (cleanSymptoms.isNotEmpty) {
-      lines.add('SINTOMAS: ${cleanSymptoms.join('; ')}.');
+      bullets.add('• O que está acontecendo: ${cleanSymptoms.join('; ')}.');
     }
 
     final timeline = timelineAndContext?.trim();
     if (timeline != null && timeline.isNotEmpty) {
-      lines.add('HISTÓRICO: ${_ensurePeriod(timeline)}');
+      bullets.add('• Desde quando: ${_ensurePeriod(timeline)}');
     }
 
     final actions = clientActionsOrNotes?.trim();
     if (actions != null && actions.isNotEmpty) {
-      lines.add('OBSERVAÇÕES: ${_ensurePeriod(actions)}');
+      bullets.add('• Observações: ${_ensurePeriod(actions)}');
     }
 
     final urgency = urgencyAndAvailability?.trim();
     if (urgency != null && urgency.isNotEmpty) {
-      lines.add('URGÊNCIA / HORÁRIO: $urgency');
+      bullets.add('• Urgência ou melhor horário: ${_ensurePeriod(urgency)}');
     }
 
-    final joined = lines.join('\n');
+    if (bullets.isEmpty) {
+      return _clampCleanly(opening, maxLength);
+    }
+
+    final joined = '$opening\n\n${bullets.join('\n')}';
     if (joined.length <= maxLength) return joined;
 
-    // Compactação progressiva mantendo sempre RESUMO + blocos mais críticos.
+    // Compactação progressiva mantendo sempre a frase inicial + tópicos principais.
+    final lines = <String>[opening, '', ...bullets];
     final compacted = <String>[];
     var totalLen = 0;
     for (final line in lines) {
@@ -301,13 +327,13 @@ class StructuredVoiceBrief {
         return _clampCleanly(line, maxLength);
       } else {
         final remaining = maxLength - totalLen - sep;
-        if (remaining >= 24) {
+        if (remaining >= 24 && line.isNotEmpty) {
           compacted.add(_clampCleanly(line, remaining));
         }
         break;
       }
     }
-    return compacted.join('\n');
+    return compacted.join('\n').trimRight();
   }
 
   factory StructuredVoiceBrief.fromAiJson(
@@ -350,13 +376,20 @@ class StructuredVoiceBrief {
 
     final audioTranscript =
         optStr('audio_transcript') ?? optStr('audioTranscript');
+    final formattedDescRaw =
+        optStr('formatted_description') ?? optStr('formattedDescription');
+    final formattedDescription = formattedDescRaw != null
+        ? _normalizeMultilineDescription(formattedDescRaw)
+        : null;
     final effectiveRaw = rawTranscript.trim().isNotEmpty
         ? rawTranscript.trim()
         : (audioTranscript ?? '');
 
     final summary = optStr('problem_summary') ??
         optStr('problemSummary') ??
-        effectiveRaw;
+        (formattedDescription != null && formattedDescription.isNotEmpty
+            ? formattedDescription.split('\n').first.trim()
+            : effectiveRaw);
     final headline = optStr('headline') ?? summary;
     final symptoms = optStringList('observed_symptoms', 'observedSymptoms');
     final visualFindings = optStringList('visual_findings', 'visualFindings');
@@ -462,6 +495,7 @@ class StructuredVoiceBrief {
     return StructuredVoiceBrief(
       headline: _capitalizeFirst(headline),
       problemSummary: _capitalizeFirst(summary),
+      formattedDescription: formattedDescription,
       serviceScope: scope != null ? _capitalizeFirst(scope) : null,
       locationAndEquipment:
           optStr('location_and_equipment') ?? optStr('locationAndEquipment'),
@@ -493,8 +527,9 @@ class StructuredVoiceBrief {
   }
 
   /// Faz parse de um texto já estruturado (como gravado em `jobs.description`),
-  /// separando inclusive eventuais linhas `Foto N: ...`. Retorna `null` se for
-  /// texto livre legado sem marcações estruturadas.
+  /// reconhecendo tanto o formato natural atual com tópicos `•` quanto o formato
+  /// legado (`RESUMO:`, `LOCAL E EQUIPAMENTO:`, etc.), separando inclusive linhas
+  /// `Foto N: ...`. Retorna `null` se for texto livre sem marcações estruturadas.
   static StructuredVoiceBrief? tryParseStructuredText(String rawDescription) {
     final text = rawDescription.trim();
     if (text.isEmpty) return null;
@@ -512,7 +547,7 @@ class StructuredVoiceBrief {
 
     final photoRe = RegExp(r'^Foto\s+\d+\s*:\s*(.+)$', caseSensitive: false);
     final labelRe = RegExp(
-      r'^(RESUMO|SERVI[ÇC]O\s+SOLICITADO|LOCAL E EQUIPAMENTO|AN[ÁA]LISE\s+DA\s+IMAGEM|SINTOMAS|HIST[ÓO]RICO|OBSERVA[ÇC][ÕO]ES|URG[ÊE]NCIA\s*/\s*HOR[ÁA]RIO)\s*:\s*(.+)$',
+      r'^(?:[•\-]\s*)?(RESUMO|SERVI[ÇC]O\s+SOLICITADO|O\s+QUE\s+PRECISA\s+SER\s+FEITO|LOCAL\s+E\s+EQUIPAMENTO|ONDE\s+FICA(?:\s*/\s*QUAL\s+ITEM)?|AN[ÁA]LISE\s+DA\s+IMAGEM|DETALHES\s+NA\s+FOTO|SINTOMAS|O\s+QUE\s+EST[ÁA]\s+ACONTECENDO|HIST[ÓO]RICO|DESDE\s+QUANDO|OBSERVA[ÇC][ÕO]ES|URG[ÊE]NCIA\s*/\s*HOR[ÁA]RIO|URG[ÊE]NCIA\s+OU\s+MELHOR\s+HOR[ÁA]RIO|MELHOR\s+HOR[ÁA]RIO)\s*:\s*(.+)$',
       caseSensitive: false,
     );
 
@@ -535,27 +570,27 @@ class StructuredVoiceBrief {
 
       if (key.startsWith('RESUMO')) {
         summary = val;
-      } else if (key.startsWith('SERVICO')) {
+      } else if (key.startsWith('SERVICO') || key.startsWith('O QUE PRECISA')) {
         serviceScope = val;
-      } else if (key.startsWith('LOCAL')) {
+      } else if (key.startsWith('LOCAL') || key.startsWith('ONDE FICA')) {
         location = val;
-      } else if (key.startsWith('ANALISE')) {
+      } else if (key.startsWith('ANALISE') || key.startsWith('DETALHES NA FOTO')) {
         visualFindings = val
             .split(RegExp(r'\s*;\s*'))
             .map((e) => e.replaceAll(RegExp(r'[.]+$'), '').trim())
             .where((e) => e.isNotEmpty)
             .toList();
-      } else if (key.startsWith('SINTOMAS')) {
+      } else if (key.startsWith('SINTOMAS') || key.startsWith('O QUE ESTA ACONTECENDO')) {
         symptoms = val
             .split(RegExp(r'\s*;\s*'))
             .map((e) => e.replaceAll(RegExp(r'[.]+$'), '').trim())
             .where((e) => e.isNotEmpty)
             .toList();
-      } else if (key.startsWith('HISTORICO')) {
+      } else if (key.startsWith('HISTORICO') || key.startsWith('DESDE QUANDO')) {
         timeline = val;
       } else if (key.startsWith('OBSERVACOES')) {
         notes = val;
-      } else if (key.startsWith('URGENCIA')) {
+      } else if (key.startsWith('URGENCIA') || key.startsWith('MELHOR HORARIO')) {
         urgency = val;
       }
     }
@@ -572,13 +607,14 @@ class StructuredVoiceBrief {
     }
 
     final effectiveSummary =
-        summary ?? (looseLines.isNotEmpty ? looseLines.join(' ') : text);
+        summary ?? (looseLines.isNotEmpty ? looseLines.join(' ') : (serviceScope ?? text));
     final norm = normalizeTag(text);
     final safetyRisk = _classifySafetyRisk(norm);
 
     return StructuredVoiceBrief(
       headline: effectiveSummary,
       problemSummary: effectiveSummary,
+      formattedDescription: text,
       serviceScope: serviceScope,
       locationAndEquipment: location,
       observedSymptoms: symptoms,
@@ -1037,7 +1073,7 @@ class StructuredVoiceBriefEngine {
             symptoms.length > 1 ||
             _hasSymptomSignal(s) ||
             normalizeTag(s) != normalizeTag(summaryCandidate))
-        .take(5)
+        .take(8)
         .toList();
 
     final cleanVisualNotes = <String>[];
@@ -1317,6 +1353,31 @@ String _decapitalizeForJoin(String s) {
     return '${t[0].toLowerCase()}${t.substring(1)}';
   }
   return t;
+}
+
+String _normalizeMultilineDescription(String raw) {
+  final lines = raw
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .split('\n')
+      .map((line) => line.replaceAll(RegExp(r'[ \t]+'), ' ').trimRight())
+      .toList();
+  return lines.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+}
+
+String _clampMultilineCleanly(String s, int maxLen) {
+  final t = s.trim();
+  if (t.length <= maxLen) return t;
+  final slice = t.substring(0, maxLen).trimRight();
+  final lastBreak = slice.lastIndexOf('\n');
+  if (lastBreak > (maxLen * 0.65).round()) {
+    return slice.substring(0, lastBreak).trimRight();
+  }
+  final lastSpace = slice.lastIndexOf(' ');
+  if (lastSpace > (maxLen * 0.55).round()) {
+    return '${slice.substring(0, lastSpace).replaceAll(RegExp(r'[,;:\s]+$'), '')}.';
+  }
+  return slice;
 }
 
 String _clampCleanly(String s, int maxLen) {

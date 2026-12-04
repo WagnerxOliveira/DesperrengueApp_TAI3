@@ -13,7 +13,7 @@ import '../../../core/services/job_service.dart';
 import '../../../core/services/precise_geocoder.dart';
 import '../../../core/services/provider_service.dart';
 import '../../../core/services/scheduling_service.dart';
-import '../../../core/state/smart_triage_controller.dart';
+import '../../../core/state/smart_triage_controller.dart' show JobTriageStore;
 import '../../../core/ui/app_scaffold.dart';
 import '../../../core/ui/design_system/design_system.dart';
 import '../../../core/ui/media_widgets.dart';
@@ -24,7 +24,7 @@ import '../../../core/utils/names.dart';
 import 'chat_screen.dart';
 import 'geo_privacy_widgets.dart';
 import 'service_map_widgets.dart';
-import 'smart_triage_widgets.dart';
+import 'smart_triage_widgets.dart' show ProviderTriageBriefCard;
 
 /// Botão de teste "Simular dia/hora e GPS no local" (ignora a trava de horário e de distância).
 ///
@@ -661,45 +661,16 @@ class _ScheduledServiceScreenState extends State<ScheduledServiceScreen> {
             variant: AppButtonVariant.secondary,
             onPressed: _openChat,
           ),
-          const SizedBox(height: AppSpace.item),
-          ValueListenableBuilder(
-            valueListenable: JobTriageStore.instance,
-            builder: (context, _, _) {
-              final triage = JobTriageStore.instance.resolveForJob(job);
-              if (widget.asProvider) {
+          if (widget.asProvider) ...[
+            const SizedBox(height: AppSpace.item),
+            ValueListenableBuilder(
+              valueListenable: JobTriageStore.instance,
+              builder: (context, _, _) {
+                final triage = JobTriageStore.instance.resolveForJob(job);
                 return ProviderTriageBriefCard(result: triage);
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (triage.hasEmergencyContainment) ...[
-                    EmergencyContainmentBanner(
-                      guide: triage.containmentGuide!,
-                      onToggleStep: (step) {
-                        final updated = JobTriageStore.instance
-                            .toggleContainmentStepForJob(job, step);
-                        maybeProviderContainer(context)
-                            ?.read(jobTriageRegistryProvider.notifier)
-                            .saveForJob(job.id, updated);
-                      },
-                    ),
-                    const SizedBox(height: AppSpace.item),
-                  ],
-                  SmartTriageCard(
-                    result: triage,
-                    selectedCategory: job.category,
-                    onToggleMaterial: (materialId) {
-                      final updated = JobTriageStore.instance
-                          .toggleMaterialForJob(job, materialId);
-                      maybeProviderContainer(context)
-                          ?.read(jobTriageRegistryProvider.notifier)
-                          .saveForJob(job.id, updated);
-                    },
-                  ),
-                ],
-              );
-            },
-          ),
+              },
+            ),
+          ],
         ],
       ),
       bottomNavigationBar: widget.asProvider

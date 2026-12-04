@@ -325,10 +325,15 @@ class ArgonDocumentVisionService:
         if self._client is None:
             raise RuntimeError("Cliente Gemini não inicializado (GEMINI_API_KEY ausente).")
 
+        thinking_cfg = (
+            types.ThinkingConfig(thinking_budget=1024)
+            if self.model_id.lower().startswith("gemini-2.5")
+            else types.ThinkingConfig(thinking_level="HIGH")
+        )
         config = types.GenerateContentConfig(
             system_instruction=system_instruction,
             temperature=0.0,
-            thinking_config=types.ThinkingConfig(thinking_level="HIGH"),
+            thinking_config=thinking_cfg,
             response_mime_type="application/json",
             response_schema=schema_cls,
         )

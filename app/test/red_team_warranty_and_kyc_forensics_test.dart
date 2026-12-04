@@ -18,7 +18,7 @@ import 'package:desperrengue_app/features/client/presentation/client_setup_scree
 import 'package:desperrengue_app/features/provider/presentation/pix_withdraw_screen.dart';
 import 'package:desperrengue_app/features/provider/presentation/wallet_tab.dart';
 import 'package:desperrengue_app/features/shared/presentation/fintech_warranty_widgets.dart';
-import 'package:desperrengue_app/services/warranty_escrow_service.dart';
+import 'package:desperrengue_app/core/services/warranty_escrow_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -852,6 +852,8 @@ void main() {
         typedFullName: 'Wagner Oliveira',
         typedCpfRaw: '119.787.236-10',
         livenessFaceEmbedding128: liveness.faceEmbedding128,
+        rawOcrFrontTextOverride:
+            'REPUBLICA FEDERATIVA DO BRASIL\nCARTEIRA NACIONAL DE HABILITACAO\nNOME: WAGNER OLIVEIRA CLAUDIANO\nCPF: 119.787.236-10\nNASCIMENTO: 15/04/1992\nIDBRA<<<',
       );
 
       expect(ocr.isAuthenticAndCrossChecked, isTrue);
@@ -859,6 +861,43 @@ void main() {
       expect(ocr.extractedCpfFormatted, '119.787.236-10');
       expect(ocr.nameCrossCheckSimilarity, equals(1.0));
       expect(ocr.faceMatchCosineSimilarity, greaterThanOrEqualTo(0.78));
+
+      // ENG-02: Sem texto OCR real e sem allowSyntheticFallback explícito, rejeita (fail-closed)
+      await expectLater(
+        DocumentOcrAndLivenessService.analyzeDocumentForensicsAndOcrInIsolate(
+          frontImageBytes: cnhFrontVertical90,
+          backImageBytes: cnhBack,
+          documentType: OfficialDocumentType.cnh,
+          typedFullName: 'Wagner Oliveira',
+          typedCpfRaw: '119.787.236-10',
+          livenessFaceEmbedding128: liveness.faceEmbedding128,
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('ERR_OCR_UNREADABLE_DOCUMENT'),
+          ),
+        ),
+      );
+
+      // ENG-02: Sem embedding de prova de vida e sem override explícito de teste, rejeita (zero 0.9420 sintético)
+      await expectLater(
+        DocumentOcrAndLivenessService.analyzeDocumentForensicsAndOcrInIsolate(
+          frontImageBytes: cnhFrontVertical90,
+          backImageBytes: cnhBack,
+          documentType: OfficialDocumentType.cnh,
+          typedFullName: 'Wagner Oliveira',
+          typedCpfRaw: '119.787.236-10',
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('ERR_MISSING_LIVENESS_EMBEDDING'),
+          ),
+        ),
+      );
     });
 
     testWidgets('Fluxo UI Passo 3 e Passo 4: Bloqueia foto de monitor no Passo 3, aprova selfie humana e exibe Card OCR Visível no Passo 4', (tester) async {
@@ -881,6 +920,8 @@ void main() {
           home: ClientSetupScreen(
             profile: p,
             initialStep: 0,
+            rawOcrFrontTextOverride:
+                'REPUBLICA FEDERATIVA DO BRASIL\nCARTEIRA NACIONAL DE HABILITACAO\nNOME: WAGNER OLIVEIRA CLAUDIANO\nCPF: 119.787.236-10\nNASCIMENTO: 15/04/1992\nIDBRA<<<',
             customCameraCapture: ({required String slot}) async {
               if (slot == 'selfie') {
                 if (simulateMonitorInSelfie) {
