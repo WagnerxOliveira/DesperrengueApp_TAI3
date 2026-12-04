@@ -21,6 +21,10 @@ class CadastroDadosBasicosScreen extends StatefulWidget {
     @visibleForTesting this.customPrecheckEmail,
     @visibleForTesting this.customSignUp,
     @visibleForTesting this.customResendSignupOtp,
+    @visibleForTesting this.customInitiateShadowSignup,
+    @visibleForTesting this.customVerifyShadowSignupOtp,
+    @visibleForTesting this.customResendShadowSignupOtp,
+    @visibleForTesting this.customOtpPostVerifyDestinationBuilder,
   });
 
   @visibleForTesting
@@ -37,6 +41,32 @@ class CadastroDadosBasicosScreen extends StatefulWidget {
 
   @visibleForTesting
   final Future<void> Function(String email)? customResendSignupOtp;
+
+  @visibleForTesting
+  final Future<ShadowSignupInitiationResult> Function({
+    required String email,
+    required String fullName,
+    required String password,
+  })?
+  customInitiateShadowSignup;
+
+  @visibleForTesting
+  final Future<String?> Function({
+    required String email,
+    required String code,
+    String? challengeId,
+  })?
+  customVerifyShadowSignupOtp;
+
+  @visibleForTesting
+  final Future<String?> Function({
+    required String email,
+    String? challengeId,
+  })?
+  customResendShadowSignupOtp;
+
+  @visibleForTesting
+  final WidgetBuilder? customOtpPostVerifyDestinationBuilder;
 
   @override
   State<CadastroDadosBasicosScreen> createState() =>
@@ -191,7 +221,11 @@ class _CadastroDadosBasicosScreenState
     }
   }
 
-  Future<void> _abrirModalVerificacaoPendente(String emailDigitado) async {
+  Future<void> _abrirModalVerificacaoPendente({
+    required String emailDigitado,
+    required String nomeDigitado,
+    required String senhaDigitada,
+  }) async {
     if (!mounted) return;
     setState(() {
       _isLoading = false;
@@ -209,6 +243,28 @@ class _CadastroDadosBasicosScreenState
     setState(() {
       _isLoading = true;
     });
+
+    final bool shouldProbeShadow =
+        widget.customInitiateShadowSignup != null ||
+        widget.customResendSignupOtp == null;
+
+    if (shouldProbeShadow) {
+      final bool handledByShadow = await _tentarDesafioCadastroSombra(
+        emailDigitado: emailDigitado,
+        nomeDigitado: nomeDigitado,
+        senhaDigitada: senhaDigitada,
+        eligibility: SignupEmailEligibility.pendingEmailVerification,
+      );
+      if (handledByShadow) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+        }
+        return;
+      }
+    }
+
     try {
       if (widget.customResendSignupOtp != null) {
         await widget.customResendSignupOtp!(emailDigitado);
@@ -240,8 +296,11 @@ class _CadastroDadosBasicosScreenState
     Navigator.push(
       context,
       AppRoute<void>(
-        builder: (context) =>
-            CadastroVerificacaoOtpScreen(email: emailDigitado),
+        builder: (context) => CadastroVerificacaoOtpScreen(
+          email: emailDigitado,
+          customPostVerifyDestinationBuilder:
+              widget.customOtpPostVerifyDestinationBuilder,
+        ),
       ),
     );
   }
@@ -265,6 +324,9 @@ class _CadastroDadosBasicosScreenState
     });
 
     final emailDigitado = _emailController.text.trim();
+    final nomeDigitado = _nomeController.text.trim();
+    final senhaDigitada = _senhaController.text;
+    SignupEmailEligibility eligibility = SignupEmailEligibility.unknownFallback;
 
     try {
       final emailExiste = await _validarEmailRealAPI(emailDigitado);
@@ -284,8 +346,6 @@ class _CadastroDadosBasicosScreenState
       }
 
       // 1. Pre-check de elegibilidade antes de disparar signUp (evita o falso OTP)
-      SignupEmailEligibility eligibility =
-          SignupEmailEligibility.unknownFallback;
       try {
         eligibility = widget.customPrecheckEmail != null
             ? await widget.customPrecheckEmail!(emailDigitado)
@@ -300,7 +360,11 @@ class _CadastroDadosBasicosScreenState
       }
 
       if (eligibility == SignupEmailEligibility.pendingEmailVerification) {
-        await _abrirModalVerificacaoPendente(emailDigitado);
+        await _abrirModalVerificacaoPendente(
+          emailDigitado: emailDigitado,
+          nomeDigitado: nomeDigitado,
+          senhaDigitada: senhaDigitada,
+        );
         return;
       }
 
@@ -319,19 +383,30 @@ class _CadastroDadosBasicosScreenState
       final AuthResponse res = widget.customSignUp != null
           ? await widget.customSignUp!(
               email: emailDigitado,
-              password: _senhaController.text,
-              fullName: _nomeController.text.trim(),
+              password: senhaDigitada,
+              fullName: nomeDigitado,
             )
           : await Supabase.instance.client.auth.signUp(
               email: emailDigitado,
-              password: _senhaController.text,
-              data: {'full_name': _nomeController.text.trim()},
+              password: senhaDigitada,
+              data: {'full_name': nomeDigitado},
             );
 
       // 3. CHECAGEM CRÍTICA GOTRUE:
       // Quando email confirmations estão ativas no Supabase, o GoTrue retorna
-      // HTTP 200 com user.identities == [] para contas já existentes e NÃO envia OTP!
+      // HTTP 200 com user.identities == [] para contas já existentes em auth.users.
+      // Caso o e-mail esteja elegível sem perfil público ativo, iniciamos o desafio OTP
+      // de 6 dígitos sem jamais gravar credenciais antes da verificação!
       if (RegistrationGuardService.isObfuscatedDuplicateSignUpResponse(res)) {
+        final bool handledByShadow = await _tentarDesafioCadastroSombra(
+          emailDigitado: emailDigitado,
+          nomeDigitado: nomeDigitado,
+          senhaDigitada: senhaDigitada,
+          eligibility: eligibility,
+        );
+        if (handledByShadow) {
+          return;
+        }
         await _abrirModalContaExistente(emailDigitado);
         return;
       }
@@ -348,13 +423,25 @@ class _CadastroDadosBasicosScreenState
         Navigator.push(
           context,
           AppRoute<void>(
-            builder: (context) =>
-                CadastroVerificacaoOtpScreen(email: emailDigitado),
+            builder: (context) => CadastroVerificacaoOtpScreen(
+              email: emailDigitado,
+              customPostVerifyDestinationBuilder:
+                  widget.customOtpPostVerifyDestinationBuilder,
+            ),
           ),
         );
       }
     } catch (e) {
       if (RegistrationGuardService.isDuplicateAccountException(e)) {
+        final bool handledByShadow = await _tentarDesafioCadastroSombra(
+          emailDigitado: emailDigitado,
+          nomeDigitado: nomeDigitado,
+          senhaDigitada: senhaDigitada,
+          eligibility: eligibility,
+        );
+        if (handledByShadow) {
+          return;
+        }
         await _abrirModalContaExistente(emailDigitado);
         return;
       }
@@ -369,6 +456,81 @@ class _CadastroDadosBasicosScreenState
         });
       }
     }
+  }
+
+  Future<bool> _tentarDesafioCadastroSombra({
+    required String emailDigitado,
+    required String nomeDigitado,
+    required String senhaDigitada,
+    required SignupEmailEligibility eligibility,
+  }) async {
+    if (eligibility == SignupEmailEligibility.alreadyRegisteredConfirmed) {
+      return false;
+    }
+
+    final ShadowSignupInitiationResult shadowRes;
+    try {
+      shadowRes = widget.customInitiateShadowSignup != null
+          ? await widget.customInitiateShadowSignup!(
+              email: emailDigitado,
+              fullName: nomeDigitado,
+              password: senhaDigitada,
+            )
+          : await RegistrationGuardService().initiateShadowSignup(
+              email: emailDigitado,
+              fullName: nomeDigitado,
+              password: senhaDigitada,
+            );
+    } catch (_) {
+      return false;
+    }
+
+    if (shadowRes.rateLimited) {
+      if (mounted) {
+        _senhaController.clear();
+        _confirmarSenhaController.clear();
+        AppSnackbar.show(
+          context,
+          'Muitas tentativas seguidas. Aguarde alguns minutos antes de tentar novamente.',
+          kind: AppSnackKind.error,
+        );
+      }
+      return true;
+    }
+
+    if (shadowRes.alreadyRegisteredConfirmed) {
+      await _abrirModalContaExistente(emailDigitado);
+      return true;
+    }
+
+    if (!shadowRes.initiated) {
+      return false;
+    }
+
+    if (mounted) {
+      _senhaController.clear();
+      _confirmarSenhaController.clear();
+      AppSnackbar.show(
+        context,
+        'Código enviado para o seu e-mail!',
+        kind: AppSnackKind.success,
+      );
+      Navigator.push(
+        context,
+        AppRoute<void>(
+          builder: (context) => CadastroVerificacaoOtpScreen(
+            email: emailDigitado,
+            isShadowChallenge: true,
+            initialShadowChallengeId: shadowRes.challengeId,
+            customVerifyShadowOtp: widget.customVerifyShadowSignupOtp,
+            customResendShadowOtp: widget.customResendShadowSignupOtp,
+            customPostVerifyDestinationBuilder:
+                widget.customOtpPostVerifyDestinationBuilder,
+          ),
+        ),
+      );
+    }
+    return true;
   }
 
   Widget _buildFieldError(BuildContext context, String? error) {

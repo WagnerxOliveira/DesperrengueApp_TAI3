@@ -24,7 +24,7 @@ const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const FROM = Deno.env.get("EMAIL_FROM") ??
-  "Equipe Desperrengue <nao-responda@desperrengue.com.br>";
+  "Equipe Desperrengue <onboarding@desperrengue.tech>";
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
@@ -214,7 +214,7 @@ Deno.serve(async (req: Request) => {
     const exact = purged?.storage ?? {};
 
     if (scope === "all") {
-      for (const bucket of ["public-media", "job-media", "kyc-documents"]) {
+      for (const bucket of ["public-media", "job-media", "kyc-documents", "kyc_documentos"]) {
         await wipeFolder(bucket, user.id).catch(() => 0);
       }
     } else if (scope === "client") {
@@ -226,15 +226,25 @@ Deno.serve(async (req: Request) => {
       // Papel profissional: KYC inteiro, portfólio, evidências (ev_*) e fotos de avaliação que ele escreveu.
       // NÃO apaga avatar (avatar_*) nem uploads do papel cliente (job_*, ticket_*).
       await wipeFolder("kyc-documents", user.id).catch(() => 0);
+      await wipeFolder("kyc_documentos", user.id).catch(() => 0);
       await wipeScoped("public-media", user.id, ["portfolio_"], exact.public_media).catch(() => 0);
       await wipeScoped("job-media", user.id, ["ev_"], exact.job_media).catch(() => 0);
     }
 
     let accountRemoved = false;
     if (scope === "all") {
-      const { error: delErr } = await admin.auth.admin.deleteUser(user.id);
-      if (delErr) throw delErr;
-      accountRemoved = true;
+      if (purged?.preserve_sovereign_auth_user === true) {
+        const { error: detachErr } = await admin.rpc(
+          "service_detach_marketplace_credentials_for_ceo",
+          { p_user: user.id },
+        );
+        if (detachErr) throw detachErr;
+        accountRemoved = true;
+      } else {
+        const { error: delErr } = await admin.auth.admin.deleteUser(user.id);
+        if (delErr) throw delErr;
+        accountRemoved = true;
+      }
     }
 
     return json({

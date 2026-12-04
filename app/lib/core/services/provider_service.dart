@@ -7,6 +7,7 @@ import '../models/showcase_models.dart';
 import '../models/user_profile.dart';
 import '../utils/provider_filters.dart';
 import '../utils/tag_normalizer.dart';
+import 'profile_service.dart';
 
 /// Diretório público de profissionais (cliente) e dados do próprio
 /// profissional (perfil, portfólio, certificados, carteira).
@@ -365,10 +366,15 @@ class ProviderService {
   /// cobre todos os perfis do usuário, a conta inteira é removida; senão ela continua existindo
   /// com o outro perfil (veja [DeletionResult.accountRemoved]). O PDF enviado cobre só o que foi excluído.
   Future<DeletionResult> deleteAccount({DeletionScope scope = DeletionScope.all}) async {
+    final currentUid = _client.auth.currentUser?.id;
     try {
       final res = await _client.functions.invoke('excluir-conta', body: {'confirm': 'EXCLUIR', 'scope': scope.wire});
       final d = res.data;
-      return DeletionResult.fromMap(d is Map ? Map<String, dynamic>.from(d) : const {}, fallback: scope);
+      final result = DeletionResult.fromMap(d is Map ? Map<String, dynamic>.from(d) : const {}, fallback: scope);
+      if (result.accountRemoved && currentUid != null) {
+        ProfileService.suppressAutoProvisioningForUser(currentUid);
+      }
+      return result;
     } on FunctionException catch (e) {
       if (e.status == 409) throw const DeletionBlocked();
       final d = e.details;

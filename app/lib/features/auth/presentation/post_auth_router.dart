@@ -28,7 +28,17 @@ import 'verify_approval_email_screen.dart';
 /// (ver [destinationFor]), considerando o MODO escolhido na sessão
 /// (o mesmo usuário pode ser cliente e profissional).
 class PostAuthRouter extends StatefulWidget {
-  const PostAuthRouter({super.key});
+  const PostAuthRouter({
+    super.key,
+    @visibleForTesting this.profileService,
+    @visibleForTesting this.authUserOverride,
+  });
+
+  @visibleForTesting
+  final ProfileService? profileService;
+
+  @visibleForTesting
+  final User? authUserOverride;
 
   @override
   State<PostAuthRouter> createState() => _PostAuthRouterState();
@@ -42,6 +52,8 @@ class _PostAuthRouterState extends State<PostAuthRouter> {
   UserMode? _activationWelcomeMode;
   bool _loading = true;
   int _loadSeq = 0;
+
+  ProfileService get _profiles => widget.profileService ?? ProfileService();
 
   @override
   void initState() {
@@ -57,6 +69,7 @@ class _PostAuthRouterState extends State<PostAuthRouter> {
   }
 
   User? _safeAuthUser() {
+    if (widget.authUserOverride != null) return widget.authUserOverride;
     try {
       return Supabase.instance.client.auth.currentUser;
     } catch (_) {
@@ -76,9 +89,9 @@ class _PostAuthRouterState extends State<PostAuthRouter> {
     final preferred = uid == null ? null : await LocalPrefs.lastProfile(uid);
     UserProfile? p;
     try {
-      p = await ProfileService().fetchCurrent();
+      p = await _profiles.fetchCurrent();
     } catch (_) {
-      p = await ProfileService().cachedProfile();
+      p = await _profiles.cachedProfile();
     }
     var showCinema = false;
     UserMode? activationWelcome;
@@ -111,7 +124,7 @@ class _PostAuthRouterState extends State<PostAuthRouter> {
 
   Future<void> _signOut() async {
     final navigator = Navigator.of(context);
-    await ProfileService().signOut();
+    await _profiles.signOut();
     navigator.pushAndRemoveUntil(
       AppRoute<void>(builder: (_) => const AuthGate()),
       (_) => false,

@@ -452,7 +452,7 @@ class SupabaseCeoBackendGateway implements CeoBackendGateway {
   @override
   Future<void> signOut() async {
     try {
-      await _client.auth.signOut();
+      await _client.auth.signOut(scope: SignOutScope.local);
     } catch (_) {}
   }
 
@@ -1740,13 +1740,16 @@ class FounderCockpitRepository {
     }
   }
 
-  /// Tranca o Cofre e encerra completamente qualquer token local.
+  /// Tranca o Cofre e encerra apenas a sessão local desta instância (preservando sessões paralelas).
   Future<void> signOutAndLock() async {
     await lockVault();
     await clearPendingOtpTicket();
     _snapshot = FounderDashboardSnapshot.emptyZero();
     await _gateway.signOut();
   }
+
+  /// Alias explícito de logout local isolado (`SignOutScope.local`).
+  Future<void> signOut() => signOutAndLock();
 
   FounderStepUpSession _requireActiveSession() {
     final s = _activeStepUpSession;

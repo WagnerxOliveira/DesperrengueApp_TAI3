@@ -1132,6 +1132,67 @@ check('22. Blindagem Transacional Unificada (`20261128230000` + `20261204160000`
   assert.match(sefazAuditor, /p_sefaz_status_recheck/);
 });
 
+check('23. Coexistência Dual-Domain & Isolamento Soberano (`20261204200000` + `ceo_marketplace_dual_identity_smoke.sql` + Edge Functions): `CEO_SHADOW_ONLY` vs `MARKETPLACE_REGISTERED`, Anti-Pre-Planting OTP, `ensure_marketplace_profile` e Offboarding LGPD sem `deleteUser` ou `signOut(global)` no CEO', () => {
+  const migDualPath = path.join(
+    MIGRATIONS_DIR,
+    '20261204200000_ceo_marketplace_dual_domain_coexistence.sql'
+  );
+  const testDualPath = path.join(TESTS_DIR, 'ceo_marketplace_dual_identity_smoke.sql');
+  const edgeGuardPath = path.join(MIGRATIONS_DIR, '..', 'functions', 'signup-eligibility-guard', 'index.ts');
+  const edgeDelPath = path.join(MIGRATIONS_DIR, '..', 'functions', 'excluir-conta', 'index.ts');
+  const edgeVaultPath = path.join(MIGRATIONS_DIR, '..', 'functions', 'ceo-vault-authority', 'index.ts');
+
+  assert.ok(fs.existsSync(migDualPath), 'Migration 20261204200000 obrigatória');
+  assert.ok(fs.existsSync(testDualPath), 'Suíte ceo_marketplace_dual_identity_smoke.sql obrigatória');
+
+  const migDual = fs.readFileSync(migDualPath, 'utf8');
+  const testDual = fs.readFileSync(testDualPath, 'utf8');
+  const edgeGuard = fs.readFileSync(edgeGuardPath, 'utf8');
+  const edgeDel = fs.readFileSync(edgeDelPath, 'utf8');
+  const edgeVault = fs.readFileSync(edgeVaultPath, 'utf8');
+
+  const strippedDual = lexSql(migDual, '20261204200000_ceo_marketplace_dual_domain_coexistence.sql');
+  const strippedTestDual = lexSql(testDual, 'ceo_marketplace_dual_identity_smoke.sql');
+
+  assert.match(strippedDual, /^\s*begin\s*;/i);
+  assert.match(strippedDual, /commit\s*;\s*$/i);
+  assert.match(strippedTestDual, /^\s*begin\s*;/i);
+  assert.match(strippedTestDual, /rollback\s*;\s*$/i);
+  assert.doesNotMatch(strippedDual, /\bgrant\b[\s\S]{0,240}?\bto\s+(?:anon|public)\b/i);
+
+  assert.match(migDual, /add\s+column\s+if\s+not\s+exists\s+marketplace_registered\s+boolean/i);
+  assert.match(migDual, /create\s+or\s+replace\s+function\s+private\.is_sovereign_ceo_user/i);
+  assert.match(migDual, /create\s+table\s+if\s+not\s+exists\s+private\.marketplace_shadow_signup_challenges/i);
+  assert.match(migDual, /alter\s+table\s+private\.marketplace_shadow_signup_challenges\s+enable\s+row\s+level\s+security/i);
+  assert.match(migDual, /alter\s+table\s+private\.marketplace_shadow_signup_challenges\s+force\s+row\s+level\s+security/i);
+  assert.match(migDual, /create\s+or\s+replace\s+function\s+public\.service_evaluate_signup_email_guard/i);
+  assert.match(migDual, /create\s+or\s+replace\s+function\s+public\.service_initiate_marketplace_shadow_signup/i);
+  assert.match(migDual, /create\s+or\s+replace\s+function\s+public\.service_verify_marketplace_shadow_signup_otp/i);
+  assert.match(migDual, /create\s+or\s+replace\s+function\s+public\.ensure_marketplace_profile/i);
+  assert.match(migDual, /create\s+or\s+replace\s+function\s+public\.service_detach_marketplace_credentials_for_ceo/i);
+  assert.match(migDual, /preserve_sovereign_auth_user/);
+
+  assert.match(edgeGuard, /initiate_shadow_signup/);
+  assert.match(edgeGuard, /resend_shadow_signup_otp/);
+  assert.match(edgeGuard, /verify_shadow_signup_otp/);
+  assert.doesNotMatch(edgeGuard, /Desperrengue CEO/i, 'E-mail OTP público jamais pode usar branding do Desperrengue CEO');
+
+  assert.match(edgeDel, /preserve_sovereign_auth_user/);
+  assert.match(edgeDel, /service_detach_marketplace_credentials_for_ceo/);
+
+  assert.doesNotMatch(
+    edgeVault,
+    /auth\.admin\.signOut\s*\(\s*ownerUid\s*,\s*["']global["']\s*\)/,
+    'ceo-vault-authority não pode revogar globalmente sessões GoTrue do Marketplace'
+  );
+
+  const dualAssertions = (testDual.match(/perform\s+pg_temp\.t\s*\(/gi) ?? []).length;
+  assert.ok(
+    dualAssertions >= 28,
+    `Esperado >= 28 asserções em ceo_marketplace_dual_identity_smoke.sql (encontradas: ${dualAssertions})`
+  );
+});
+
 const failed = results.filter((r) => !r.ok);
 console.log(`\nResumo: ${results.length - failed.length}/${results.length} verificações aprovadas.`);
 if (failed.length > 0) {

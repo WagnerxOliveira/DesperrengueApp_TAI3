@@ -20,7 +20,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 
-const GEMINI_API_KEY = (Deno.env.get("GEMINI_API_KEY") ?? "").trim();
+const GEMINI_API_KEY = (Deno.env.get("GEMINI_API_KEY") ?? Deno.env.get("GEMINI_TRIAGE_API_KEY") ?? "").trim();
 const GEMINI_ARGON_MODEL = (Deno.env.get("GEMINI_ARGON_MODEL") ?? "gemini-2.5-flash").trim();
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") ?? "").trim();
 const SUPABASE_SERVICE_ROLE_KEY = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();

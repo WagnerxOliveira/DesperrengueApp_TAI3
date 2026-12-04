@@ -101,6 +101,8 @@ jobs:
           set -euo pipefail
           psql -v ON_ERROR_STOP=1 -f supabase/tests/ledger_clawback_worm_and_gate_smoke.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/marketplace_zero_slate_preserve_ceo_smoke.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/ceo_master_password_and_reset_smoke.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/ceo_marketplace_dual_identity_smoke.sql
 
   kyc_engine:
     name: Zero-Trust KYC Engine (Python)

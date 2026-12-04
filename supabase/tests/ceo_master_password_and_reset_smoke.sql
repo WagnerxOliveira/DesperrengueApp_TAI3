@@ -64,9 +64,19 @@ begin
          locked_until             = null
    where singleton_id = true;
 
+  select coalesce(
+    (select csv.owner_user_id from private.ceo_sovereign_vault csv where csv.singleton_id = true),
+    (select au.id from auth.users au where lower(btrim(coalesce(au.email, ''))) = 'wagneroliveira2395@gmail.com' and au.deleted_at is null limit 1),
+    v_ceo_uid
+  ) into v_ceo_uid;
+
   insert into auth.users (id, email, raw_user_meta_data, created_at, updated_at)
-  values (v_ceo_uid, 'wagneroliveira2395@gmail.com', '{}'::jsonb, now(), now())
+  values (v_ceo_uid, 'wagneroliveira2395@gmail.com', '{"sovereign_ceo_only": true}'::jsonb, now(), now())
   on conflict (id) do update set email = excluded.email;
+
+  update private.ceo_sovereign_vault
+     set owner_user_id = v_ceo_uid
+   where singleton_id = true;
 
   -- 1. Erradicação física das RPCs legadas de PIN curto
   perform pg_temp.t(

@@ -26,6 +26,7 @@ class WelcomeCinemaTracker {
     _armedUidInMemory = normalized;
     if (normalized != '*') {
       _completedInMemory.remove(normalized);
+      await LocalPrefs.remove('$keyPrefixSeen$normalized');
     }
     await LocalPrefs.write(keyPendingUid, normalized);
   }

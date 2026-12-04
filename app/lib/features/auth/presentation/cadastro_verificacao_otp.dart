@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/services/legal_mandate_service.dart';
+import '../../../core/services/registration_guard_service.dart';
 import '../../../core/services/welcome_cinema_tracker.dart';
 import '../../../core/ui/app_scaffold.dart';
 import '../../../core/ui/design_system/design_system.dart';
@@ -12,7 +13,33 @@ import 'cadastro_sucesso_routing.dart';
 
 class CadastroVerificacaoOtpScreen extends StatefulWidget {
   final String email;
-  const CadastroVerificacaoOtpScreen({super.key, required this.email});
+  final bool isShadowChallenge;
+  final String? initialShadowChallengeId;
+
+  final Future<String?> Function({
+    required String email,
+    required String code,
+    String? challengeId,
+  })?
+  customVerifyShadowOtp;
+
+  final Future<String?> Function({
+    required String email,
+    String? challengeId,
+  })?
+  customResendShadowOtp;
+
+  final WidgetBuilder? customPostVerifyDestinationBuilder;
+
+  const CadastroVerificacaoOtpScreen({
+    super.key,
+    required this.email,
+    this.isShadowChallenge = false,
+    this.initialShadowChallengeId,
+    this.customVerifyShadowOtp,
+    this.customResendShadowOtp,
+    this.customPostVerifyDestinationBuilder,
+  });
 
   @override
   State<CadastroVerificacaoOtpScreen> createState() =>
@@ -24,6 +51,7 @@ class _CadastroVerificacaoOtpScreenState
   final _otpController = TextEditingController();
   bool _isLoading = false;
   String? _otpError;
+  String? _shadowChallengeId;
 
   // ===========================================================================
   // ESTADOS DO CRONÔMETRO PROGRESSIVO (EXPONENTIAL BACKOFF)
@@ -32,6 +60,20 @@ class _CadastroVerificacaoOtpScreenState
   int _segundosRestantes = 0;
   int _tentativasReenvio = 0;
   bool _isResending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _shadowChallengeId = widget.initialShadowChallengeId;
+  }
+
+  String? _safeCurrentUserId() {
+    try {
+      return Supabase.instance.client.auth.currentUser?.id;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   void dispose() {
@@ -78,10 +120,25 @@ class _CadastroVerificacaoOtpScreenState
     setState(() => _isResending = true);
 
     try {
-      await Supabase.instance.client.auth.resend(
-        type: OtpType.signup,
-        email: widget.email,
-      );
+      if (widget.isShadowChallenge) {
+        final String? nextChallengeId = widget.customResendShadowOtp != null
+            ? await widget.customResendShadowOtp!(
+                email: widget.email,
+                challengeId: _shadowChallengeId,
+              )
+            : await RegistrationGuardService().resendShadowSignupOtp(
+                email: widget.email,
+                challengeId: _shadowChallengeId,
+              );
+        if (nextChallengeId != null && nextChallengeId.isNotEmpty) {
+          _shadowChallengeId = nextChallengeId;
+        }
+      } else {
+        await Supabase.instance.client.auth.resend(
+          type: OtpType.signup,
+          email: widget.email,
+        );
+      }
 
       _iniciarCronometro(); // Dispara o bloqueio de tempo
 
@@ -124,14 +181,30 @@ class _CadastroVerificacaoOtpScreenState
     });
 
     try {
-      await Supabase.instance.client.auth.verifyOTP(
-        email: widget.email,
-        token: token,
-        type: OtpType.signup,
-      );
+      String? verifiedUid;
+      if (widget.isShadowChallenge) {
+        verifiedUid = widget.customVerifyShadowOtp != null
+            ? await widget.customVerifyShadowOtp!(
+                email: widget.email,
+                code: token,
+                challengeId: _shadowChallengeId,
+              )
+            : await RegistrationGuardService().verifyShadowSignupOtp(
+                email: widget.email,
+                code: token,
+                challengeId: _shadowChallengeId,
+              );
+      } else {
+        await Supabase.instance.client.auth.verifyOTP(
+          email: widget.email,
+          token: token,
+          type: OtpType.signup,
+        );
+        verifiedUid = _safeCurrentUserId();
+      }
 
       await WelcomeCinemaTracker.armForFreshRegistration(
-        Supabase.instance.client.auth.currentUser?.id,
+        verifiedUid ?? _safeCurrentUserId(),
       );
 
       unawaited(
@@ -150,7 +223,9 @@ class _CadastroVerificacaoOtpScreenState
         Navigator.pushReplacement(
           context,
           AppRoute<void>(
-            builder: (context) => const CadastroSucessoRoutingScreen(),
+            builder: (context) =>
+                widget.customPostVerifyDestinationBuilder?.call(context) ??
+                const CadastroSucessoRoutingScreen(),
           ),
         );
       }

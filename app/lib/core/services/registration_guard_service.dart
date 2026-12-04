@@ -15,6 +15,23 @@ enum SignupEmailEligibility {
   unknownFallback,
 }
 
+/// Resultado da abertura de desafio OTP para identidade elegível sem perfil público ativo.
+class ShadowSignupInitiationResult {
+  const ShadowSignupInitiationResult({
+    required this.initiated,
+    this.challengeId,
+    this.rateLimited = false,
+    this.alreadyRegisteredConfirmed = false,
+    this.errorCode,
+  });
+
+  final bool initiated;
+  final String? challengeId;
+  final bool rateLimited;
+  final bool alreadyRegisteredConfirmed;
+  final String? errorCode;
+}
+
 /// Escudo de segurança e experiência humana para fluxos de criação de conta,
 /// login e recuperação de senha (100% Web-safe, zero `dart:io`, zero vazamento de PII).
 ///
@@ -88,6 +105,243 @@ class RegistrationGuardService {
     } catch (_) {
       return SignupEmailEligibility.unknownFallback;
     }
+  }
+
+  /// Inicia o desafio de 6 dígitos quando a conta de autenticação existe sem
+  /// perfil público registrado no Marketplace, sem jamais gravar senha antes do OTP.
+  Future<ShadowSignupInitiationResult> initiateShadowSignup({
+    required String email,
+    required String fullName,
+    required String password,
+  }) async {
+    final String normalized = email.trim().toLowerCase();
+    if (normalized.isEmpty || !normalized.contains('@')) {
+      return const ShadowSignupInitiationResult(initiated: false);
+    }
+
+    final SupabaseClient client;
+    try {
+      client = _client ?? Supabase.instance.client;
+    } catch (_) {
+      return const ShadowSignupInitiationResult(initiated: false);
+    }
+
+    try {
+      final FunctionResponse res = await client.functions
+          .invoke(
+            'signup-eligibility-guard',
+            body: <String, dynamic>{
+              'action': 'initiate_shadow_signup',
+              'email': normalized,
+              'full_name': fullName.trim(),
+              'password': password,
+              'client_nonce': _sessionClientNonce,
+            },
+          )
+          .timeout(const Duration(seconds: 8));
+
+      return _parseShadowInitiation(res.status, res.data);
+    } on FunctionException catch (e) {
+      if (e.status == 429) {
+        return const ShadowSignupInitiationResult(
+          initiated: false,
+          rateLimited: true,
+          errorCode: 'RATE_LIMITED',
+        );
+      }
+      return _parseShadowInitiation(e.status, e.details);
+    } catch (_) {
+      return const ShadowSignupInitiationResult(initiated: false);
+    }
+  }
+
+  /// Reenvia o código de 6 dígitos do desafio de cadastro inicial.
+  Future<String?> resendShadowSignupOtp({
+    required String email,
+    String? challengeId,
+  }) async {
+    final String normalized = email.trim().toLowerCase();
+    final SupabaseClient client = _client ?? Supabase.instance.client;
+
+    try {
+      final FunctionResponse res = await client.functions
+          .invoke(
+            'signup-eligibility-guard',
+            body: <String, dynamic>{
+              'action': 'resend_shadow_signup_otp',
+              'email': normalized,
+              if (challengeId != null && challengeId.trim().isNotEmpty)
+                'challenge_id': challengeId.trim(),
+              'client_nonce': _sessionClientNonce,
+            },
+          )
+          .timeout(const Duration(seconds: 8));
+
+      final Map<String, dynamic>? map = _decodeJsonMap(res.data);
+      if (res.status == 429 || map?['error_code'] == 'RATE_LIMITED') {
+        throw const AuthException(
+          'Aguarde um momento antes de pedir um novo código.',
+          statusCode: '429',
+        );
+      }
+      if (map?['ok'] != true) {
+        throw const AuthException(
+          'Não foi possível reenviar o código agora. Tente novamente em instantes.',
+        );
+      }
+      final String updatedId = (map?['challenge_id'] ?? '').toString().trim();
+      return updatedId.isNotEmpty ? updatedId : challengeId;
+    } on FunctionException catch (e) {
+      if (e.status == 429) {
+        throw const AuthException(
+          'Aguarde um momento antes de pedir um novo código.',
+          statusCode: '429',
+        );
+      }
+      throw const AuthException(
+        'Não foi possível reenviar o código agora. Tente novamente em instantes.',
+      );
+    }
+  }
+
+  /// Valida os 6 dígitos em tempo constante no servidor e hidrata a sessão local via `setSession`.
+  Future<String?> verifyShadowSignupOtp({
+    required String email,
+    required String code,
+    String? challengeId,
+  }) async {
+    final String normalized = email.trim().toLowerCase();
+    final String cleanCode = code.replaceAll(RegExp(r'\D'), '');
+    final SupabaseClient client = _client ?? Supabase.instance.client;
+
+    final FunctionResponse res;
+    try {
+      res = await client.functions
+          .invoke(
+            'signup-eligibility-guard',
+            body: <String, dynamic>{
+              'action': 'verify_shadow_signup_otp',
+              'email': normalized,
+              'code': cleanCode,
+              if (challengeId != null && challengeId.trim().isNotEmpty)
+                'challenge_id': challengeId.trim(),
+              'client_nonce': _sessionClientNonce,
+            },
+          )
+          .timeout(const Duration(seconds: 10));
+    } on FunctionException catch (e) {
+      if (e.status == 429) {
+        throw const AuthException(
+          'Muitas tentativas seguidas. Aguarde alguns instantes antes de tentar novamente.',
+          statusCode: '429',
+        );
+      }
+      throw const AuthException(
+        'Não foi possível validar o código agora. Verifique sua conexão e tente novamente.',
+      );
+    }
+
+    final Map<String, dynamic>? map = _decodeJsonMap(res.data);
+    if (map?['ok'] != true) {
+      final String errCode = (map?['error_code'] ?? '').toString().trim().toUpperCase();
+      if (errCode == 'ERR_SHADOW_OTP_MAX_ATTEMPTS') {
+        throw const AuthException(
+          'Limite de 5 tentativas atingido para este código. Toque em "Reenviar código" para receber um novo.',
+        );
+      }
+      if (errCode == 'ERR_OTP_EXPIRED' ||
+          errCode == 'ERR_OTP_ALREADY_USED' ||
+          errCode == 'ERR_CHALLENGE_NOT_FOUND') {
+        throw const AuthException(
+          'O código de 6 dígitos expirou. Solicite um novo código para continuar.',
+        );
+      }
+      throw const AuthException(
+        'Código de 6 dígitos incorreto. Confira os números enviados ao seu e-mail.',
+      );
+    }
+
+    final String accessToken = (map?['access_token'] ?? '').toString().trim();
+    final String refreshToken = (map?['refresh_token'] ?? '').toString().trim();
+    final String userId = (map?['user_id'] ?? '').toString().trim();
+
+    if (refreshToken.isEmpty) {
+      throw const AuthException(
+        'Não foi possível ativar sua sessão agora. Tente novamente em instantes.',
+      );
+    }
+
+    await client.auth.setSession(
+      refreshToken,
+      accessToken: accessToken.isNotEmpty ? accessToken : null,
+    );
+
+    final String? currentUid = client.auth.currentUser?.id;
+    if (currentUid != null && currentUid.trim().isNotEmpty) {
+      return currentUid.trim();
+    }
+    return userId.isNotEmpty ? userId : null;
+  }
+
+  static ShadowSignupInitiationResult _parseShadowInitiation(
+    int httpStatus,
+    Object? rawPayload,
+  ) {
+    if (httpStatus == 429) {
+      return const ShadowSignupInitiationResult(
+        initiated: false,
+        rateLimited: true,
+        errorCode: 'RATE_LIMITED',
+      );
+    }
+    final Map<String, dynamic>? map = _decodeJsonMap(rawPayload);
+    if (map == null) {
+      return const ShadowSignupInitiationResult(initiated: false);
+    }
+    final String errCode = (map['error_code'] ?? '').toString().trim().toUpperCase();
+    if (errCode == 'RATE_LIMITED' ||
+        (map['status'] ?? '').toString().trim().toUpperCase() == 'RATE_LIMITED') {
+      return const ShadowSignupInitiationResult(
+        initiated: false,
+        rateLimited: true,
+        errorCode: 'RATE_LIMITED',
+      );
+    }
+    if (errCode == 'ALREADY_REGISTERED_CONFIRMED') {
+      return const ShadowSignupInitiationResult(
+        initiated: false,
+        alreadyRegisteredConfirmed: true,
+        errorCode: 'ALREADY_REGISTERED_CONFIRMED',
+      );
+    }
+    if (map['ok'] == true) {
+      final String cid = (map['challenge_id'] ?? '').toString().trim();
+      return ShadowSignupInitiationResult(
+        initiated: true,
+        challengeId: cid.isNotEmpty ? cid : null,
+      );
+    }
+    return ShadowSignupInitiationResult(
+      initiated: false,
+      errorCode: errCode.isNotEmpty ? errCode : null,
+    );
+  }
+
+  static Map<String, dynamic>? _decodeJsonMap(Object? rawPayload) {
+    if (rawPayload is Map) {
+      return Map<String, dynamic>.from(rawPayload);
+    }
+    if (rawPayload is String && rawPayload.trim().isNotEmpty) {
+      try {
+        final Object? decoded = jsonDecode(rawPayload);
+        if (decoded is Map) {
+          return Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
   }
 
   static SignupEmailEligibility _parseEligibilityPayload(

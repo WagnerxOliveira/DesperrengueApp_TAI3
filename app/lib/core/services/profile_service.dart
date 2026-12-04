@@ -11,6 +11,7 @@ import 'criminal_background_service.dart';
 import 'instant_image_cache_engine.dart';
 import 'legal_mandate_service.dart';
 import 'media_service.dart';
+import 'welcome_cinema_tracker.dart';
 
 /// Resultado do envio do e-mail de aprovação.
 enum ApprovalEmailSendOutcome {
@@ -97,24 +98,114 @@ class ProfileService {
       'provider_terms_accepted, provider_terms_accepted_at, provider_terms_version, '
       'approval_email_confirmed, approval_email_sent_at, approval_email_confirmed_at';
 
+  Future<Map<String, dynamic>?> _queryProfileRow(String userId) async {
+    try {
+      return await _client
+          .from('profiles')
+          .select()
+          .eq('id', userId)
+          .maybeSingle();
+    } catch (_) {
+      return await _client
+          .from('profiles')
+          .select(_profileCols)
+          .eq('id', userId)
+          .maybeSingle();
+    }
+  }
+
+  static String? _extractCleanPreferredName(User user) {
+    final meta = user.userMetadata;
+    if (meta == null) return null;
+    for (final key in const <String>['full_name', 'name', 'display_name']) {
+      final raw = meta[key];
+      if (raw is String && raw.trim().isNotEmpty) {
+        final cleaned = raw
+            .replaceAll(RegExp(r'\s*\(ceo\)\s*', caseSensitive: false), ' ')
+            .replaceAll(RegExp(r'\s{2,}'), ' ')
+            .trim();
+        if (cleaned.length >= 2 && !cleaned.contains('@')) {
+          return cleaned;
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> _ensureMarketplaceProfileOnce(User user) async {
+    Map<String, dynamic>? rpcRow;
+    try {
+      final preferredName = _extractCleanPreferredName(user);
+      final dynamic rpcRes = await _client.rpc<dynamic>(
+        'ensure_marketplace_profile',
+        params: <String, dynamic>{
+          'p_preferred_full_name': preferredName,
+        },
+      );
+      if (rpcRes is Map) {
+        rpcRow = Map<String, dynamic>.from(rpcRes);
+      }
+    } catch (_) {
+      return null;
+    }
+
+    Map<String, dynamic>? reloaded;
+    try {
+      reloaded = await _queryProfileRow(user.id);
+    } catch (_) {
+      reloaded = null;
+    }
+
+    final resolved = reloaded ?? rpcRow;
+    if (resolved != null) {
+      final isClient = resolved['is_client'] == true;
+      final isProvider = resolved['is_provider'] == true;
+      if (!isClient && !isProvider) {
+        final seen = await LocalPrefs.read(
+          '${WelcomeCinemaTracker.keyPrefixSeen}${user.id}',
+        );
+        if (seen != '1') {
+          await WelcomeCinemaTracker.armForFreshRegistration(user.id);
+        }
+      }
+    }
+    return resolved;
+  }
+
+  static String? _suppressedAutoProvisionUid;
+  static DateTime? _suppressedAutoProvisionUntil;
+
+  /// Impede que `fetchCurrent()` recrie `public.profiles` na janela entre a resposta
+  /// de `excluir-conta` (`account_removed == true`) e a conclusão de `signOut()`.
+  static void suppressAutoProvisioningForUser(String userId) {
+    final trimmed = userId.trim();
+    if (trimmed.isEmpty) return;
+    _suppressedAutoProvisionUid = trimmed;
+    _suppressedAutoProvisionUntil = DateTime.now().add(
+      const Duration(seconds: 15),
+    );
+  }
+
+  static bool _isAutoProvisionSuppressed(String userId) {
+    final uid = _suppressedAutoProvisionUid;
+    final until = _suppressedAutoProvisionUntil;
+    if (uid == null || until == null) return false;
+    if (DateTime.now().isAfter(until)) {
+      _suppressedAutoProvisionUid = null;
+      _suppressedAutoProvisionUntil = null;
+      return false;
+    }
+    return uid == userId;
+  }
+
   /// Perfil do usuário logado (null se não houver sessão ou linha).
   Future<UserProfile?> fetchCurrent() async {
     final user = _client.auth.currentUser;
     if (user == null) return null;
 
-    Map<String, dynamic>? row;
-    try {
-      row = await _client
-          .from('profiles')
-          .select()
-          .eq('id', user.id)
-          .maybeSingle();
-    } catch (_) {
-      row = await _client
-          .from('profiles')
-          .select(_profileCols)
-          .eq('id', user.id)
-          .maybeSingle();
+    Map<String, dynamic>? row = await _queryProfileRow(user.id);
+    if (row == null && !_isAutoProvisionSuppressed(user.id)) {
+      row = await _ensureMarketplaceProfileOnce(user);
     }
 
     if (row != null) {
@@ -507,7 +598,9 @@ class ProfileService {
   }
 
   Future<void> signOut() async {
-    await _client.auth.signOut();
+    await _client.auth.signOut(scope: SignOutScope.local);
+    _suppressedAutoProvisionUid = null;
+    _suppressedAutoProvisionUntil = null;
     AppSession.instance.reset();
     MediaService.clearSignedCache();
     await InstantImageCacheEngine.instance.purgeAllUserImages();

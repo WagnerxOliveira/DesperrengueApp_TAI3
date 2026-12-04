@@ -24,7 +24,11 @@ __pycache__/
 .worktrees/
 /video_studio/
 /app/test/video_capture/
+/app/test/_video_capture_tmp/
 docs/apresentacao/video/*.mp4
+
+# Deno lockfiles efêmeros em Edge Functions
+supabase/functions/*/deno.lock
 
 # Resíduos de build antigos (o app agora vive em app/)
 /build/

@@ -425,7 +425,6 @@ async function ensureCanonicalCeoAuthUser(): Promise<string> {
     email_confirm: true,
     user_metadata: {
       sovereign_ceo_only: true,
-      display_name: "Wagner Oliveira (CEO)",
     },
   });
 
@@ -1685,12 +1684,9 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(commitJson, 200);
     }
 
-    // Revogação global de todos os refresh/access tokens GoTrue do titular para exigir novo login completo
-    try {
-      await supabaseAdmin.auth.admin.signOut(ownerUid, "global");
-    } catch {
-      // As sessões step-up no PostgreSQL já foram 100% revogadas atomicamente
-    }
+    // As sessões Step-Up do Desperrengue CEO (`private.ceo_stepup_sessions`) já foram 100%
+    // revogadas atomicamente por `password_version_at_issue` no PostgreSQL, preservando
+    // intacta qualquer sessão paralela ativa do titular no aplicativo público Desperrengue.
 
     if (RESEND_API_KEY) {
       const confirmHtml = buildSecurityNoticeEmailHtml({

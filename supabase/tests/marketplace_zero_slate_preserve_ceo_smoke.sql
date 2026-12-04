@@ -23,6 +23,12 @@ declare
   v_audit_cnt   bigint;
   v_blocked     boolean := false;
 begin
+  select coalesce(
+    (select csv.owner_user_id from private.ceo_sovereign_vault csv where csv.singleton_id = true),
+    (select au.id from auth.users au where lower(btrim(coalesce(au.email, ''))) = 'wagneroliveira2395@gmail.com' and au.deleted_at is null limit 1),
+    v_ceo_id
+  ) into v_ceo_id;
+
   insert into auth.users (id, email, raw_user_meta_data, created_at, updated_at)
   values
     (v_ceo_id, 'wagneroliveira2395@gmail.com', '{"full_name":"Wagner CEO"}'::jsonb, now(), now()),
