@@ -1082,11 +1082,11 @@ class ComponentCustodyProofOfLeaveEngine {
   const ComponentCustodyProofOfLeaveEngine._();
 
   static int _hammingDistance64(int a, int b) {
-    int xor = a ^ b;
+    BigInt xor = BigInt.from(a).toUnsigned(64) ^ BigInt.from(b).toUnsigned(64);
     int count = 0;
-    for (int i = 0; i < 64; i++) {
-      if ((xor & 1) != 0) count++;
-      xor = xor >>> 1;
+    while (xor != BigInt.zero) {
+      xor &= (xor - BigInt.one);
+      count++;
     }
     return count;
   }

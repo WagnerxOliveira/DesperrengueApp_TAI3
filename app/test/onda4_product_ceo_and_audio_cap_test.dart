@@ -6,6 +6,7 @@ import 'package:desperrengue_app/core/models/fintech_warranty_models.dart';
 import 'package:desperrengue_app/core/models/marketplace_models.dart';
 import 'package:desperrengue_app/core/models/user_profile.dart';
 import 'package:desperrengue_app/core/security/perceptual_hash_guard.dart';
+import 'package:desperrengue_app/core/security/zero_trust_bilateral_security_engine.dart';
 import 'package:desperrengue_app/core/services/audio_capture_service.dart';
 import 'package:desperrengue_app/core/services/document_ocr_and_liveness_service.dart';
 import 'package:desperrengue_app/core/services/job_service.dart';
@@ -430,7 +431,10 @@ void main() {
 
       final trackingSrc = File('lib/features/client/presentation/order_tracking_screen.dart').readAsStringSync();
       expect(trackingSrc.contains('layer.name.toUpperCase()'), isFalse);
+      expect(trackingSrc.contains("'layer2MediatedDispute'"), isFalse);
+      expect(trackingSrc.contains('WarrantyResolutionLayer.layer2EscrowHoldRetention'), isTrue);
       expect(trackingSrc.contains("'EXECUTION_DEFECT'"), isTrue);
+      expect(trackingSrc.contains('0x55AA55AA55AA55AA'), isFalse);
 
       final walletSrc = File('lib/core/services/wallet_service.dart').readAsStringSync();
       expect(walletSrc.contains("'asaas-pix-bridge'"), isTrue);
@@ -442,6 +446,68 @@ void main() {
 
       final proguardSrc = File('android/app/proguard-rules.pro').readAsStringSync();
       expect(proguardSrc.contains('com.google.crypto.tink.**'), isTrue);
+      expect(proguardSrc.contains('com.google.android.play.core.**'), isTrue);
+
+      final appGradleSrc = File('android/app/build.gradle.kts').readAsStringSync();
+      expect(appGradleSrc.contains('compileSdk = 37'), isTrue);
+      expect(appGradleSrc.contains('targetSdk = 36'), isTrue);
+      expect(appGradleSrc.contains('isMinifyEnabled = true'), isTrue);
+    });
+
+    test('PerceptualHashGuard Web-safe 53-bit fold e BigInt Hamming preservam entropia 64-bit e desigualdade triangular', () {
+      final BigInt maxSafeJsInt = (BigInt.one << 53) - BigInt.one;
+
+      // 0 e todos os 64 bits em 1 permanecem dentro de [0, Number.MAX_SAFE_INTEGER]
+      expect(PerceptualHashGuard.foldBigInt64ToSafeJsInt53(BigInt.zero), equals(0));
+      final BigInt allOnes64 = (BigInt.one << 64) - BigInt.one;
+      final int foldedAllOnes = PerceptualHashGuard.foldBigInt64ToSafeJsInt53(allOnes64);
+      expect(foldedAllOnes, greaterThanOrEqualTo(0));
+      expect(BigInt.from(foldedAllOnes) <= maxSafeJsInt, isTrue);
+
+      // Diferenças exclusivas nos bits superiores (53..63, metade inferior da imagem) NÃO são zeradas
+      final BigInt upperFiveBits = BigInt.from(0x1F) << 59; // 5 bits altos ligados
+      final int foldedUpper = PerceptualHashGuard.foldBigInt64ToSafeJsInt53(upperFiveBits);
+      expect(
+        PerceptualHashGuard.hammingDistanceBigInt64(
+          BigInt.from(foldedUpper),
+          BigInt.zero,
+        ),
+        equals(5),
+      );
+
+      // Desigualdade triangular d(fold(A), fold(B)) <= d_64(A, B) evita falsos negativos por ruído JPEG
+      final BigInt sampleA = BigInt.parse('FEDCBA9876543210', radix: 16);
+      final BigInt sampleB = sampleA ^ (BigInt.one << 15) ^ (BigInt.one << 40) ^ (BigInt.one << 60);
+      final int rawDist = PerceptualHashGuard.hammingDistanceBigInt64(sampleA, sampleB);
+      expect(rawDist, equals(3));
+      final int foldedDist = PerceptualHashGuard.hammingDistanceBigInt64(
+        BigInt.from(PerceptualHashGuard.foldBigInt64ToSafeJsInt53(sampleA)),
+        BigInt.from(PerceptualHashGuard.foldBigInt64ToSafeJsInt53(sampleB)),
+      );
+      expect(foldedDist, lessThanOrEqualTo(rawDist));
+
+      // ComponentCustodyProofOfLeaveEngine diferencia bits > 32 sem truncar para 32 bits
+      final receiptDistinctUpperBits = ComponentCustodyProofOfLeaveEngine.validateAndBuildAtomicPinReceipt(
+        scope: MaterialSplitScopeKind.componentReplacement,
+        applianceNameplateOcr: 'CONSUL-CRM50-220V',
+        inSituConnectedOldPartPhash64: 0x0001111122223333,
+        oldVsNewPartMacroPhash64: 0x0002222233334444,
+        oldPartLeavePhotoPhash64: 0x001F000000000001,
+        checkInPhash64: 0x0000000000000001, // difere em 5 bits apenas nos bits 48..52 (> 32)
+      );
+      expect(receiptDistinctUpperBits.isReadyForPinRelease, isTrue);
+      expect(receiptDistinctUpperBits.auditError, isNull);
+
+      final receiptRecycledUpperBits = ComponentCustodyProofOfLeaveEngine.validateAndBuildAtomicPinReceipt(
+        scope: MaterialSplitScopeKind.componentReplacement,
+        applianceNameplateOcr: 'CONSUL-CRM50-220V',
+        inSituConnectedOldPartPhash64: 0x0001111122223333,
+        oldVsNewPartMacroPhash64: 0x0002222233334444,
+        oldPartLeavePhotoPhash64: 0x000F000000000001,
+        checkInPhash64: 0x0000000000000001, // difere em 4 bits (< 5) -> bloqueado como reciclada
+      );
+      expect(receiptRecycledUpperBits.isReadyForPinRelease, isFalse);
+      expect(receiptRecycledUpperBits.auditError, isNotNull);
     });
   });
 }

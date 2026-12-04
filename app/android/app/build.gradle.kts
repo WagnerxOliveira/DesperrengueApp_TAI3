@@ -47,7 +47,9 @@ val isBetaUpdatesBuild: Boolean = (
 
 android {
     namespace = "br.com.desperrengue.app"
-    compileSdk = 36
+    // compileSdk = 37 exigido pelo AAR metadata de permission_handler_android 14.1.0 (minCompileSdk=37);
+    // targetSdk = 36 mantem o comportamento de runtime e conformidade estavel exigida pela Google Play Store.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -68,7 +70,7 @@ android {
             manifestPlaceholders["onboardingScheme"] = "desperrengue"
         }
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`

@@ -109,6 +109,52 @@ void main() {
     expect(offenders, isEmpty, reason: 'use runOffMainThread (Web-safe): $offenders');
   });
 
+  test('zero literais inteiros > 53 bits em lib/ (compatibilidade dart2js / IEEE-754 Number.MAX_SAFE_INTEGER)', () {
+    final BigInt maxSafeJsInt = (BigInt.one << 53) - BigInt.one; // 0x1FFFFFFFFFFFFF (9007199254740991)
+    final commentOrString = RegExp(
+      r"/\*[\s\S]*?\*/|//[^\n]*|r?'''[\s\S]*?'''|"
+      r'r?"""[\s\S]*?"""|'
+      r"r'[^'\n]*'|"
+      r'r"[^"\n]*"|'
+      r"'(?:\\.|[^'\\\n])*'|"
+      r'"(?:\\.|[^"\\\n])*"',
+    );
+    final hexLiteral = RegExp(r'\b0[xX]([0-9a-fA-F][0-9a-fA-F_]*)\b');
+    final largeDecIntLiteral = RegExp(r'(?<![.\w])([0-9][0-9_]{14,})(?![.\d]|[eE][+-]?\d)\b');
+
+    final offenders = <String>[];
+    for (final f in libFiles) {
+      final rel = _rel(f);
+      final raw = f.readAsStringSync();
+      // Preserva quebras de linha ao higienizar strings/comentários para reportar linha exata
+      final stripped = raw.replaceAllMapped(
+        commentOrString,
+        (m) => m.group(0)!.replaceAll(RegExp(r'[^\n]'), ' '),
+      );
+      final lines = stripped.split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        for (final m in hexLiteral.allMatches(line)) {
+          final val = BigInt.parse(m.group(1)!.replaceAll('_', ''), radix: 16);
+          if (val > maxSafeJsInt) {
+            offenders.add('$rel:${i + 1} (${m.group(0)} > 0x1FFFFFFFFFFFFF)');
+          }
+        }
+        for (final m in largeDecIntLiteral.allMatches(line)) {
+          final val = BigInt.parse(m.group(1)!.replaceAll('_', ''));
+          if (val > maxSafeJsInt) {
+            offenders.add('$rel:${i + 1} (${m.group(0)} > 9007199254740991)');
+          }
+        }
+      }
+    }
+    expect(
+      offenders,
+      isEmpty,
+      reason: 'Literais inteiros > 53 bits quebram dart2js (flutter build web --release): $offenders',
+    );
+  });
+
   test('nenhum print/debugPrint de PII, token ou coordenada', () {
     final logCall = RegExp(r'\b(debugPrint|print|log)\s*\(');
     final sensitive = RegExp(

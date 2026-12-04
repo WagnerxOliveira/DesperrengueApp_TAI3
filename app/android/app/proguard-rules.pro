@@ -64,3 +64,6 @@
 -dontwarn com.google.crypto.tink.**
 -keep class androidx.security.crypto.** { *; }
 -keep class com.it_nomads.fluttersecurestorage.** { *; }
+
+# Flutter Play Store Deferred Components (referenciado opcionalmente por PlayStoreDeferredComponentManager no R8)
+-dontwarn com.google.android.play.core.**

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:geolocator/geolocator.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
@@ -146,6 +147,15 @@ class PerceptualHashGuard {
     }
 
     final int mean = sum >> 6; // Divisão inteira exata por 64
+    if (kIsWeb) {
+      BigInt bigHash = BigInt.zero;
+      for (int i = 0; i < 64; i++) {
+        if (luma[i] >= mean) {
+          bigHash |= (BigInt.one << i);
+        }
+      }
+      return foldBigInt64ToSafeJsInt53(bigHash);
+    }
     int hash = 0;
     for (int i = 0; i < 64; i++) {
       if (luma[i] >= mean) {
@@ -153,6 +163,15 @@ class PerceptualHashGuard {
       }
     }
     return hash;
+  }
+
+  /// Dobra um hash de 64 bits (`BigInt`) em um inteiro positivo seguro de 53 bits
+  /// (`0 .. 2^53 - 1`, `Number.MAX_SAFE_INTEGER` no JS/Web), preservando entropia
+  /// das 64 células (`(h & mask53) ^ (h >> 53)`) e respeitando $d(\text{fold}(A), \text{fold}(B)) \le d_{64}(A, B)$.
+  static int foldBigInt64ToSafeJsInt53(BigInt raw64) {
+    final BigInt unsigned64 = raw64.toUnsigned(64);
+    final BigInt safeMask53 = (BigInt.one << 53) - BigInt.one;
+    return ((unsigned64 & safeMask53) ^ (unsigned64 >> 53)).toInt();
   }
 
   /// Calcula o **dHash de Gradiente Horizontal de 64 bits (`9x8`)** estritamente sobre o
@@ -168,6 +187,26 @@ class PerceptualHashGuard {
       height: 8,
       interpolation: img.Interpolation.average,
     );
+
+    if (kIsWeb) {
+      BigInt bigDHash = BigInt.zero;
+      int bitIndex = 0;
+      for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < 8; x++) {
+          final pLeft = small.getPixel(x, y);
+          final pRight = small.getPixel(x + 1, y);
+          final int lumLeft =
+              ((77 * pLeft.r.toInt()) + (150 * pLeft.g.toInt()) + (29 * pLeft.b.toInt())) >> 8;
+          final int lumRight =
+              ((77 * pRight.r.toInt()) + (150 * pRight.g.toInt()) + (29 * pRight.b.toInt())) >> 8;
+          if (lumLeft > lumRight) {
+            bigDHash |= (BigInt.one << bitIndex);
+          }
+          bitIndex++;
+        }
+      }
+      return foldBigInt64ToSafeJsInt53(bigDHash);
+    }
 
     int dHash = 0;
     int bitIndex = 0;
@@ -369,8 +408,23 @@ class PerceptualHashGuard {
     return vars;
   }
 
+  /// Contagem de bits divergentes em 64 bits sobre `BigInt` (usada na Web para evitar
+  /// truncamento de operadores bitwise JS a 32 bits).
+  static int hammingDistanceBigInt64(BigInt hashA, BigInt hashB) {
+    BigInt x = hashA.toUnsigned(64) ^ hashB.toUnsigned(64);
+    int distance = 0;
+    while (x != BigInt.zero) {
+      x &= (x - BigInt.one);
+      distance++;
+    }
+    return distance;
+  }
+
   /// Algoritmo de Brian Kernighan $O(1)$ para contagem de bits divergentes (Distância de Hamming).
   static int hammingDistance64(int hashA, int hashB) {
+    if (kIsWeb) {
+      return hammingDistanceBigInt64(BigInt.from(hashA), BigInt.from(hashB));
+    }
     int x = hashA ^ hashB;
     int distance = 0;
     while (x != 0) {

@@ -1,7 +1,7 @@
 # Engenharia de Release, Empacotamento Android/iOS e Publicação na Google Play Store — Desperrengue (`v2.41.0`)
 
 > **Classificação Epistemológica:** Tratado de Engenharia de *Release*, Geometria de Ícones Adaptativos, Otimização de Binários AOT e Conformidade Regulatória de Lojas de Aplicativos  
-> **Padrões de Referência:** Google Play Console Policy · Android Adaptive Icons Specification (`API 26+` / `compileSdk 36`) · Apple Human Interface Guidelines · LGPD (Lei nº 13.709/2018, Arts. 11 e 18)  
+> **Padrões de Referência:** Google Play Console Policy · Android Adaptive Icons Specification (`API 26+` / `compileSdk 37` · `targetSdk 36`) · Apple Human Interface Guidelines · LGPD (Lei nº 13.709/2018, Arts. 11 e 18)  
 > **Implementação Auditada:** [`app/pubspec.yaml`](../app/pubspec.yaml) · [`app/web/manifest.json`](../app/web/manifest.json) · [`app/assets/icons/app_icon_raw.png`](../app/assets/icons/app_icon_raw.png)
 
 ---
