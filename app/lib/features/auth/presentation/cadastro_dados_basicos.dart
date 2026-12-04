@@ -503,6 +503,17 @@ class _CadastroDadosBasicosScreenState
       return true;
     }
 
+    if (shadowRes.transientFailure) {
+      if (mounted) {
+        AppSnackbar.show(
+          context,
+          'Não foi possível enviar o código de confirmação agora por oscilação na conexão. Aguarde alguns segundos e toque em Cadastrar novamente.',
+          kind: AppSnackKind.error,
+        );
+      }
+      return true;
+    }
+
     if (!shadowRes.initiated) {
       return false;
     }

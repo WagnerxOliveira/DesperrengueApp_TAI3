@@ -22,6 +22,7 @@ class ShadowSignupInitiationResult {
     this.challengeId,
     this.rateLimited = false,
     this.alreadyRegisteredConfirmed = false,
+    this.transientFailure = false,
     this.errorCode,
   });
 
@@ -29,6 +30,7 @@ class ShadowSignupInitiationResult {
   final String? challengeId;
   final bool rateLimited;
   final bool alreadyRegisteredConfirmed;
+  final bool transientFailure;
   final String? errorCode;
 }
 
@@ -92,7 +94,7 @@ class RegistrationGuardService {
               'client_nonce': _sessionClientNonce,
             },
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 6));
 
       return _parseEligibilityPayload(res.status, res.data);
     } on FunctionException catch (e) {
@@ -138,7 +140,7 @@ class RegistrationGuardService {
               'client_nonce': _sessionClientNonce,
             },
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 15));
 
       return _parseShadowInitiation(res.status, res.data);
     } on FunctionException catch (e) {
@@ -150,8 +152,18 @@ class RegistrationGuardService {
         );
       }
       return _parseShadowInitiation(e.status, e.details);
+    } on TimeoutException {
+      return const ShadowSignupInitiationResult(
+        initiated: false,
+        transientFailure: true,
+        errorCode: 'ERR_SHADOW_INIT_TIMEOUT',
+      );
     } catch (_) {
-      return const ShadowSignupInitiationResult(initiated: false);
+      return const ShadowSignupInitiationResult(
+        initiated: false,
+        transientFailure: true,
+        errorCode: 'ERR_SHADOW_INIT_NETWORK',
+      );
     }
   }
 
@@ -175,7 +187,7 @@ class RegistrationGuardService {
               'client_nonce': _sessionClientNonce,
             },
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 15));
 
       final Map<String, dynamic>? map = _decodeJsonMap(res.data);
       if (res.status == 429 || map?['error_code'] == 'RATE_LIMITED') {
@@ -228,7 +240,7 @@ class RegistrationGuardService {
               'client_nonce': _sessionClientNonce,
             },
           )
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 15));
     } on FunctionException catch (e) {
       if (e.status == 429) {
         throw const AuthException(
@@ -296,7 +308,10 @@ class RegistrationGuardService {
     }
     final Map<String, dynamic>? map = _decodeJsonMap(rawPayload);
     if (map == null) {
-      return const ShadowSignupInitiationResult(initiated: false);
+      return ShadowSignupInitiationResult(
+        initiated: false,
+        transientFailure: httpStatus >= 500,
+      );
     }
     final String errCode = (map['error_code'] ?? '').toString().trim().toUpperCase();
     if (errCode == 'RATE_LIMITED' ||
@@ -321,8 +336,14 @@ class RegistrationGuardService {
         challengeId: cid.isNotEmpty ? cid : null,
       );
     }
+    final bool isTransient =
+        httpStatus >= 500 ||
+        errCode == 'ERR_EMAIL_DELIVERY_FAILED' ||
+        errCode == 'ERR_EMAIL_GATEWAY_NOT_CONFIGURED' ||
+        errCode == 'ERR_SHADOW_SIGNUP_UNAVAILABLE';
     return ShadowSignupInitiationResult(
       initiated: false,
+      transientFailure: isTransient,
       errorCode: errCode.isNotEmpty ? errCode : null,
     );
   }

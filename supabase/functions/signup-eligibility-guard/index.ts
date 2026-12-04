@@ -17,9 +17,9 @@ const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") ?? "").trim();
 const SUPABASE_SERVICE_ROLE_KEY = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
 const SUPABASE_ANON_KEY = (Deno.env.get("SUPABASE_ANON_KEY") ?? "").trim();
 const RESEND_API_KEY = (Deno.env.get("RESEND_API_KEY") ?? "").trim();
-const EMAIL_FROM = (
-  Deno.env.get("EMAIL_FROM") ?? "Desperrengue <onboarding@desperrengue.tech>"
-).trim();
+const EMAIL_FROM =
+  (Deno.env.get("EMAIL_FROM") ?? "").trim() ||
+  "Desperrengue <onboarding@desperrengue.tech>";
 
 const TIMING_FLOOR_MS = 180;
 const UUID_V4_RE = /^[0-9a-fA-F-]{36}$/;

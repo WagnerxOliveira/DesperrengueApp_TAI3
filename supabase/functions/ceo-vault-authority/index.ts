@@ -731,15 +731,43 @@ function buildSecurityNoticeEmailHtml(params: {
 
 // -----------------------------------------------------------------------------
 // Ponte HTTPS Blindada (`GET ?bridge=reset-password&lid=<uuid>&gt=<64-hex>`)
+// Nota de Arquitetura Cloud Supabase: o gateway `*.supabase.co/functions/v1`
+// reescreve respostas `200 text/html` para `text/plain` + `CSP: sandbox` quando
+// não há Custom Domain pago, bloqueando `<script>` e botões `<a href>` inline.
+// Por isso, links válidos respondem com redirecionamento HTTP `303 See Other`
+// nativo (`Location: intent://...` fixado a `br.com.desperrengue.app.founder`
+// no Android ou `desperrengue-founder://...`), preservado intacto pelo gateway!
 // -----------------------------------------------------------------------------
-function buildBridgeHtmlResponse(params: {
+const BRIDGE_SCANNER_UA_RE =
+  /SafeLinks|URLDefense|Mimecast|Proofpoint|Barracuda|TrendMicro|Symantec|Sophos|FireEye|Slackbot|WhatsApp|TelegramBot|Discordbot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|GoogleImageProxy|Google-Safety|YahooMailProxy|Microsoft Office|ms-office|Outlook-iOS-Android|Thunderbird|curl\/|Wget\/|python-requests|Go-http-client|okhttp/i;
+
+function isAutomatedBridgeScannerOrPrefetch(req: Request): boolean {
+  const purpose = (
+    req.headers.get("purpose") ??
+    req.headers.get("sec-purpose") ??
+    req.headers.get("x-purpose") ??
+    req.headers.get("x-moz") ??
+    ""
+  ).toLowerCase();
+  if (purpose.includes("prefetch") || purpose.includes("preview")) {
+    return true;
+  }
+  const secDest = (req.headers.get("sec-fetch-dest") ?? "").toLowerCase();
+  if (secDest.length > 0 && secDest !== "document" && secDest !== "empty") {
+    return true;
+  }
+  const ua = req.headers.get("user-agent") ?? "";
+  return BRIDGE_SCANNER_UA_RE.test(ua);
+}
+
+function buildBridgeRedirectOrExpiredResponse(params: {
   valid: boolean;
   lid: string;
   gt: string;
+  userAgent: string;
 }): Response {
   const nonce = generateCsprngBase64Nonce(18);
-  const headers: Record<string, string> = {
-    "Content-Type": "text/html; charset=utf-8",
+  const baseHeaders: Record<string, string> = {
     "Cache-Control": "no-store, no-cache, must-revalidate, private, max-age=0",
     "Pragma": "no-cache",
     "Referrer-Policy": "no-referrer",
@@ -775,61 +803,34 @@ function buildBridgeHtmlResponse(params: {
   </script>
 </body>
 </html>`;
-    return new Response(expiredHtml, { status: 410, headers });
+    return new Response(expiredHtml, {
+      status: 410,
+      headers: { ...baseHeaders, "Content-Type": "text/html; charset=utf-8" },
+    });
   }
 
   const fallbackSelf = `${SUPABASE_URL}/functions/v1/ceo-vault-authority?bridge=expired`;
-  const deepLinkScheme = `desperrengue-founder://vault/reset-password?lid=${encodeURIComponent(params.lid)}&gt=${encodeURIComponent(params.gt)}`;
+  const deepLinkScheme =
+    `desperrengue-founder://vault/reset-password?lid=${encodeURIComponent(params.lid)}&gt=${encodeURIComponent(params.gt)}`;
   const androidPinnedIntent =
     `intent://vault/reset-password?lid=${encodeURIComponent(params.lid)}&gt=${encodeURIComponent(params.gt)}` +
     `#Intent;scheme=desperrengue-founder;package=br.com.desperrengue.app.founder;S.browser_fallback_url=${encodeURIComponent(fallbackSelf)};end`;
 
-  const html = `<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Abrindo Desperrengue CEO…</title>
-</head>
-<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#05070B;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <div style="max-width:460px;width:100%;padding:30px 24px;background:#0D131F;border:1px solid rgba(253,224,71,0.38);border-radius:22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.65);">
-    <div style="display:inline-block;padding:5px 14px;border-radius:999px;background:rgba(245,158,11,0.16);border:1px solid rgba(253,224,71,0.45);color:#FDE047;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;">
-      DESPERRENGUE CEO · COFRE SOBERANO
-    </div>
-    <h1 style="margin:16px 0 8px;font-size:21px;font-weight:800;color:#FFFFFF;">
-      Redirecionando para o Aplicativo Desperrengue CEO
-    </h1>
-    <p style="margin:0 0 22px;font-size:14px;line-height:1.55;color:#94A3B8;">
-      Toque no botão dourado abaixo caso a tela de criação da nova Senha Mestra Forte não abra automaticamente em 1 segundo:
-    </p>
-    <a id="ceo-open-intent" href="${escapeHtml(androidPinnedIntent)}" style="display:block;padding:16px 20px;border-radius:14px;background:linear-gradient(135deg,#F59E0B 0%,#FDE047 100%);color:#07090E;font-size:14px;font-weight:900;letter-spacing:0.5px;text-decoration:none;text-transform:uppercase;">
-      Abrir no Desperrengue CEO
-    </a>
-    <a href="${escapeHtml(deepLinkScheme)}" style="display:inline-block;margin-top:14px;font-size:12px;color:#67E8F9;text-decoration:underline;">
-      Acionar protocolo direto desperrengue-founder://
-    </a>
-  </div>
-  <script nonce="${nonce}">
-    (function () {
-      var intentUrl = ${JSON.stringify(androidPinnedIntent)};
-      var schemeUrl = ${JSON.stringify(deepLinkScheme)};
-      try {
-        history.replaceState(null, "", "/functions/v1/ceo-vault-authority?bridge=ready");
-      } catch (_) {}
-      var ua = navigator.userAgent || "";
-      setTimeout(function () {
-        if (/Android/i.test(ua)) {
-          window.location.replace(intentUrl);
-        } else {
-          window.location.replace(schemeUrl);
-        }
-      }, 120);
-    })();
-  </script>
-</body>
-</html>`;
+  const targetLocation = /android/i.test(params.userAgent)
+    ? androidPinnedIntent
+    : deepLinkScheme;
 
-  return new Response(html, { status: 200, headers });
+  return new Response(
+    "DESPERRENGUE CEO — Redirecionando para o aplicativo exclusivo br.com.desperrengue.app.founder...\n",
+    {
+      status: 303,
+      headers: {
+        ...baseHeaders,
+        "Location": targetLocation,
+        "Content-Type": "text/plain; charset=utf-8",
+      },
+    },
+  );
 }
 
 // -----------------------------------------------------------------------------
@@ -863,17 +864,43 @@ Deno.serve(async (req: Request) => {
   // Rota GET: Ponte HTTPS -> Intent Fixado `br.com.desperrengue.app.founder`
   // ---------------------------------------------------------------------------
   if (req.method === "GET") {
+    const userAgent = req.headers.get("user-agent") ?? "";
     const bridgeMode = (url.searchParams.get("bridge") ?? "").trim().toLowerCase();
     if (bridgeMode === "expired") {
-      return buildBridgeHtmlResponse({ valid: false, lid: "", gt: "" });
+      return buildBridgeRedirectOrExpiredResponse({
+        valid: false,
+        lid: "",
+        gt: "",
+        userAgent,
+      });
     }
     if (bridgeMode === "reset-password") {
+      if (isAutomatedBridgeScannerOrPrefetch(req)) {
+        return new Response(
+          "DESPERRENGUE CEO — Abra este link diretamente no celular autorizado.\n",
+          {
+            status: 202,
+            headers: {
+              "Content-Type": "text/plain; charset=utf-8",
+              "Cache-Control": "no-store, no-cache, must-revalidate, private, max-age=0",
+              "Referrer-Policy": "no-referrer",
+              "X-Content-Type-Options": "nosniff",
+            },
+          },
+        );
+      }
+
       const lid = (url.searchParams.get("lid") ?? "").trim();
       const gt = (url.searchParams.get("gt") ?? "").trim().toLowerCase();
 
       if (!/^[0-9a-fA-F-]{36}$/.test(lid) || !/^[0-9a-f]{64}$/.test(gt)) {
         await enforceTimingFloorWithJitter(startedAt, 220);
-        return buildBridgeHtmlResponse({ valid: false, lid: "", gt: "" });
+        return buildBridgeRedirectOrExpiredResponse({
+          valid: false,
+          lid: "",
+          gt: "",
+          userAgent,
+        });
       }
 
       const { data: inspectRes, error: inspectErr } = await supabaseAdmin.rpc(
@@ -885,7 +912,12 @@ Deno.serve(async (req: Request) => {
       );
 
       const isValid = !inspectErr && (inspectRes as Record<string, unknown> | null)?.ok === true;
-      return buildBridgeHtmlResponse({ valid: isValid, lid, gt });
+      return buildBridgeRedirectOrExpiredResponse({
+        valid: isValid,
+        lid,
+        gt,
+        userAgent,
+      });
     }
 
     return jsonResponse({ ok: false, error_code: "ERR_METHOD_NOT_ALLOWED" }, 405);

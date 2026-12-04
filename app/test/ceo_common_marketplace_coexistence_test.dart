@@ -993,5 +993,71 @@ void main() {
         expect(client.auth.currentSession, isNull);
       },
     );
+
+    testWidgets(
+      'Falha transitória 502/timeout em initiateShadowSignup exibe erro de conexão e jamais abre falsamente ExistingAccountDetectedSheet',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          _wrapPublicApp(
+            CadastroDadosBasicosScreen(
+              customPrecheckEmail: (_) async => SignupEmailEligibility.available,
+              customSignUp: ({
+                required email,
+                required password,
+                required fullName,
+              }) async => AuthResponse(
+                user: User(
+                  id: _kSharedUid,
+                  appMetadata: const <String, dynamic>{},
+                  userMetadata: const <String, dynamic>{},
+                  aud: 'authenticated',
+                  createdAt: '2026-06-15T12:00:00.000Z',
+                  email: email,
+                  identities: const <UserIdentity>[],
+                ),
+                session: null,
+              ),
+              customInitiateShadowSignup: ({
+                required email,
+                required fullName,
+                required password,
+              }) async => const ShadowSignupInitiationResult(
+                initiated: false,
+                transientFailure: true,
+                errorCode: 'ERR_EMAIL_DELIVERY_FAILED',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final fields = find.byType(TextFormField);
+        await tester.enterText(fields.at(0), 'Wagner Oliveira');
+        await tester.enterText(fields.at(1), _kCeoEmail);
+        await tester.enterText(fields.at(2), 'MktWagner@2026');
+        await tester.enterText(fields.at(3), 'MktWagner@2026');
+        await tester.pump();
+
+        final checkbox = find.byType(Checkbox);
+        await tester.ensureVisible(checkbox);
+        await tester.tap(checkbox);
+        await tester.pump();
+
+        final submitBtn = find.widgetWithText(ElevatedButton, 'Cadastrar');
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ExistingAccountDetectedSheet), findsNothing);
+        expect(
+          find.textContaining('oscilação na conexão'),
+          findsOneWidget,
+        );
+        _assertZeroCeoLeakInPublicTree(tester);
+      },
+    );
   });
 }

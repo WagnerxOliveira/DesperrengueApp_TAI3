@@ -14,7 +14,7 @@ const CONFIGURED_WEBHOOK_SECRETS = [
 ].map((s) => s.trim()).filter((s) => s.length > 0);
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
-const FROM = Deno.env.get("EMAIL_FROM") ??
+const FROM = (Deno.env.get("EMAIL_FROM") ?? "").trim() ||
   "Desperrengue <onboarding@desperrengue.tech>";
 const DEEP_LINK = Deno.env.get("ONBOARDING_DEEP_LINK") ??
   "desperrengue://onboarding/ativar";

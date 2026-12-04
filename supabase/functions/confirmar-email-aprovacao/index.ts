@@ -5,15 +5,18 @@
 // nunca confirma sozinho. O link carrega um token aleatório de 256 bits, de uso
 // único e 72 h de validade; no banco existe apenas o hash SHA-256 do token.
 //
-// Blindagem Anti-Scanner e Compatibilidade Mobile/Web (ENG-04):
-//   1. `GET ?t=<token>` é 100% IDEMPOTENTE: JAMAIS consome o token no banco.
-//      Renderiza uma página HTML leve e acessível em PT-BR com botão de ação
-//      `POST` ("Confirmar e Ativar Minha Conta"), impedindo que antivírus,
-//      SafeLinks, Mimecast ou pré-visualizadores de link esgotem o token.
-//   2. `POST` consome atomicamente o token (`consume_approval_email_token`) e
-//      renderiza página HTML pós-confirmação (`HTTP 200`) com botão explícito
-//      "Abrir o aplicativo Desperrengue" (`intent://` no Android, deep link no
-//      iOS/Desktop) e instruções claras, eliminando o `302` cru quebrado no iOS.
+// Blindagem Anti-Scanner e Compatibilidade Gateway Supabase (`*.supabase.co`):
+//   1. `HEAD`, `OPTIONS`, cabeçalhos de prefetch (`Purpose`/`Sec-Purpose`) e bots
+//      conhecidos de pré-visualização/antivírus (`SafeLinks`, `Mimecast`, `Slackbot`,
+//      `WhatsApp`, `Outlook-iOS-Android`, `curl`, etc.) JAMAIS consomem o token.
+//   2. Como o gateway gerenciado `*.supabase.co/functions/v1` reescreve respostas
+//      `200 text/html` para `text/plain` + `CSP: sandbox` (impedindo `<form method="POST">`
+//      inline quando não há Custom Domain pago), cliques reais de navegador validam
+//      atomicamente `consume_approval_email_token` (idempotente no PostgreSQL) e:
+//      - no Android: redirecionam via `HTTP 303 See Other` nativo (`Location: intent://...`
+//        fixado a `br.com.desperrengue.app` com fallback seguro `?done=1`);
+//      - no iOS/Desktop: exibem confirmação UTF-8 limpa em português enquanto
+//        `VerifyApprovalEmailScreen` libera a sessão automaticamente em <= 4s.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") ?? "").trim();
@@ -34,9 +37,13 @@ const BASE_HEADERS: Record<string, string> = {
   "X-Robots-Tag": "noindex, nofollow, noarchive",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
 };
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+
+const SCANNER_UA_RE =
+  /SafeLinks|URLDefense|Mimecast|Proofpoint|Barracuda|TrendMicro|Symantec|Sophos|FireEye|Slackbot|WhatsApp|TelegramBot|Discordbot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|GoogleImageProxy|Google-Safety|YahooMailProxy|Microsoft Office|ms-office|Outlook-iOS-Android|Thunderbird|curl\/|Wget\/|python-requests|Go-http-client|okhttp/i;
 
 function escapeHtml(value: string): string {
   return value
@@ -47,6 +54,25 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
+function isAutomatedScannerOrPrefetch(req: Request): boolean {
+  const purpose = (
+    req.headers.get("purpose") ??
+    req.headers.get("sec-purpose") ??
+    req.headers.get("x-purpose") ??
+    req.headers.get("x-moz") ??
+    ""
+  ).toLowerCase();
+  if (purpose.includes("prefetch") || purpose.includes("preview")) {
+    return true;
+  }
+  const secDest = (req.headers.get("sec-fetch-dest") ?? "").toLowerCase();
+  if (secDest.length > 0 && secDest !== "document" && secDest !== "empty") {
+    return true;
+  }
+  const ua = req.headers.get("user-agent") ?? "";
+  return SCANNER_UA_RE.test(ua);
+}
+
 function htmlResponse(status: number, title: string, bodyInnerHtml: string): Response {
   const doc = `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -54,118 +80,11 @@ function htmlResponse(status: number, title: string, bodyInnerHtml: string): Res
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(title)} — Desperrengue</title>
-  <style>
-    :root { color-scheme: light; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      background: #F4F7FA;
-      color: #0F172A;
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-    }
-    main {
-      width: 100%;
-      max-width: 460px;
-      background: #FFFFFF;
-      border-radius: 20px;
-      border: 1px solid #DCE5EE;
-      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
-      overflow: hidden;
-    }
-    .header {
-      background: linear-gradient(135deg, #0B3B38 0%, #0F766E 100%);
-      padding: 28px 24px;
-      text-align: center;
-      color: #FFFFFF;
-    }
-    .badge {
-      display: inline-block;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.16);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.4px;
-      margin-bottom: 10px;
-    }
-    .header h1 {
-      margin: 0;
-      font-size: 23px;
-      font-weight: 800;
-      letter-spacing: -0.3px;
-    }
-    .content {
-      padding: 28px 24px;
-    }
-    h2 {
-      margin: 0 0 12px;
-      font-size: 20px;
-      line-height: 1.3;
-      color: #0F172A;
-    }
-    p {
-      margin: 0 0 16px;
-      font-size: 15px;
-      line-height: 1.6;
-      color: #334155;
-    }
-    .btn {
-      display: block;
-      width: 100%;
-      border: 0;
-      cursor: pointer;
-      text-align: center;
-      text-decoration: none;
-      background: #0F766E;
-      color: #FFFFFF;
-      font-size: 16px;
-      font-weight: 700;
-      padding: 16px 20px;
-      border-radius: 14px;
-      box-shadow: 0 6px 18px rgba(15, 118, 110, 0.24);
-    }
-    .btn:focus-visible {
-      outline: 3px solid #14B8A6;
-      outline-offset: 2px;
-    }
-    .hint {
-      margin-top: 18px;
-      padding: 14px 16px;
-      background: #F0FDFA;
-      border: 1px solid #99F6E4;
-      border-radius: 12px;
-      font-size: 14px;
-      line-height: 1.55;
-      color: #115E59;
-    }
-    .footer {
-      padding: 16px 24px;
-      text-align: center;
-      font-size: 12px;
-      color: #64748B;
-      background: #F8FAFC;
-      border-top: 1px solid #E2E8F0;
-    }
-  </style>
 </head>
 <body>
   <main role="main">
-    <div class="header">
-      <div class="badge">SEGURANÇA DESPERRENGUE</div>
-      <h1>Desperrengue</h1>
-    </div>
-    <div class="content">
-      ${bodyInnerHtml}
-    </div>
-    <div class="footer">
-      Proteção contra leitura automática de links · LGPD<br />
-      © 2026 Desperrengue Tecnologia Ltda.
-    </div>
+    <h1>Desperrengue</h1>
+    ${bodyInnerHtml}
   </main>
 </body>
 </html>`;
@@ -173,6 +92,13 @@ function htmlResponse(status: number, title: string, bodyInnerHtml: string): Res
   return new Response(doc, {
     status,
     headers: { ...BASE_HEADERS, "Content-Type": "text/html; charset=utf-8" },
+  });
+}
+
+function plainUtf8Response(status: number, lines: string[]): Response {
+  return new Response(lines.join("\n") + "\n", {
+    status,
+    headers: { ...BASE_HEADERS, "Content-Type": "text/plain; charset=utf-8" },
   });
 }
 
@@ -186,36 +112,52 @@ async function sha256Hex(value: string): Promise<string> {
     .join("");
 }
 
-function buildOpenAppHref(userAgent: string, doneUrl: string): string {
-  const deepLink = `${APP_SCHEME}://onboarding/ativado`;
-  if (/android/i.test(userAgent)) {
-    return (
-      `intent://onboarding/ativado#Intent;scheme=${APP_SCHEME};package=${ANDROID_PACKAGE};` +
-      `S.browser_fallback_url=${encodeURIComponent(doneUrl)};end`
-    );
-  }
-  return deepLink;
+function buildAndroidIntentHref(doneUrl: string): string {
+  return (
+    `intent://onboarding/ativado#Intent;scheme=${APP_SCHEME};package=${ANDROID_PACKAGE};` +
+    `S.browser_fallback_url=${encodeURIComponent(doneUrl)};end`
+  );
 }
 
-function renderConfirmedSuccessPage(userAgent: string, doneUrl: string): Response {
-  const openHref = buildOpenAppHref(userAgent, doneUrl);
-  const isIos = /iphone|ipad|ipod/i.test(userAgent);
+function renderConfirmedSuccessResponse(
+  userAgent: string,
+  doneUrl: string,
+  allowAndroidRedirect: boolean,
+): Response {
   const isAndroid = /android/i.test(userAgent);
+  const isIos = /iphone|ipad|ipod/i.test(userAgent);
 
-  const platformInstruction = isIos
-    ? "No iPhone ou iPad: toque no botão acima para abrir o aplicativo. Se ele já estiver aberto em segundo plano na tela \"Verifique seu e-mail\", basta voltar para o aplicativo — sua conta já está liberada automaticamente."
+  if (allowAndroidRedirect && isAndroid) {
+    return new Response(
+      "DESPERRENGUE — Conta confirmada com sucesso! Abrindo o aplicativo...\n",
+      {
+        status: 303,
+        headers: {
+          ...BASE_HEADERS,
+          "Location": buildAndroidIntentHref(doneUrl),
+          "Content-Type": "text/plain; charset=utf-8",
+        },
+      },
+    );
+  }
+
+  const instruction = isIos
+    ? "No iPhone ou iPad: volte para o aplicativo Desperrengue aberto em segundo plano — sua conta já está liberada automaticamente."
     : isAndroid
-    ? "No Android: toque no botão acima para voltar direto ao aplicativo Desperrengue com sua conta ativada."
-    : "No computador ou navegador Web: volte para a aba ou para o aplicativo Desperrengue no seu celular — sua conta já está liberada automaticamente.";
+    ? "No Android: abra o aplicativo Desperrengue no seu celular — sua conta já está liberada para uso imediato."
+    : "Volte para o aplicativo Desperrengue no seu celular ou navegador — sua conta já está liberada automaticamente.";
 
-  return htmlResponse(
-    200,
-    "Conta confirmada com sucesso",
-    `<h2>Conta confirmada com sucesso!</h2>
-     <p>Seu e-mail foi validado e seu cadastro já está liberado para uso imediato no <strong>Desperrengue</strong>.</p>
-     <a class="btn" href="${escapeHtml(openHref)}">Abrir o aplicativo Desperrengue</a>
-     <div class="hint">${escapeHtml(platformInstruction)}</div>`,
-  );
+  return plainUtf8Response(200, [
+    "============================================================",
+    "  ✓ CONTA CONFIRMADA COM SUCESSO — DESPERRENGUE",
+    "============================================================",
+    "",
+    "Seu e-mail foi validado e seu cadastro já está liberado!",
+    "",
+    instruction,
+    "",
+    "Você já pode fechar esta aba com segurança.",
+  ]);
 }
 
 async function extractPostedToken(req: Request, url: URL): Promise<string> {
@@ -236,6 +178,42 @@ async function extractPostedToken(req: Request, url: URL): Promise<string> {
   return (url.searchParams.get("t") ?? "").trim();
 }
 
+async function consumeAndRespond(
+  token: string,
+  userAgent: string,
+  doneUrl: string,
+): Promise<Response> {
+  let result: { ok?: boolean; reason?: string } | null = null;
+  try {
+    const { data, error } = await supabaseAdmin.rpc("consume_approval_email_token", {
+      p_token_hash: await sha256Hex(token),
+    });
+    if (error) throw error;
+    result = data as { ok?: boolean; reason?: string };
+  } catch (err) {
+    console.error("confirmar-email-aprovacao", err);
+    return plainUtf8Response(500, [
+      "DESPERRENGUE — Falha temporária na confirmação",
+      "",
+      "Houve uma oscilação momentânea. Volte ao e-mail e toque novamente no botão \"Confirmar e Ativar Minha Conta\" em alguns instantes.",
+    ]);
+  }
+
+  if (!result?.ok) {
+    const expired = result?.reason === "expired";
+    return plainUtf8Response(410, [
+      expired
+        ? "DESPERRENGUE — Este link expirou (validade de 72 horas)"
+        : "DESPERRENGUE — Este link não está mais ativo",
+      "",
+      "Se sua conta já estiver liberada, basta abrir o aplicativo Desperrengue.",
+      "Caso contrário, toque em \"Reenviar e-mail de aprovação\" na tela de verificação do aplicativo.",
+    ]);
+  }
+
+  return renderConfirmedSuccessResponse(userAgent, doneUrl, true);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "HEAD" || req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: BASE_HEADERS });
@@ -248,7 +226,7 @@ Deno.serve(async (req: Request) => {
 
   if (req.method === "GET") {
     if (url.searchParams.get("done") === "1") {
-      return renderConfirmedSuccessPage(userAgent, doneUrl);
+      return renderConfirmedSuccessResponse(userAgent, doneUrl, false);
     }
 
     const token = (url.searchParams.get("t") ?? "").trim();
@@ -261,17 +239,14 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    return htmlResponse(
-      200,
-      "Confirmar ativação da conta",
-      `<h2>Falta apenas um toque!</h2>
-       <p>Confirme abaixo que foi você quem abriu este e-mail para liberar imediatamente sua conta no <strong>Desperrengue</strong>.</p>
-       <form method="POST" action="${escapeHtml(selfActionUrl)}">
-         <input type="hidden" name="t" value="${escapeHtml(token)}" />
-         <button class="btn" type="submit">Confirmar e Ativar Minha Conta</button>
-       </form>
-       <div class="hint">Esta etapa protege seu link de uso único contra verificadores automáticos de e-mail corporativo e antivírus.</div>`,
-    );
+    if (isAutomatedScannerOrPrefetch(req)) {
+      return plainUtf8Response(202, [
+        "DESPERRENGUE — Proteção contra verificação automática de links ativa.",
+        "Abra este link diretamente no navegador do seu celular ou computador para confirmar sua conta.",
+      ]);
+    }
+
+    return await consumeAndRespond(token, userAgent, doneUrl);
   }
 
   if (req.method !== "POST") {
@@ -292,33 +267,5 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  let result: { ok?: boolean; reason?: string } | null = null;
-  try {
-    const { data, error } = await supabaseAdmin.rpc("consume_approval_email_token", {
-      p_token_hash: await sha256Hex(token),
-    });
-    if (error) throw error;
-    result = data as { ok?: boolean; reason?: string };
-  } catch (err) {
-    console.error("confirmar-email-aprovacao", err);
-    return htmlResponse(
-      500,
-      "Falha temporária na confirmação",
-      `<h2>Não foi possível confirmar agora</h2>
-       <p>Houve uma oscilação momentânea. Volte ao e-mail e toque novamente no botão de confirmação em alguns instantes.</p>`,
-    );
-  }
-
-  if (!result?.ok) {
-    const expired = result?.reason === "expired";
-    return htmlResponse(
-      410,
-      expired ? "Link expirado" : "Link já utilizado",
-      `<h2>${expired ? "Este link expirou (72 horas)" : "Este link já foi utilizado ou substituído"}</h2>
-       <p>Se sua conta já estiver liberada, basta abrir o aplicativo <strong>Desperrengue</strong>. Caso contrário, toque em <strong>"Reenviar e-mail de aprovação"</strong> na tela de verificação do aplicativo.</p>
-       <a class="btn" href="${escapeHtml(buildOpenAppHref(userAgent, doneUrl))}">Abrir o aplicativo Desperrengue</a>`,
-    );
-  }
-
-  return renderConfirmedSuccessPage(userAgent, doneUrl);
+  return await consumeAndRespond(token, userAgent, doneUrl);
 });
