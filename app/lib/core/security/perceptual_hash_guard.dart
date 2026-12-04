@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:geolocator/geolocator.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
@@ -147,27 +146,20 @@ class PerceptualHashGuard {
     }
 
     final int mean = sum >> 6; // Divisão inteira exata por 64
-    if (kIsWeb) {
-      BigInt bigHash = BigInt.zero;
-      for (int i = 0; i < 64; i++) {
-        if (luma[i] >= mean) {
-          bigHash |= (BigInt.one << i);
-        }
-      }
-      return foldBigInt64ToSafeJsInt53(bigHash);
-    }
-    int hash = 0;
+    BigInt bigHash = BigInt.zero;
     for (int i = 0; i < 64; i++) {
       if (luma[i] >= mean) {
-        hash |= (1 << i);
+        bigHash |= (BigInt.one << i);
       }
     }
-    return hash;
+    return foldBigInt64ToSafeJsInt53(bigHash);
   }
 
   /// Dobra um hash de 64 bits (`BigInt`) em um inteiro positivo seguro de 53 bits
-  /// (`0 .. 2^53 - 1`, `Number.MAX_SAFE_INTEGER` no JS/Web), preservando entropia
-  /// das 64 células (`(h & mask53) ^ (h >> 53)`) e respeitando $d(\text{fold}(A), \text{fold}(B)) \le d_{64}(A, B)$.
+  /// (`0 .. 2^53 - 1`, `Number.MAX_SAFE_INTEGER` no JS/Web, Deno, PostgREST e Dart VM),
+  /// garantindo paridade bit-a-bit determinística entre Android, iOS, Web PWA e PostgreSQL,
+  /// preservando entropia das 64 células (`(h & mask53) ^ (h >> 53)`) e respeitando
+  /// $d(\text{fold}(A), \text{fold}(B)) \le d_{64}(A, B)$.
   static int foldBigInt64ToSafeJsInt53(BigInt raw64) {
     final BigInt unsigned64 = raw64.toUnsigned(64);
     final BigInt safeMask53 = (BigInt.one << 53) - BigInt.one;
@@ -188,27 +180,7 @@ class PerceptualHashGuard {
       interpolation: img.Interpolation.average,
     );
 
-    if (kIsWeb) {
-      BigInt bigDHash = BigInt.zero;
-      int bitIndex = 0;
-      for (int y = 0; y < 8; y++) {
-        for (int x = 0; x < 8; x++) {
-          final pLeft = small.getPixel(x, y);
-          final pRight = small.getPixel(x + 1, y);
-          final int lumLeft =
-              ((77 * pLeft.r.toInt()) + (150 * pLeft.g.toInt()) + (29 * pLeft.b.toInt())) >> 8;
-          final int lumRight =
-              ((77 * pRight.r.toInt()) + (150 * pRight.g.toInt()) + (29 * pRight.b.toInt())) >> 8;
-          if (lumLeft > lumRight) {
-            bigDHash |= (BigInt.one << bitIndex);
-          }
-          bitIndex++;
-        }
-      }
-      return foldBigInt64ToSafeJsInt53(bigDHash);
-    }
-
-    int dHash = 0;
+    BigInt bigDHash = BigInt.zero;
     int bitIndex = 0;
     for (int y = 0; y < 8; y++) {
       for (int x = 0; x < 8; x++) {
@@ -219,12 +191,12 @@ class PerceptualHashGuard {
         final int lumRight =
             ((77 * pRight.r.toInt()) + (150 * pRight.g.toInt()) + (29 * pRight.b.toInt())) >> 8;
         if (lumLeft > lumRight) {
-          dHash |= (1 << bitIndex);
+          bigDHash |= (BigInt.one << bitIndex);
         }
         bitIndex++;
       }
     }
-    return dHash;
+    return foldBigInt64ToSafeJsInt53(bigDHash);
   }
 
   /// Calcula o `dHash` de 64 bits diretamente a partir dos bytes de imagem (`Uint8List`)
@@ -420,18 +392,10 @@ class PerceptualHashGuard {
     return distance;
   }
 
-  /// Algoritmo de Brian Kernighan $O(1)$ para contagem de bits divergentes (Distância de Hamming).
+  /// Algoritmo de Brian Kernighan $O(1)$ sobre `BigInt` de 64 bits (Distância de Hamming
+  /// idêntica e determinística na Dart VM e em `dart2js` / Web).
   static int hammingDistance64(int hashA, int hashB) {
-    if (kIsWeb) {
-      return hammingDistanceBigInt64(BigInt.from(hashA), BigInt.from(hashB));
-    }
-    int x = hashA ^ hashB;
-    int distance = 0;
-    while (x != 0) {
-      x &= (x - 1);
-      distance++;
-    }
-    return distance;
+    return hammingDistanceBigInt64(BigInt.from(hashA), BigInt.from(hashB));
   }
 
   /// Retorna `true` se as duas imagens forem duplicadas, recicladas ou meramente

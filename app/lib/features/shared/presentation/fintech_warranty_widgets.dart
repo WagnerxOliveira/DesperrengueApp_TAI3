@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/models/fintech_warranty_models.dart';
+import '../../../core/security/perceptual_hash_guard.dart';
 import '../../../core/security/zero_trust_bilateral_security_engine.dart';
 import '../../../core/services/desperrengue_official_pdf_service.dart';
 import '../../../core/state/anti_bypass_fintech_controller.dart';
@@ -2571,12 +2572,12 @@ class ForensicSplitViewComparator extends StatelessWidget {
 
     final beforeTile = _ForensicFrameTile(
       label: 'Check-in (Antes)',
-      pHashHex: '0x${beforePhash64.toUnsigned(64).toRadixString(16).toUpperCase()}',
+      pHashHex: '0x${PerceptualHashGuard.toHex64(beforePhash64).toUpperCase()}',
       icon: Icons.camera_front_rounded,
     );
     final afterTile = _ForensicFrameTile(
       label: 'Check-out (Depois)',
-      pHashHex: '0x${afterPhash64.toUnsigned(64).toRadixString(16).toUpperCase()}',
+      pHashHex: '0x${PerceptualHashGuard.toHex64(afterPhash64).toUpperCase()}',
       icon: Icons.camera_rear_rounded,
     );
 

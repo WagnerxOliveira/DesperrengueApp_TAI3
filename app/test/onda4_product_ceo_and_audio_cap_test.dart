@@ -11,13 +11,16 @@ import 'package:desperrengue_app/core/services/audio_capture_service.dart';
 import 'package:desperrengue_app/core/services/document_ocr_and_liveness_service.dart';
 import 'package:desperrengue_app/core/services/job_service.dart';
 import 'package:desperrengue_app/core/services/provider_service.dart';
+import 'package:desperrengue_app/core/services/warranty_escrow_service.dart';
 import 'package:desperrengue_app/core/ui/app_theme.dart';
 import 'package:desperrengue_app/core/ui/image_picking.dart';
+import 'package:desperrengue_app/features/client/presentation/completion_screens.dart';
 import 'package:desperrengue_app/features/client/presentation/order_tracking_screen.dart';
 import 'package:desperrengue_app/features/client/presentation/request_wizard.dart';
 import 'package:desperrengue_app/features/founder/presentation/founder_live_sheets_and_radar.dart';
 import 'package:desperrengue_app/features/provider/presentation/provider_execution_screens.dart';
 import 'package:desperrengue_app/features/provider/presentation/provider_profile_screens.dart';
+import 'package:desperrengue_app/features/shared/presentation/fintech_warranty_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -221,12 +224,89 @@ void main() {
       await tester.tap(openWarrantyBtn);
       await tester.pumpAndSettle();
 
-      final layerBtns = find.textContaining('Camada 2');
-      if (layerBtns.evaluate().isNotEmpty) {
-        await tester.ensureVisible(layerBtns.last);
-        await tester.tap(layerBtns.last);
-        await tester.pumpAndSettle();
-      }
+      final triggerLayer2Btn = find.text('Acionar Camada 2');
+      await tester.ensureVisible(triggerLayer2Btn);
+      await tester.tap(triggerLayer2Btn);
+      await tester.pumpAndSettle();
+      expect(mediationCalls.length, equals(1));
+      expect(
+        mediationCalls.single.layer,
+        equals(WarrantyResolutionLayer.layer2EscrowHoldRetention),
+      );
+    });
+
+    testWidgets('CompletionScreen (JobStatus.completed) persiste acionamento da Garantia de 90 Dias no servidor', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final mediationCalls = <({WarrantyResolutionLayer layer, String reason})>[];
+      final completedJob = Job.fromMap(<String, dynamic>{
+        'id': 'job-completed-warranty-001',
+        'client_id': 'client-1',
+        'provider_id': null,
+        'title': 'Reparo hidráulico concluído',
+        'description': 'Troca de registro geral',
+        'category': 'Encanador',
+        'urgency': 'scheduled',
+        'status': 'completed',
+        'payment_status': 'released',
+        'agreed_price': 240.0,
+        'created_at': DateTime.utc(2026, 11, 29, 10).toIso8601String(),
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.resolve(null, Brightness.light),
+          home: CompletionScreen(
+            job: completedJob,
+            warrantyMediationInvoker: (layer, reason) async {
+              mediationCalls.add((layer: layer, reason: reason));
+            },
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final openWarrantyBtn = find.textContaining('Central de Garantia em 3 Camadas');
+      await tester.scrollUntilVisible(
+        openWarrantyBtn,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(openWarrantyBtn);
+      await tester.pumpAndSettle();
+
+      final triggerLayer1Btn = find.text('Acionar Camada 1');
+      await tester.ensureVisible(triggerLayer1Btn);
+      await tester.tap(triggerLayer1Btn);
+      await tester.pumpAndSettle();
+
+      expect(mediationCalls.length, equals(1));
+      expect(
+        mediationCalls.single.layer,
+        equals(WarrantyResolutionLayer.layer1ProviderFreeReturn),
+      );
+    });
+
+    testWidgets('ForensicSplitViewComparator exibe pHash hexadecimal completo de 16 dígitos sem truncar a 32 bits', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.resolve(null, Brightness.light),
+          home: const Scaffold(
+            body: ForensicSplitViewComparator(
+              beforePhash64: 0x000155AA55AA55AA,
+              afterPhash64: 0x000123456789ABCD,
+              hammingBeforeAfter: 18,
+              gpsDistanceMeters: 8.5,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('0x000155AA55AA55AA'), findsOneWidget);
+      expect(find.text('0x000123456789ABCD'), findsOneWidget);
     });
 
     testWidgets('EvidenceChecklistScreen captura via câmera com dHash 64-bit e bloqueia foto duplicada', (tester) async {
@@ -447,6 +527,11 @@ void main() {
       final proguardSrc = File('android/app/proguard-rules.pro').readAsStringSync();
       expect(proguardSrc.contains('com.google.crypto.tink.**'), isTrue);
       expect(proguardSrc.contains('com.google.android.play.core.**'), isTrue);
+      expect(proguardSrc.contains('com.mr.flutter.plugin.filepicker.**'), isTrue);
+      expect(proguardSrc.contains('com.llfbandit.app_links.**'), isTrue);
+
+      final completionSrc = File('lib/features/client/presentation/completion_screens.dart').readAsStringSync();
+      expect(completionSrc.contains('persistThreeLayerMediationForJob'), isTrue);
 
       final appGradleSrc = File('android/app/build.gradle.kts').readAsStringSync();
       expect(appGradleSrc.contains('compileSdk = 37'), isTrue);
@@ -454,8 +539,42 @@ void main() {
       expect(appGradleSrc.contains('isMinifyEnabled = true'), isTrue);
     });
 
-    test('PerceptualHashGuard Web-safe 53-bit fold e BigInt Hamming preservam entropia 64-bit e desigualdade triangular', () {
+    test('PerceptualHashGuard Web-safe 53-bit fold, paridade Cross-Platform e derivação determinística de Garantia', () {
       final BigInt maxSafeJsInt = (BigInt.one << 53) - BigInt.one;
+
+      // Imagens reais produzem sempre inteiro não-negativo <= Number.MAX_SAFE_INTEGER em todas as plataformas
+      for (final seed in <int>[3, 17, 42, 91, 137]) {
+        final bytes = DocumentOcrAndLivenessService.createHighContrastForensicSampleBytes(
+          variantSeed: seed,
+        );
+        final int pHash = PerceptualHashGuard.compute64BitPerceptualHash(bytes);
+        final int dHash = PerceptualHashGuard.computeCoreRoiDHash64(bytes);
+        expect(pHash, greaterThanOrEqualTo(0));
+        expect(BigInt.from(pHash) <= maxSafeJsInt, isTrue);
+        expect(dHash, greaterThanOrEqualTo(0));
+        expect(BigInt.from(dHash) <= maxSafeJsInt, isTrue);
+      }
+
+      // Derivação determinística de pHash para Garantia de 90 dias respeita [0, 2^53-1] e evita colisão < 5 bits
+      final int unperturbed = WarrantyEscrowService.deriveDeterministicSafeClaimPhash53(
+        jobId: 'job-claim-det-1',
+        layer: WarrantyResolutionLayer.layer2EscrowHoldRetention,
+        reason: 'Infiltração persistente',
+      );
+      expect(unperturbed, greaterThanOrEqualTo(0));
+      expect(BigInt.from(unperturbed) <= maxSafeJsInt, isTrue);
+
+      // Mesmo se checkInPhash ou checkOutPhash coincidir exatamente com o hash base, a perturbação garante Hamming >= 5
+      final int antiCollision = WarrantyEscrowService.deriveDeterministicSafeClaimPhash53(
+        jobId: 'job-claim-det-1',
+        layer: WarrantyResolutionLayer.layer2EscrowHoldRetention,
+        reason: 'Infiltração persistente',
+        checkInPhash: unperturbed,
+        checkOutPhash: unperturbed,
+      );
+      expect(antiCollision, greaterThanOrEqualTo(0));
+      expect(BigInt.from(antiCollision) <= maxSafeJsInt, isTrue);
+      expect(PerceptualHashGuard.hammingDistance64(unperturbed, antiCollision), greaterThanOrEqualTo(5));
 
       // 0 e todos os 64 bits em 1 permanecem dentro de [0, Number.MAX_SAFE_INTEGER]
       expect(PerceptualHashGuard.foldBigInt64ToSafeJsInt53(BigInt.zero), equals(0));

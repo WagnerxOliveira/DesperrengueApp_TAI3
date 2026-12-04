@@ -155,6 +155,39 @@ void main() {
     );
   });
 
+  test('zero int.toUnsigned(>31) / int.toSigned(>31) truncado em 32 bits no dart2js em lib/', () {
+    final toUnsignedOrSignedWide = RegExp(r'\.to(?:Unsigned|Signed)\(\s*(\d+)\s*\)');
+    final allowedBigIntFiles = <String>{
+      'lib/core/security/perceptual_hash_guard.dart',
+      'lib/core/security/zero_trust_bilateral_security_engine.dart',
+    };
+    final offenders = <String>[];
+    for (final f in libFiles) {
+      final rel = _rel(f);
+      final normalized = rel.startsWith('./') ? rel.substring(2) : rel;
+      final lines = f.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (line.trimLeft().startsWith('//')) continue;
+        for (final m in toUnsignedOrSignedWide.allMatches(line)) {
+          final width = int.parse(m.group(1)!);
+          if (width <= 31) continue;
+          final prefix = line.substring(0, m.start);
+          final isExplicitBigInt = prefix.contains('BigInt.') ||
+              allowedBigIntFiles.any((p) => normalized == p || normalized.endsWith('/$p'));
+          if (!isExplicitBigInt) {
+            offenders.add('$rel:${i + 1} (${m.group(0)} em int trunca a 32 bits no dart2js; use PerceptualHashGuard.toHex64 ou BigInt)');
+          }
+        }
+      }
+    }
+    expect(
+      offenders,
+      isEmpty,
+      reason: 'int.toUnsigned(64)/toSigned(64) trunca silenciosamente para 32 bits na Web (dart2js): $offenders',
+    );
+  });
+
   test('nenhum print/debugPrint de PII, token ou coordenada', () {
     final logCall = RegExp(r'\b(debugPrint|print|log)\s*\(');
     final sensitive = RegExp(

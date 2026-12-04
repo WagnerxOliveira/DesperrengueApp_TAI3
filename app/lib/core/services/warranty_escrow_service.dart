@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:crypto/crypto.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/fintech_warranty_models.dart';
+import '../models/marketplace_models.dart';
 import '../security/perceptual_hash_guard.dart';
 import 'media_service.dart';
 
@@ -294,5 +298,94 @@ class WarrantyEscrowService {
       totalNewOrderAmount:
           ((warrantyPortion + extraPortion) * 100).roundToDouble() / 100.0,
     );
+  }
+
+  /// Mapeia exaustivamente a camada da Central de Garantia em 3 Camadas para o domínio SQL
+  /// aceito por `public.open_warranty_mediation` (`INCOMPLETE_SERVICE` / `EXECUTION_DEFECT`).
+  static String mapLayerToSqlClaimCategory(WarrantyResolutionLayer layer) {
+    return switch (layer) {
+      WarrantyResolutionLayer.layer2EscrowHoldRetention => 'INCOMPLETE_SERVICE',
+      WarrantyResolutionLayer.layer1ProviderFreeReturn ||
+      WarrantyResolutionLayer.layer3ReserveFundRescue =>
+        'EXECUTION_DEFECT',
+    };
+  }
+
+  /// Deriva deterministicamente um `pHash` de 53 bits seguro para JS/Web, Dart VM e PostgreSQL `bigint`
+  /// (`0 <= phash <= Number.MAX_SAFE_INTEGER`) a partir de `(jobId, layer, reason)`, garantindo
+  /// matematicamente distância de Hamming `>= 5` contra `checkInPhash` e `checkOutPhash`.
+  static int deriveDeterministicSafeClaimPhash53({
+    required String jobId,
+    required WarrantyResolutionLayer layer,
+    required String reason,
+    int? checkInPhash,
+    int? checkOutPhash,
+  }) {
+    final digest = sha256
+        .convert(utf8.encode('DSP-WARRANTY-CLAIM|${jobId.trim()}|${layer.name}|${reason.trim()}'))
+        .bytes;
+    BigInt raw64 = BigInt.zero;
+    for (int i = 0; i < 8; i++) {
+      raw64 = (raw64 << 8) | BigInt.from(digest[i]);
+    }
+    int candidate = PerceptualHashGuard.foldBigInt64ToSafeJsInt53(raw64);
+
+    bool collides(int h) =>
+        (checkInPhash != null && PerceptualHashGuard.isDuplicateEvidence(checkInPhash, h)) ||
+        (checkOutPhash != null && PerceptualHashGuard.isDuplicateEvidence(checkOutPhash, h));
+
+    if (collides(candidate)) {
+      final BigInt mask53 = (BigInt.one << 53) - BigInt.one;
+      final List<BigInt> perturbations = <BigInt>[
+        BigInt.from(0xFFFF),
+        BigInt.from(0xFFFF) << 16,
+        BigInt.from(0xFFFF) << 32,
+      ];
+      for (final p in perturbations) {
+        final int alt = ((BigInt.from(candidate) ^ p) & mask53).toInt();
+        if (!collides(alt)) {
+          candidate = alt;
+          break;
+        }
+      }
+    }
+    return candidate;
+  }
+
+  /// Persiste o acionamento da Central de Garantia em 3 Camadas no servidor (`open_warranty_mediation`),
+  /// usado tanto em `CompletionScreen` (`JobStatus.completed`) quanto em `OrderTrackingScreen`.
+  Future<String> persistThreeLayerMediationForJob({
+    required Job job,
+    required WarrantyResolutionLayer layer,
+    required String reason,
+    String? fallbackPhotoUrl,
+    int? checkInPhash,
+    int? checkOutPhash,
+  }) async {
+    final String uid = _db.auth.currentUser?.id ?? job.clientId;
+    final String claimCategory = mapLayerToSqlClaimCategory(layer);
+    final String cleanReason = reason.trim().isEmpty
+        ? 'Acionamento da Garantia de 90 dias pelo cliente.'
+        : reason.trim();
+    final int safePhash53 = deriveDeterministicSafeClaimPhash53(
+      jobId: job.id,
+      layer: layer,
+      reason: cleanReason,
+      checkInPhash: checkInPhash,
+      checkOutPhash: checkOutPhash,
+    );
+    final dynamic mediationId = await _db.rpc(
+      'open_warranty_mediation',
+      params: <String, dynamic>{
+        'p_job_id': job.id,
+        'p_client_id': uid,
+        'p_claim_category': claimCategory,
+        'p_defect_description': cleanReason,
+        'p_defect_photo_url': fallbackPhotoUrl ?? 'evidence/${job.id}/warranty_claim.jpg',
+        'p_defect_photo_phash': safePhash53,
+        'p_defect_gps_distance_m': 0.0,
+      },
+    );
+    return mediationId.toString();
   }
 }

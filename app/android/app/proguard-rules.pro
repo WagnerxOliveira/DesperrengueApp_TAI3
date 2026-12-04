@@ -67,3 +67,14 @@
 
 # Flutter Play Store Deferred Components (referenciado opcionalmente por PlayStoreDeferredComponentManager no R8)
 -dontwarn com.google.android.play.core.**
+
+# Plugins Nativos sem consumer-rules completas (android_file_picker 2.2.0 possui proguard-rules.pro vazio,
+# app_links, permission_handler, package_info_plus, Dart JNI/FFI e Google Sign-In Credential Manager)
+-keep class com.mr.flutter.plugin.filepicker.** { *; }
+-keep class com.llfbandit.app_links.** { *; }
+-keep class com.baseflow.permissionhandler.** { *; }
+-keep class dev.fluttercommunity.plus.** { *; }
+-keep class com.github.dart_lang.jni.** { *; }
+-keep class com.github.dart_lang.jni_flutter.** { *; }
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }

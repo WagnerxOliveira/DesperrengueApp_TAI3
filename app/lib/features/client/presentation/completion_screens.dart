@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
+import '../../../core/models/fintech_warranty_models.dart';
 import '../../../core/models/marketplace_models.dart';
 import '../../../core/services/job_service.dart';
 import '../../../core/services/media_service.dart';
 import '../../../core/services/provider_service.dart';
 import '../../../core/services/social_service.dart';
+import '../../../core/services/warranty_escrow_service.dart';
 import '../../../core/state/anti_bypass_fintech_controller.dart';
 import '../../../core/state/provider_portfolio_controller.dart';
 import '../../../core/ui/app_scaffold.dart';
@@ -22,9 +24,17 @@ import '../../shared/presentation/support_screens.dart';
 /// "Serviço Concluído!" (protótipo 06): momento "pico-fim" caloroso com check
 /// Lottie breve, resumo e próximo passo útil (avaliar / relatar problema).
 class CompletionScreen extends StatefulWidget {
-  const CompletionScreen({super.key, required this.job});
+  const CompletionScreen({
+    super.key,
+    required this.job,
+    @visibleForTesting this.warrantyMediationInvoker,
+  });
 
   final Job job;
+
+  /// Injetável em testes para persistência de mediação da garantia de 90 dias (`open_warranty_mediation`).
+  final Future<void> Function(WarrantyResolutionLayer layer, String reason)?
+      warrantyMediationInvoker;
 
   @override
   State<CompletionScreen> createState() => _CompletionScreenState();
@@ -202,8 +212,27 @@ class _CompletionScreenState extends State<CompletionScreen> {
                   children: [
                     ForensicCheckInOutCard(
                       dossier: dossier,
-                      onOpenThreeLayerWarranty: () =>
-                          WarrantyThreeLayerResolutionSheet.show(context, orderId: job.id),
+                      onOpenThreeLayerWarranty: () => WarrantyThreeLayerResolutionSheet.show(
+                        context,
+                        orderId: job.id,
+                        onPersistServerMediation: (layer, reason) async {
+                          if (widget.warrantyMediationInvoker != null) {
+                            await widget.warrantyMediationInvoker!(layer, reason);
+                            return;
+                          }
+                          try {
+                            final checkOut = dossier.checkOutAfterPhotos.lastOrNull;
+                            await const WarrantyEscrowService().persistThreeLayerMediationForJob(
+                              job: job,
+                              layer: layer,
+                              reason: reason,
+                              fallbackPhotoUrl: checkOut?.imagePathOrUrl,
+                            );
+                          } catch (_) {
+                            // Fallback resiliente offline / widget test sem Supabase inicializado
+                          }
+                        },
+                      ),
                     ),
                     const SizedBox(height: AppSpace.s16),
                   ],

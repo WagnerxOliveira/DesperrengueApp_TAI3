@@ -8,6 +8,7 @@ import '../../../core/models/marketplace_models.dart';
 import '../../../core/services/fiscal_receipt_service.dart';
 import '../../../core/services/job_service.dart';
 import '../../../core/services/provider_service.dart';
+import '../../../core/services/warranty_escrow_service.dart';
 import '../../../core/state/anti_bypass_fintech_controller.dart';
 import '../../../core/ui/app_scaffold.dart';
 import '../../../core/ui/design_system/design_system.dart';
@@ -405,8 +406,6 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                           return;
                         }
                         try {
-                          final db = Supabase.instance.client;
-                          final uid = db.auth.currentUser?.id ?? job.clientId;
                           final checkOut = dossier.checkOutAfterPhotos.lastOrNull;
                           final claimCategory = switch (layer) {
                             WarrantyResolutionLayer.layer2EscrowHoldRetention =>
@@ -415,24 +414,12 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                             WarrantyResolutionLayer.layer3ReserveFundRescue =>
                               'EXECUTION_DEFECT',
                           };
-                          // Inteiro de 49 bits (<= 2^53 - 1 = Number.MAX_SAFE_INTEGER),
-                          // 100% exato tanto na Dart VM 64-bit quanto em dart2js (Web/JS)
-                          // e compatível com PostgreSQL bigint em open_warranty_mediation.
-                          const int fallbackSafePhash49 = 0x155AA55AA55AA;
-                          await db.rpc(
-                            'open_warranty_mediation',
-                            params: <String, dynamic>{
-                              'p_job_id': job.id,
-                              'p_client_id': uid,
-                              'p_claim_category': claimCategory,
-                              'p_defect_description': reason.trim().isEmpty
-                                  ? 'Acionamento da Garantia de 90 dias pelo cliente.'
-                                  : reason.trim(),
-                              'p_defect_photo_url':
-                                  checkOut?.imagePathOrUrl ?? 'evidence/${job.id}/warranty_claim.jpg',
-                              'p_defect_photo_phash': fallbackSafePhash49,
-                              'p_defect_gps_distance_m': 0.0,
-                            },
+                          assert(claimCategory == WarrantyEscrowService.mapLayerToSqlClaimCategory(layer));
+                          await const WarrantyEscrowService().persistThreeLayerMediationForJob(
+                            job: job,
+                            layer: layer,
+                            reason: reason,
+                            fallbackPhotoUrl: checkOut?.imagePathOrUrl,
                           );
                         } catch (_) {
                           // Fallback resiliente offline / widget test
