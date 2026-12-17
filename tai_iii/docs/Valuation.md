@@ -1,8 +1,8 @@
-# Valuation da Startup (FCD, Enterprise Value, Equity Value e Sensibilidade VC) — Desperrengue (`v2.41.0`)
+# Valuation da Startup (FCD, Enterprise Value, Equity Value, Sensibilidade VC e Rota Auditada a `R$ 50 Milhões`) — Desperrengue (`v2.42.0`)
 
 > **Disciplina:** Trabalho Acadêmico Integrado III (TAI III) — Ciência da Computação (PUC Minas — Campus Poços de Caldas)  
-> **Entregável:** Modelagem Teórica e Quantitativa de Valuation para Startups (Fluxo de Caixa Descontado, Perpetuidade de Gordon, Ponte de Equity e Venture Capital)  
-> **Navegação Rápida:** [Voltar ao Hub `tai_iii/README.md`](../README.md) · [Plano de Negócios](./Plano%20de%20Neg%C3%B3cios.md) · [Fluxo de Caixa](./Fluxo%20de%20Caixa.md)
+> **Entregável:** Modelagem Teórica e Quantitativa de Valuation para Startups (Fluxo de Caixa Descontado, Perpetuidade de Gordon, Ponte de Equity, Venture Capital e Auditoria Real `v2.42.0`)  
+> **Navegação Rápida:** [Voltar ao Hub `tai_iii/README.md`](../README.md) · [Plano Estratégico Rumo a 50 Milhões](./Plano%20Estrat%C3%A9gico%20Rumo%20a%2050%20Milh%C3%B5es.md) · [Plano de Negócios](./Plano%20de%20Neg%C3%B3cios.md) · [Fluxo de Caixa](./Fluxo%20de%20Caixa.md)
 
 ---
 
@@ -119,3 +119,13 @@ Na fórmula $TV = \frac{FCF_n \times (1 + g)}{r - g}$, o denominador é a difere
 No Brasil e no ecossistema global de Venture Capital, rodadas iniciais costumam usar **Mútuo Conversível** ou **SAFE** para adiar a alteração imediata do contrato social e evitar risco trabalhista/societário ao investidor. Contabilmente, porém, enquanto não ocorre o evento de conversão em quotas (*evento de liquidez ou rodada qualificada*), o valor captado fica registrado no balanço no **Passivo como "Dívida"**, ao mesmo tempo em que o dinheiro ainda não gasto aumenta o **Caixa**:
 - Conforme a startup vai gastando o caixa captado para crescer (contratar e fazer marketing), o **Caixa cai**, mas a rubrica contábil de **Dívida do Mútuo permanece inteira no passivo** até a conversão.
 - Se um analista desavisado aplicar mecanicamente $\text{Equity Value} = EV + \text{Caixa} - \text{Dívida}$ sem tratar o mútuo conversível conforme sua natureza econômica de *quasi-equity* (capital próprio em conversão), o *Equity Value* parecerá artificialmente menor — distorção que desaparece assim que o mútuo é convertido em participação societária no *Cap Table*.
+
+---
+
+## 8. Auditoria de Valuation Real Hoje (`v2.42.0`) e Ponte Matemática até `R$ 50 Milhões`
+
+Com a evolução de engenharia da versão **`v2.42.0`** — que adicionou ao produto os motores nativos de **SaaS B2B Recorrente ABNT NBR 5674** (Condomínios, Imobiliárias e Seguradoras), **Verificador Criptográfico SHA-256 Zero-PII**, **Antecipação Fiduciária PIX `D+0` (`2,20%`)**, **Rebate B2B sobre NF-e de 44 dígitos (`0%` cobrado do trabalhador)** e o **Motor de Auditoria de Valuation Autêntico** no `Desperrengue CEO` — consolidamos a distinção rigorosa entre o valor real hoje (pré-receita) e o valuation comercial de Série A:
+
+1. **Valuation Econômico-Financeiro Conservador do Plano-Base B2C (FCD a $r = 45\%$, $g = 3,0\%$):** **`R$ 1.190.369,38`** (`~R$ 1,19 milhão` *Pre-Money Equity Value*).
+2. **Valuation Real Hoje pelo Piso Auditado de Reposição Tecnológica / IP (`v2.42.0` em `SANDBOX_PRE_CNPJ`):** **`R$ 1.850.000,00`** (`R$ 1,85 milhão` — custo auditado de engenharia sênior para reconstruir as `46` migrações PostgreSQL 17, `15` Edge Functions Deno, microsserviço Python Argon + Carbon e aplicativos Flutter/CEO, sem inflar `R$ 0,01` de receita fictícia enquanto a SLU não estiver ativa em produção). Na mesa de negociação Anjo/Pre-Seed via método *Scorecard Venture*, o ativo pronto posiciona-se na faixa de **`R$ 2,80 milhões` a `R$ 4,20 milhões`**.
+3. **Ponte Auditada até `R$ 50.306.500,00` (`R$ 50+ milhões` em `PRODUCTION_SLU`):** Conforme demonstrado em [Plano Estratégico Rumo a 50 Milhões.md](./Plano%20Estrat%C3%A9gico%20Rumo%20a%2050%20Milh%C3%B5es.md), a combinação de **`R$ 4,86 Mi/ano` de ARR SaaS B2B (`× 6,8`)** + **`R$ 3,855 Mi/ano` de Receita Líquida B2C (`× 3,2`)** + **`R$ 895 mil/ano` de Fintech `D+0` e Rebate NF-e (`× 5,5`)** totaliza **`R$ 50,31 milhões`** por Soma das Partes e **`R$ 53,63 milhões`** na prova cruzada por FCD de 5 anos ($r = 25\%$, $g = 3,5\%$).

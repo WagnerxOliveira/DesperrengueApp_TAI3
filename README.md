@@ -1,12 +1,12 @@
 # Desperrengue — Marketplace e Custódia Digital de Serviços Residenciais
 
 [![CI](https://github.com/WagnerxOliveira/DesperrengueApp_TAI3/actions/workflows/ci.yml/badge.svg)](https://github.com/WagnerxOliveira/DesperrengueApp_TAI3/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/Version-v2.41.0-0F766E)](docs/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v2.42.0-0F766E)](docs/CHANGELOG.md)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter)](https://flutter.dev)
 [![Supabase](https://img.shields.io/badge/PostgreSQL-17%20%2B%20RLS-3ECF8E?logo=supabase)](https://supabase.com)
-[![Testes Dart](https://img.shields.io/badge/Flutter%20Tests-2852%20passing-10B981)](app/test/)
+[![Testes Dart](https://img.shields.io/badge/Flutter%20Tests-2861%20passing-10B981)](app/test/)
 [![Testes Python KYC](https://img.shields.io/badge/Python%20KYC%20Tests-68%20passing-F59E0B)](kyc_engine/tests/)
-[![Invariantes SQL](https://img.shields.io/badge/SQL%20Migrations%20%26%20Suites-45%20migrations%20%7C%2018%20suites-3B82F6)](supabase/tests/)
+[![Invariantes SQL](https://img.shields.io/badge/SQL%20Migrations%20%26%20Suites-46%20migrations%20%7C%2019%20suites-3B82F6)](supabase/tests/)
 
 Plataforma multiplataforma (**Android, iOS e Web PWA**) de intermediação e custódia financeira para serviços residenciais sob demanda e de emergência. Construída sobre arquitetura multi-modo unificada (*Client ↔ Provider Dual-Role*), combina **orçamentos gratuitos com isenção de taxa sobre materiais (*Smart Split*)**, **custódia transacional com Garantia de 90 Dias em 3 Camadas**, **verificação biométrica e documental *Zero-Trust*** e **Passaporte Oficial de Manutenção do Imóvel (ABNT NBR 5674 / Lei nº 8.245/91)**.
 

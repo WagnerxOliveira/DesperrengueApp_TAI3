@@ -13,6 +13,7 @@ import '../data/founder_cockpit_repository.dart';
 import '../domain/founder_deep_link_policy.dart';
 import 'founder_animations_and_shaders.dart';
 import 'founder_auth_and_vault_gate.dart';
+import 'founder_authentic_valuation_card.dart';
 import 'founder_ceo_profile_sheet.dart';
 import 'founder_charts_painters.dart';
 import 'founder_deep_link_coordinator.dart';
@@ -3224,6 +3225,12 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
       FounderBivalentTreasuryCard(
         repository: _repo,
         treasuryState: _snapshot.bivalentTreasury,
+        privacyBlurActive: _privacyBlurActive,
+      ),
+      const SizedBox(height: 14),
+      FounderAuthenticValuationCard(
+        treasuryState: _snapshot.bivalentTreasury,
+        dreWindowNetRevenueCents: dre.platformGrossRevenueCents,
         privacyBlurActive: _privacyBlurActive,
       ),
       const SizedBox(height: 14),

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../../core/models/achievements.dart';
 import '../../../core/models/client_achievements.dart';
 import '../../../core/models/user_profile.dart';
+import '../../../core/services/authentic_valuation_and_b2b_service.dart';
 import '../../../core/services/job_service.dart';
 import '../../../core/services/provider_service.dart';
 import '../../../core/ui/app_scaffold.dart';
@@ -858,12 +859,25 @@ Future<ClientAchievementInput> loadClientAchievementInput(UserProfile profile) a
 
   final reviewed = await safe(jobs.myGivenReviewJobIds());
   final contested = await safe(jobs.myContestedJobIds());
-  return ClientAchievementInput(
+  final input = ClientAchievementInput(
     jobs: list,
     profileSteps: profileCompletionSteps(profile),
     reviewedJobIds: reviewed,
     contestedJobIds: contested,
   );
+  final unlockedCodes = <String>[
+    for (final p in computeClientAchievements(input))
+      if (p.highest != null) '${p.def.code.name}:${p.highest!.tier.name}',
+  ];
+  if (unlockedCodes.isNotEmpty) {
+    unawaited(
+      AuthenticValuationAndB2bService().syncUserAchievements(
+        roleScope: 'CLIENT',
+        codes: unlockedCodes,
+      ),
+    );
+  }
+  return input;
 }
 
 IconData clientAchievementIcon(ClientAchievementCode c) => switch (c) {

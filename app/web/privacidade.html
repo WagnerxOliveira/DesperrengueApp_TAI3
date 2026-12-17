@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Política de Privacidade e Proteção de Dados (LGPD) — Desperrengue</title>
+  <style>
+    :root { --bg: #F6FAF9; --card: #FFFFFF; --ink: #0F172A; --muted: #475569; --accent: #0F766E; --border: #D6E4E1; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; }
+    main { max-width: 780px; margin: 32px auto; padding: 32px 24px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; }
+    h1 { color: var(--accent); margin-top: 0; font-size: 1.75rem; }
+    h2 { color: var(--ink); font-size: 1.18rem; margin-top: 1.8rem; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    p, li { color: var(--muted); font-size: 0.97rem; }
+    .badge { display: inline-block; background: #E2F5F2; color: var(--accent); font-weight: 600; font-size: 0.82rem; padding: 4px 10px; border-radius: 999px; margin-bottom: 12px; }
+    a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="badge">Conformidade LGPD — Lei Federal nº 13.709/2018</span>
+    <h1>Política de Privacidade e Proteção de Dados — Desperrengue</h1>
+    <p><strong>Última atualização:</strong> Dezembro de 2026 · <strong>Versão:</strong> v2.42.0</p>
+
+    <h2>1. Finalidade e Minimização de Dados (Art. 6º da LGPD)</h2>
+    <p>A plataforma <strong>Desperrengue</strong> coleta estritamente os dados necessários para garantir a segurança física domiciliar, a validação de identidade civil bilateral (Cliente e Profissional), a custódia financeira via PIX (<em>Smart Escrow</em>) e a emissão do Passaporte Oficial de Manutenção do Imóvel (ABNT NBR 5674).</p>
+
+    <h2>2. Biometria, Documentos e Prevenção à Fraude (Art. 11, II, "g" da LGPD)</h2>
+    <ul>
+      <li><strong>Prova de Vida e Leitura Óptica (OCR):</strong> realizadas prioritariamente no próprio dispositivo para verificar identidade civil e impedir falsidade ideológica ou contas duplicadas.</li>
+      <li><strong>Pseudonimização de CPF:</strong> o CPF validado por Módulo 11 é protegido por hash criptográfico irreversível (<code>HMAC-SHA256</code> com segredo de servidor), exibindo na interface apenas máscara parcial (<code>***.XXX.XXX-**</code>).</li>
+      <li><strong>Armazenamento Privado Criptografado:</strong> comprovantes de verificação e evidências forenses ficam isolados em repositórios privados sem acesso público.</li>
+    </ul>
+
+    <h2>3. Privacidade Geográfica e Remoção de Metadados EXIF</h2>
+    <p>Durante a fase de orçamento ou antes do dia agendado do serviço, o endereço exato do morador permanece oculto por trava temporal e espacial (exibindo apenas raio aproximado). Todas as fotografias enviadas na plataforma têm seus metadados GPS/EXIF removidos automaticamente antes de qualquer exibição.</p>
+
+    <h2>4. Direitos do Titular, Explicabilidade e Exclusão de Conta (Arts. 18 e 20 da LGPD)</h2>
+    <ul>
+      <li><strong>Portabilidade e Dossiê Pessoal:</strong> o usuário pode exportar a qualquer momento seu histórico e certificados em PDF diretamente no aplicativo.</li>
+      <li><strong>Direito à Explicação:</strong> decisões automatizadas de triagem exibem orientações claras em português e mantêm trilha auditável de fatores explicativos.</li>
+      <li><strong>Exclusão Escopada:</strong> o titular pode solicitar a exclusão de sua conta diretamente no menu do aplicativo, preservando-se apenas os registros fiscais e contábeis exigidos por obrigação legal.</li>
+    </ul>
+
+    <h2>5. Canal Oficial do Encarregado de Dados (DPO)</h2>
+    <p>Para dúvidas, solicitações de direitos LGPD ou comunicações regulatórias, entre em contato pelo canal oficial do Encarregado de Proteção de Dados (DPO): <strong>dpo@desperrengue.com.br</strong>. Consulte também os <a href="./termos.html">Termos de Uso e Cláusula-Mandato</a>.</p>
+  </main>
+</body>
+</html>

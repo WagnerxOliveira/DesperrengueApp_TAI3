@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/models/b2b_and_valuation_models.dart';
 import '../../../core/models/marketplace_models.dart';
 import '../../../core/models/user_profile.dart';
+import '../../../core/services/authentic_valuation_and_b2b_service.dart';
 import '../../../core/services/job_service.dart';
 import '../../../core/services/profile_service.dart';
 import '../../../core/services/provider_service.dart';
@@ -90,6 +92,23 @@ class _WalletTabState extends State<WalletTab> {
       ),
     );
     if (done == true) _refresh();
+  }
+
+  Future<void> _openInstantAdvance(
+    double heldAmount, {
+    required bool hasOpenDispute,
+  }) async {
+    final refreshed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _InstantEscrowAdvanceSheet(
+        heldAmount: heldAmount,
+        hasOpenDispute: hasOpenDispute,
+        offlineTestMode: widget.loader != null,
+      ),
+    );
+    if (refreshed == true) _refresh();
   }
 
   Future<void> _refresh() async {
@@ -288,6 +307,55 @@ class _WalletTabState extends State<WalletTab> {
                     ),
                   ],
                 ),
+                if (w.held >= 10.0) ...[
+                  const SizedBox(height: AppSpace.s16),
+                  Builder(
+                    builder: (context) {
+                      final grossCents = (w.held * 100).round();
+                      final quote = AuthenticValuationAndB2bService.quoteInstantAdvance(
+                        grossMaturingCents: grossCents,
+                        hasOpenDispute: hasOpenDispute,
+                      );
+                      return AppCard(
+                        key: const ValueKey<String>('wallet-instant-advance-d0-card'),
+                        variant: AppCardVariant.tonal,
+                        borderColor: hasOpenDispute ? tk.warning : tk.providerAccent.withValues(alpha: 0.35),
+                        onTap: () => _openInstantAdvance(
+                          w.held,
+                          hasOpenDispute: hasOpenDispute,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.bolt_rounded,
+                              color: hasOpenDispute ? tk.warningInk : tk.accentInk,
+                            ),
+                            const SizedBox(width: AppSpace.s12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Antecipar para PIX D+0 (taxa 2,2%)',
+                                    style: AppType.tabular(AppType.bodyStrong).copyWith(color: tk.text),
+                                  ),
+                                  const SizedBox(height: AppSpace.s2),
+                                  Text(
+                                    hasOpenDispute
+                                        ? 'Temporariamente bloqueado durante mediação de garantia'
+                                        : 'Receba ${_hidden ? '•••' : brl(quote.netCreditedCents / 100.0)} agora sem aguardar maturação',
+                                    style: AppType.tabular(AppType.bodySm).copyWith(color: tk.textMuted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(Icons.chevron_right_rounded, color: tk.textMuted),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
                 const SizedBox(height: AppSpace.section),
                 AppSection(
                   title: 'Próximos lançamentos',
@@ -549,6 +617,160 @@ class _WeekBars extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _InstantEscrowAdvanceSheet extends StatefulWidget {
+  const _InstantEscrowAdvanceSheet({
+    required this.heldAmount,
+    required this.hasOpenDispute,
+    required this.offlineTestMode,
+  });
+
+  final double heldAmount;
+  final bool hasOpenDispute;
+  final bool offlineTestMode;
+
+  @override
+  State<_InstantEscrowAdvanceSheet> createState() =>
+      _InstantEscrowAdvanceSheetState();
+}
+
+class _InstantEscrowAdvanceSheetState
+    extends State<_InstantEscrowAdvanceSheet> {
+  final _service = AuthenticValuationAndB2bService();
+  List<MaturingEscrowItem> _entries = const <MaturingEscrowItem>[];
+  bool _loadingEntries = true;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMaturing();
+  }
+
+  Future<void> _loadMaturing() async {
+    if (widget.offlineTestMode) {
+      if (mounted) setState(() => _loadingEntries = false);
+      return;
+    }
+    final list = await _service.fetchMyMaturingEscrowEntries();
+    if (mounted) {
+      setState(() {
+        _entries = list;
+        _loadingEntries = false;
+      });
+    }
+  }
+
+  Future<void> _confirmAdvance(MaturingEscrowItem item) async {
+    setState(() => _submitting = true);
+    try {
+      await _service.requestInstantEscrowAdvance(
+        maturationEntryId: item.maturationEntryId,
+        idempotencyKey: 'adv-d0-${item.maturationEntryId}',
+      );
+      if (!mounted) return;
+      AppSnackbar.show(
+        context,
+        'Antecipação PIX D+0 concluída! Valor liberado no saldo disponível.',
+        kind: AppSnackKind.success,
+      );
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        AppSnackbar.show(context, friendlyError(e), kind: AppSnackKind.error);
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tk = context.tk;
+    final grossCents = (widget.heldAmount * 100).round();
+    final quote = AuthenticValuationAndB2bService.quoteInstantAdvance(
+      grossMaturingCents: grossCents,
+      hasOpenDispute: widget.hasOpenDispute,
+    );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.s16,
+        AppSpace.s16,
+        AppSpace.s16,
+        MediaQuery.of(context).viewInsets.bottom + AppSpace.s24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Antecipação Fiduciária PIX D+0',
+            style: AppType.title.copyWith(color: tk.text),
+          ),
+          const SizedBox(height: AppSpace.s4),
+          Text(
+            'Converta recebíveis já aprovados pelo cliente via PIN (em janela D+5/D+2) em saldo PIX imediato com taxa transparente de 2,20%.',
+            style: AppType.bodySm.copyWith(color: tk.textMuted),
+          ),
+          const SizedBox(height: AppSpace.s16),
+          if (widget.hasOpenDispute)
+            const InfoBanner(
+              'Circuit Breaker Preventivo ativo: não é possível antecipar recebíveis enquanto houver chamado em mediação técnica.',
+              tone: BannerTone.warning,
+            )
+          else ...[
+            AppCard(
+              variant: AppCardVariant.tonal,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Valor bruto em custódia/maturação: ${brl(quote.grossMaturingCents / 100.0)}',
+                    style: AppType.bodySm.copyWith(color: tk.textMuted),
+                  ),
+                  const SizedBox(height: AppSpace.s4),
+                  Text(
+                    'Taxa fiduciária D+0 (2,20%): - ${brl(quote.advanceFeeCents / 100.0)}',
+                    style: AppType.bodySm.copyWith(color: tk.textMuted),
+                  ),
+                  const Divider(height: AppSpace.s16),
+                  Text(
+                    'Crédito líquido imediato: ${brl(quote.netCreditedCents / 100.0)}',
+                    style: AppType.bodyStrong.copyWith(color: tk.successInk),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.s12),
+            if (_loadingEntries)
+              Text(
+                'Verificando lançamentos elegíveis em maturação...',
+                style: AppType.caption.copyWith(color: tk.textMuted),
+              )
+            else if (_entries.isEmpty)
+              Text(
+                'A antecipação D+0 fica habilitada assim que o cliente aprova o serviço com o PIN de 4 dígitos (RTS mínimo exigido: 70 pontos).',
+                style: AppType.caption.copyWith(color: tk.textMuted),
+              )
+            else
+              for (final item in _entries.take(3))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                  child: AppButton(
+                    label: _submitting
+                        ? 'Liberando PIX D+0...'
+                        : 'Antecipar "${item.jobTitle}" (${brl(item.netProviderCents / 100.0)})',
+                    icon: Icons.bolt_rounded,
+                    onPressed: _submitting ? null : () => _confirmAdvance(item),
+                  ),
+                ),
+          ],
+        ],
+      ),
     );
   }
 }

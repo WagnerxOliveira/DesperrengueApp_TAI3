@@ -20,8 +20,22 @@ flowchart LR
     V6 --> V7["v2.13.0 — v2.13.1<br/>Cofre Monocrático, Ponte Realtime<br/>100% Real & Auto-Update Direto CEO"]:::v
     V7 --> V8["v2.14.0 — v2.18.0<br/>Cofre AES-256, Calendário Executivo<br/>& UX 120 FPS Dual-APK"]:::v
     V8 --> V9["v2.19.0 — v2.39.0<br/>Tesouraria Bivalente, Copiloto IA,<br/>OCR Multi-Pass & Santuário Turquesa"]:::v
-    V9 --> V10["v2.41.0 (Atual)<br/>Blindagem P0/P1 Ledger/WORM/Clawback,<br/>AppSec Zero-PII, Asaas/SEFAZ & CI PG17"]:::cur
+    V9 --> V10["v2.41.0<br/>Blindagem P0/P1 Ledger/WORM/Clawback,<br/>AppSec Zero-PII, Asaas/SEFAZ & CI PG17"]:::v
+    V10 --> V11["v2.42.0 (Atual)<br/>SaaS B2B ABNT, Verificador Zero-PII,<br/>Fintech D+0, Rebate NF-e & Valuation Real"]:::cur
 ```
+
+---
+
+## [v2.42.0+239921700] — 2026-12-17 — Motores de Expansão de Múltiplo (`SaaS B2B ABNT NBR 5674`, Verificador Criptográfico Zero-PII, Antecipação Fiduciária `D+0`, Rebate B2B NF-e), Portal Jurídico Web e Auditoria de Valuation com Autenticidade Verdadeira
+
+### Adicionado, Auditado & Validado Empiricamente (`46` Migrações SQL · `15` Edge Functions · `19` Suítes SQL · `100` Suítes Dart)
+* **Onda 1 — Motor SaaS B2B Recorrente (`Condomínios`, `Imobiliárias` e `Seguradoras`) & Verificador Criptográfico Zero-PII ABNT NBR 5674 ([`20261217100000_b2b_saas_fintech_advance_rebate_and_valuation_engine.sql`](../supabase/migrations/20261217100000_b2b_saas_fintech_advance_rebate_and_valuation_engine.sql), [`b2b-passport-verifier/index.ts`](../supabase/functions/b2b-passport-verifier/index.ts) & [`b2b_abnt_portal_sheets.dart`](../app/lib/features/shared/presentation/b2b_abnt_portal_sheets.dart)):**
+  * Tabelas com RLS estrito `b2b_organizations`, `b2b_subscriptions`, `b2b_property_portfolios` e `property_preventive_schedules`, validação matemática `is_valid_cnpj_mod11`, RPCs `enroll_b2b_organization_and_plan` (MRR/ARR em centavos `BIGINT` com `-8%` trimestral e `-18%` anual), `upsert_property_preventive_schedule` e `verify_abnt_passport_certificate` + 15ª Edge Function `b2b-passport-verifier` com piso temporal anti-enumeração (`>= 120ms`).
+* **Onda 2 — Embedded Fintech: Antecipação Fiduciária `D+N -> D+0` (`2,20%`) & Rebate B2B sobre NF-e 44 Dígitos (`0%` Cobrado do Trabalhador) ([`wallet_tab.dart`](../app/lib/features/provider/presentation/wallet_tab.dart) & [`authentic_valuation_and_b2b_service.dart`](../app/lib/core/services/authentic_valuation_and_b2b_service.dart)):**
+  * Livros-razão WORM imutáveis `escrow_instant_advances` e `b2b_supplier_rebate_ledger` protegidos por `_enforce_fintech_ledger_worm()`, RPC `request_escrow_instant_advance` com conservação exata de centavos em `escrow_maturation_entries` e travas de risco (`RTS >= 70`, zero disputas abertas e zero dívida Clawback), além de liquidação de rebate comercial B2B (`settle_b2b_supplier_rebate_for_fiscal_doc`) mantendo estritamente `worker_fee_charged_cents = 0`.
+* **Onda 3 — Portal Jurídico Estático para Lojas (`Google Play` / `App Store`), Push SOS (`DIV-16`) e Sync Multi-Dispositivo de Conquistas (`DIV-15`) ([`privacidade.html`](../app/web/privacidade.html), [`termos.html`](../app/web/termos.html) & [`achievement_widgets.dart`](../app/lib/features/shared/presentation/achievement_widgets.dart)).**
+* **Onda 4 & 5 — Motor de Auditoria de Valuation com Autenticidade Verdadeira (`Zero Autoengano`), Cartão Executivo CEO e Suítes CI PostgreSQL 17 ([`founder_authentic_valuation_card.dart`](../app/lib/features/founder/presentation/founder_authentic_valuation_card.dart), [`b2b_fintech_and_authentic_valuation_test.dart`](../app/test/b2b_fintech_and_authentic_valuation_test.dart), [`b2b_fintech_and_valuation_smoke.sql`](../supabase/tests/b2b_fintech_and_valuation_smoke.sql) & [`Plano Estratégico Rumo a 50 Milhões.md`](../tai_iii/docs/Plano%20Estrat%C3%A9gico%20Rumo%20a%2050%20Milh%C3%B5es.md)):**
+  * Bloqueio estrito de inflação artificial em `SANDBOX_PRE_CNPJ` (exibindo exclusivamente o piso auditado de reposição IP `R$ 1.850.000,00`), cálculo auditado em `PRODUCTION_SLU` por Soma das Partes (`6,8x` ARR SaaS B2B + `5,5x` Fintech/Rebate + `3,2x` Marketplace B2C) + prova cruzada DCF 5 anos e rastreador de metas até `R$ 50.000.000,00`.
 
 ---
 

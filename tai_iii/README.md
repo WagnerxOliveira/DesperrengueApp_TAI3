@@ -1,4 +1,4 @@
-# Trabalho Acadêmico Integrado III (TAI III) — Desperrengue (`v2.41.0`)
+# Trabalho Acadêmico Integrado III (TAI III) — Desperrengue (`v2.42.0`)
 
 [![CI](https://github.com/WagnerxOliveira/DesperrengueApp_TAI3/actions/workflows/ci.yml/badge.svg)](https://github.com/WagnerxOliveira/DesperrengueApp_TAI3/actions/workflows/ci.yml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter)](https://flutter.dev)
@@ -51,20 +51,21 @@ Todos os documentos oficiais encontram-se na pasta [`./docs/`](./docs/) e seguem
 7. [Contribuições Individuais e Gestão do Projeto](./docs/Contribui%C3%A7%C3%B5es%20Individuais%20e%20Gest%C3%A3o%20do%20Projeto.md) *(Papéis da equipe, funcionalidades reais implementadas no Frontend/Backend, Kanban, Gitflow e testes)*
 
 ### Dossiês Estratégicos e Técnicos Especiais
-- [Valuation da Startup](./docs/Valuation.md) *(Estágio de maturidade VC, Fluxo de Caixa Descontado de 5 anos, Taxa de Desconto $r = 45\%$, Perpetuidade de Gordon $g = 3,0\%$, Enterprise Value, Ponte para Equity Value Pre-Money, SAFE/Mútuo Conversível, Matriz de Sensibilidade e resolução dos 3 Desafios Teóricos)*
+- [Valuation da Startup](./docs/Valuation.md) *(Estágio de maturidade VC, Fluxo de Caixa Descontado de 5 anos, Taxa de Desconto $r = 45\%$, Perpetuidade de Gordon $g = 3,0\%$, Enterprise Value, Ponte para Equity Value Pre-Money, Piso IP `R$ 1,85 Mi` na `v2.42.0` e resolução dos 3 Desafios Teóricos)*
+- [Plano Estratégico Rumo a 50 Milhões](./docs/Plano%20Estrat%C3%A9gico%20Rumo%20a%2050%20Milh%C3%B5es.md) *(Auditoria de Valuation com Autenticidade Verdadeira `Zero Autoengano`, Motores SaaS B2B ABNT NBR 5674, Antecipação Fiduciária `D+0` `2,2%`, Rebate B2B NF-e `0%` p/ trabalhador e Equação Auditada de `R$ 50,31 Milhões`)*
 - [Segurança Cibernética no Produto](./docs/Seguran%C3%A7a%20Cibern%C3%A9tica%20no%20Produto.md) *(Defesa em Profundidade, RLS PostgreSQL 17, KYC Zero-Trust Argon + Carbon, CNH VIO ICP-Brasil, SERPRO mTLS 1.3, 14 Travas Antifraude, Geo-Privacy Lock, Dual-APK, Criptografia `AES-256-GCM`, LGPD e baterias *Red Team*)*
 
 ---
 
-## 3. Resumo da Stack Tecnológica e Indicadores Reais do Repositório (`v2.41.0`)
+## 3. Resumo da Stack Tecnológica e Indicadores Reais do Repositório (`v2.42.0`)
 
 | Camada / Indicador | Implementação Verificável no Repositório |
 | :--- | :--- |
 | **Aplicação Multiplataforma** | **Flutter `3.47` (Dart `3.x`)** em [`../app/`](../app/README.md) — Android, iOS e Web PWA (`120 FPS` + `Isolate.run`), além de binário executivo isolado (`main_founder.dart`). |
-| **Banco de Dados & Regras** | **PostgreSQL `17` (Supabase)** em [`../supabase/`](../supabase/README.md) — `45` migrações SQL, *Row Level Security* (RLS) estrito, RPCs `SECURITY DEFINER` e livros-razão `BIGINT`. |
-| **Backend Serverless** | **14 Edge Functions em Deno / TypeScript** em [`../supabase/functions/`](../supabase/functions/) (PIX Asaas, Auditoria NF-e SEFAZ, Webhooks HMAC, Triagem por Voz e Resend SMTP). |
+| **Banco de Dados & Regras** | **PostgreSQL `17` (Supabase)** em [`../supabase/`](../supabase/README.md) — `46` migrações SQL, *Row Level Security* (RLS) estrito, RPCs `SECURITY DEFINER` e livros-razão `BIGINT` WORM. |
+| **Backend Serverless** | **15 Edge Functions em Deno / TypeScript** em [`../supabase/functions/`](../supabase/functions/) (PIX Asaas, Auditoria NF-e SEFAZ, Verificador B2B SHA-256 Zero-PII, Webhooks HMAC, Triagem por Voz e Resend SMTP). |
 | **Microsserviço Criptográfico KYC** | **Python `3.12` + FastAPI** em [`../kyc_engine/`](../kyc_engine/README.md) (QR Code VIO ICP-Brasil, Anti-Swap `180s`, 5 Hard Vetos determinísticos e SERPRO Datavalid mTLS 1.3). |
-| **Qualidade Automatizada** | **`2.852` testes Flutter** (`99` suítes), **`68` testes Python Pytest**, **`18` suítes SQL** em PostgreSQL 17 e **`23` ADRs** em [`../docs/adr/`](../docs/adr/README.md). |
+| **Qualidade Automatizada** | **`2.860+` testes Flutter** (`100` suítes), **`68` testes Python Pytest**, **`19` suítes SQL** em PostgreSQL 17 e **`23` ADRs** em [`../docs/adr/`](../docs/adr/README.md). |
 
 ---
 

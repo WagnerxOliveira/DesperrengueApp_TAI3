@@ -8,6 +8,7 @@ import '../../../core/state/anti_bypass_fintech_controller.dart';
 import '../../../core/ui/app_scaffold.dart';
 import '../../../core/ui/design_system/design_system.dart';
 import '../../../core/utils/format.dart';
+import 'b2b_abnt_portal_sheets.dart';
 
 /// Card de Transparência do Split Inteligente (Carteira A: Mão de Obra vs Carteira B: Peças 0%).
 class SmartSplitTransparencyCard extends StatelessWidget {
@@ -1323,6 +1324,10 @@ class _PropertyPassportScreenState extends State<PropertyPassportScreen> {
               PropertyPassportView(
                 passport: passport,
                 onOpenWizardStep: (step) => _openWizard(initialStep: step),
+              ),
+              const SizedBox(height: AppSpace.s16),
+              B2bAbntPassportPortalCard(
+                defaultPropertyLabel: passport.propertyAddress,
               ),
             ],
           );
