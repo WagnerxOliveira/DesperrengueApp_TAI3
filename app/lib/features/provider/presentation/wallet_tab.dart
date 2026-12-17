@@ -98,10 +98,8 @@ class _WalletTabState extends State<WalletTab> {
     double heldAmount, {
     required bool hasOpenDispute,
   }) async {
-    final refreshed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
+    final refreshed = await AppSheet.show<bool>(
+      context,
       builder: (_) => _InstantEscrowAdvanceSheet(
         heldAmount: heldAmount,
         hasOpenDispute: hasOpenDispute,

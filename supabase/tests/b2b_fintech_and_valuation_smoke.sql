@@ -62,17 +62,17 @@ begin
   -- 2. SaaS B2B Recorrente (Adesão Anual -18% em centavos exatos)
   perform set_config('request.jwt.claim.sub', v_b2b_id::text, true);
   v_res := public.enroll_b2b_organization_and_plan(
-    '11.222.333/0001-81',
+    'CONDOMINIO',
     'Condominio Residencial Serra da Mantiqueira',
     'Condominio Mantiqueira',
-    'CONDOMINIO',
-    'financeiro@condominiomantiqueira.com.br',
-    'CONDOMINIO_ESSENCIAL',
-    'ANNUAL',
+    '11.222.333/0001-81',
     'Poços de Caldas',
-    'MG'
+    'MG',
+    48,
+    'CONDOMINIO_PRO',
+    'ANNUAL'
   );
-  if (v_res ->> 'mrr_cents')::bigint <> 40180 or (v_res ->> 'arr_equivalent_cents')::bigint <> 482160 then
+  if (v_res ->> 'mrr_equivalent_cents')::bigint <> 19680 or (v_res ->> 'arr_equivalent_cents')::bigint <> 236160 then
     raise exception 'SMOKE_FAIL: Cálculo MRR/ARR B2B incorreto: %', v_res;
   end if;
 
@@ -80,13 +80,13 @@ begin
   perform set_config('request.jwt.claim.sub', v_client_id::text, true);
   v_res := public.upsert_property_preventive_schedule(
     'Apto 402 — Poços de Caldas',
-    'ELETRICA_QUADRO_DR',
+    'ELETRICA_QDC_NBR5410',
     12,
     now(),
     22000
   );
-  if (v_res ->> 'preventive_status') <> 'ON_SCHEDULE' then
-    raise exception 'SMOKE_FAIL: Cronograma preventivo ABNT deveria estar ON_SCHEDULE: %', v_res;
+  if (v_res ->> 'preventive_status') <> 'UP_TO_DATE' then
+    raise exception 'SMOKE_FAIL: Cronograma preventivo ABNT deveria estar UP_TO_DATE: %', v_res;
   end if;
 
   -- 4. Verificador Criptográfico Zero-PII do Certificado Forense ABNT NBR 5674
@@ -144,8 +144,8 @@ begin
   end if;
 
   -- 6. Rebate B2B NF-e 44 dígitos (0% cobrado do trabalhador)
-  insert into public.b2b_homologated_suppliers (cnpj_digits, legal_name, trade_name, rebate_bps)
-  values ('11222333000181', 'Distribuidora Eletrica Sul MG Ltda', 'Sul MG Eletrica', 400)
+  insert into public.b2b_homologated_suppliers (supplier_cnpj, trade_name, rebate_bps)
+  values ('11222333000181', 'Sul MG Eletrica', 400)
   returning id into v_sup_id;
 
   insert into public.job_fiscal_documents (

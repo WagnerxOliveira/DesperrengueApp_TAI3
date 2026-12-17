@@ -108,15 +108,15 @@ class AuthenticValuationAndB2bService {
     final res = await client.rpc(
       'enroll_b2b_organization_and_plan',
       params: <String, dynamic>{
-        'p_cnpj': cleanCnpj,
+        'p_org_type': orgType.wire,
         'p_legal_name': legalName.trim(),
         'p_trade_name': (tradeName ?? legalName).trim(),
-        'p_org_type': orgType.wire,
-        'p_billing_email': billingEmail.trim(),
-        'p_plan_tier': plan.wire,
-        'p_billing_cycle': billingCycle.wire,
+        'p_cnpj': cleanCnpj,
         'p_city': city.trim(),
-        'p_state_uf': stateUf.trim().toUpperCase(),
+        'p_uf': stateUf.trim().toUpperCase(),
+        'p_active_units': plan.includedProperties,
+        'p_plan_code': plan.wire,
+        'p_billing_cycle': billingCycle.wire,
       },
     );
     return res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{'ok': true};

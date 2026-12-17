@@ -18,10 +18,8 @@ class B2bAbntPassportPortalCard extends StatelessWidget {
   final String? defaultPropertyLabel;
 
   void _openPreventiveSheet(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
+    AppSheet.show<void>(
+      context,
       builder: (_) => AbntPreventiveScheduleSheet(
         initialPropertyLabel: defaultPropertyLabel,
       ),
@@ -29,10 +27,8 @@ class B2bAbntPassportPortalCard extends StatelessWidget {
   }
 
   void _openB2bPortalSheet(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
+    AppSheet.show<void>(
+      context,
       builder: (_) => const B2bInstitutionalPortalAndVerifierSheet(),
     );
   }

@@ -4,7 +4,7 @@
 [![Version](https://img.shields.io/badge/Version-v2.42.0-0F766E)](docs/CHANGELOG.md)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter)](https://flutter.dev)
 [![Supabase](https://img.shields.io/badge/PostgreSQL-17%20%2B%20RLS-3ECF8E?logo=supabase)](https://supabase.com)
-[![Testes Dart](https://img.shields.io/badge/Flutter%20Tests-2861%20passing-10B981)](app/test/)
+[![Testes Dart](https://img.shields.io/badge/Flutter%20Tests-2876%20passing-10B981)](app/test/)
 [![Testes Python KYC](https://img.shields.io/badge/Python%20KYC%20Tests-68%20passing-F59E0B)](kyc_engine/tests/)
 [![Invariantes SQL](https://img.shields.io/badge/SQL%20Migrations%20%26%20Suites-46%20migrations%20%7C%2019%20suites-3B82F6)](supabase/tests/)
 

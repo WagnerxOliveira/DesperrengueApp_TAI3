@@ -121,7 +121,7 @@ class B2bSubscriptionQuote {
 /// Sistemas prediais normatizados pela ABNT NBR 5674 para manutenção preventiva.
 enum PreventiveBuildingSystem {
   eletricaQuadroDr(
-    wire: 'ELETRICA_QUADRO_DR',
+    wire: 'ELETRICA_QDC_NBR5410',
     labelPtBr: 'Quadro Elétrico, DR e DPS',
     recommendedMonths: 12,
     defaultEstimatedLaborCents: 22000,
@@ -133,25 +133,25 @@ enum PreventiveBuildingSystem {
     defaultEstimatedLaborCents: 19000,
   ),
   arCondicionadoPmoc(
-    wire: 'AR_CONDICIONADO_PMOC',
+    wire: 'HVAC_PMOC_LEI13589',
     labelPtBr: 'Climatização e Higienização PMOC',
     recommendedMonths: 6,
     defaultEstimatedLaborCents: 18000,
   ),
   telhadoCalhas(
-    wire: 'TELHADO_CALHAS',
+    wire: 'TELHADO_CALHAS_NBR5674',
     labelPtBr: 'Telhado, Calhas e Impermeabilização',
     recommendedMonths: 6,
     defaultEstimatedLaborCents: 26000,
   ),
   gasGlpGn(
-    wire: 'GAS_GLP_GN',
+    wire: 'GAS_NBR15526',
     labelPtBr: 'Tubulação e Estanqueidade de Gás (GLP/GN)',
     recommendedMonths: 12,
     defaultEstimatedLaborCents: 24000,
   ),
   spdaParaRaios(
-    wire: 'SPDA_PARA_RAIOS',
+    wire: 'SPDA_ATERRAMENTO_NBR5419',
     labelPtBr: 'Aterramento e Para-raios (SPDA)',
     recommendedMonths: 12,
     defaultEstimatedLaborCents: 35000,
