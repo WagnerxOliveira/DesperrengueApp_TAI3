@@ -92,6 +92,8 @@ class Job {
     required this.createdAt,
     this.providerId,
     this.agreedPrice,
+    this.laborAmount,
+    this.materialsAmount,
     this.budgetEstimate,
     this.scheduledFor,
     this.addressSummary,
@@ -123,6 +125,8 @@ class Job {
   final DateTime createdAt;
   final String? providerId;
   final double? agreedPrice;
+  final double? laborAmount;
+  final double? materialsAmount;
   final double? budgetEstimate;
   final DateTime? scheduledFor;
   final String? addressSummary;
@@ -157,6 +161,23 @@ class Job {
   bool get isDirect => visibility == 'direct';
   bool get reservePaid => paymentStatus == 'escrow' || paymentStatus == 'released';
 
+  /// Repasse líquido estimado/garantido ao profissional respeitando o Smart Split:
+  /// a taxa de 15% (13,5% operacional + 1,5% garantia) incide somente sobre a mão de
+  /// obra (Carteira A), mantendo 0% de comissão sobre materiais/peças (Carteira B).
+  double get providerNetEstimate {
+    final gross = agreedPrice ?? 0.0;
+    if (gross <= 0) return 0.0;
+    final mat = (materialsAmount ?? 0.0).clamp(0.0, gross);
+    final labor = (laborAmount != null && laborAmount! > 0)
+        ? laborAmount!.clamp(0.0, gross)
+        : (gross - mat).clamp(0.0, gross);
+    final effectiveMaterials =
+        (laborAmount != null && laborAmount! > 0 && mat == 0.0 && gross > labor)
+            ? (gross - labor)
+            : mat;
+    return labor * 0.85 + effectiveMaterials;
+  }
+
   /// Código curto exibido ao usuário (#DESP-XXXXX).
   String get code => '#DESP-${id.replaceAll('-', '').substring(0, 5).toUpperCase()}';
 
@@ -173,6 +194,8 @@ class Job {
     createdAt: _dt(m['created_at']) ?? DateTime.now(),
     providerId: m['provider_id'] as String?,
     agreedPrice: _num(m['agreed_price']),
+    laborAmount: _num(m['labor_amount']),
+    materialsAmount: _num(m['materials_amount']),
     budgetEstimate: _num(m['budget_estimate']),
     scheduledFor: _dt(m['scheduled_for']),
     addressSummary: m['address_summary'] as String?,

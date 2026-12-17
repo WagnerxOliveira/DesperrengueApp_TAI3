@@ -1,383 +1,119 @@
 1
-00:00:00,350 --> 00:00:04,132
-Contratar alguém para entrar na sua casa não pode depender da sorte, de
+00:00:00,500 --> 00:00:03,850
+Quem você coloca dentro da sua casa quando surge um imprevisto?
 
 2
-00:00:04,132 --> 00:00:07,647
-taxas abusivas sobre peças ou de promessas sem garantia. Conheça o
+00:00:04,300 --> 00:00:09,335
+Conheça o Desperrengue: segurança na porta de casa, taxa zero em peças e garantia real.
 
 3
-00:00:07,647 --> 00:00:11,536
-Desperrengue: o ecossistema brasileiro que une biometria ao vivo na porta
+00:00:11,017 --> 00:00:12,857
+Começar é simples e rápido.
 
 4
-00:00:11,536 --> 00:00:15,158
-de casa, comissão zero em materiais e garantia real em três camadas.
+00:00:12,987 --> 00:00:16,957
+Mariana cria sua conta gratuita, confirma o código recebido no e-mail
 
 5
-00:00:15,917 --> 00:00:19,361
-A entrada é rápida, blindada contra contas duplicadas e acolhedora:
+00:00:17,177 --> 00:00:19,697
+e escolhe se quer contratar um serviço ou trabalhar.
 
 6
-00:00:19,361 --> 00:00:22,856
-Mariana Silva cria seu acesso, valida o código criptográfico de seis
+00:00:21,383 --> 00:00:25,823
+Na validação de segurança, o aplicativo confere o CPF e o endereço,
 
 7
-00:00:22,856 --> 00:00:26,506
-dígitos no e-mail, percorre o cinema interativo a cento e vinte quadros
+00:00:25,963 --> 00:00:27,903
+confirma o rosto ao vivo pela câmera,
 
 8
-00:00:26,506 --> 00:00:29,693
-por segundo e escolhe seu papel na arquitetura de conta única.
+00:00:28,133 --> 00:00:31,473
+lê a CNH frente e verso e consulta a Polícia Federal.
 
 9
-00:00:30,450 --> 00:00:34,550
-No cadastro unificado em seis etapas, o nome civil é padronizado, o CPF
+00:00:33,150 --> 00:00:37,830
+Na mesma conta, o eletricista Carlos Eduardo ativa o Modo Profissional sem retrabalho,
 
 10
-00:00:34,550 --> 00:00:38,823
-passa pelo Módulo onze e o endereço em Poços de Caldas é georreferenciado.
+00:00:38,030 --> 00:00:42,390
+aceita os termos de parceria, cadastra sua especialidade e publica seu portfólio.
 
 11
-00:00:38,823 --> 00:00:43,038
-Em seguida, a prova de vida facial ao vivo na moldura oval valida textura
+00:00:44,067 --> 00:00:46,647
+Para pedir ajuda entre trinta e três categorias,
 
 12
-00:00:43,038 --> 00:00:46,098
-humana, piscada e rotação real contra fotos ou telas.
+00:00:46,907 --> 00:00:50,817
+Mariana tira uma foto do quadro de luz, explica por voz o problema,
 
 13
-00:00:46,850 --> 00:00:50,785
-Depois, o scanner guiado captura frente e verso da CNH quando o contorno
+00:00:50,977 --> 00:00:53,292
+recebe dicas de segurança e agenda a visita.
 
 14
-00:00:50,785 --> 00:00:54,828
-fica verde, extrai os dados via OCR multi-pass com máscara LGPD, confere a
+00:00:54,967 --> 00:01:00,317
+Carlos recebe o chamado vendo apenas o bairro aproximado, mantendo o endereço da cliente protegido.
 
 15
-00:00:54,828 --> 00:00:58,435
-certidão negativa da Polícia Federal e libera o acesso pelo portão
+00:01:00,407 --> 00:01:03,817
+Ele envia seu orçamento de graça: trezentos reais de mão de obra
 
 16
-00:00:58,435 --> 00:01:01,058
-criptográfico de e-mail com celebração imediata.
+00:01:03,817 --> 00:01:06,802
+e duzentos de peças, com zero taxa sobre materiais.
 
 17
-00:01:01,817 --> 00:01:05,375
-Na mesma conta multi-modo, o eletricista Carlos Eduardo ativa o Modo
+00:01:08,483 --> 00:01:13,763
+Mariana compara as propostas, confere as avaliações de Carlos e paga quinhentos reais,
 
 18
-00:01:05,375 --> 00:01:09,142
-Profissional reaproveitando sua biometria aprovada com bônus imediato de
+00:01:13,983 --> 00:01:17,173
+que ficam cem por cento guardados na plataforma até a entrega.
 
 19
-00:01:09,142 --> 00:01:13,013
-confiança, assina eletronicamente o mandato mercantil do Artigo meia cinco
+00:01:18,850 --> 00:01:22,670
+No dia marcado, o mapa libera a rota exata até o imóvel.
 
 20
-00:01:13,013 --> 00:01:16,885
-três, configura certificação NR-10 no raio de quinze quilômetros e publica
+00:01:22,910 --> 00:01:27,030
+Ao chegar, Carlos confirma presença no local e tira a foto do antes.
 
 21
-00:01:16,885 --> 00:01:18,089
-seu portfólio auditado.
+00:01:28,717 --> 00:01:33,617
+Durante o reparo, ele fotografa a nota fiscal das peças garantindo reembolso integral,
 
 22
-00:01:18,850 --> 00:01:22,523
-No Santuário do Cliente, desenhado na paleta Turquesa Guardião, Mariana
+00:01:34,007 --> 00:01:37,847
+e ao terminar registra quatro fotos obrigatórias do serviço pronto e limpo.
 
 23
-00:01:22,523 --> 00:01:25,885
-acompanha o saldo em esmeralda na carteira, confirma seu endereço
+00:01:39,533 --> 00:01:44,173
+Mariana confere tudo e informa seu código pessoal: quatro, oito, dois, nove.
 
 24
-00:01:25,885 --> 00:01:29,507
-protegido e explora trinta e três categorias especializadas com ícones
+00:01:44,413 --> 00:01:49,133
+Carlos digita o código e recebe na hora quatrocentos e cinquenta e cinco reais
 
 25
-00:01:29,507 --> 00:01:31,162
-duotone até selecionar Elétrica.
+00:01:49,133 --> 00:01:51,983
+líquidos via Pix, direto no próprio CPF.
 
 26
-00:01:31,917 --> 00:01:35,786
-Com o Copiloto Multimodal, ela fotografa o quadro de distribuição e grava
+00:01:53,667 --> 00:01:58,167
+Em seguida, cliente e profissional avaliam o atendimento com cinco estrelas,
 
 27
-00:01:35,786 --> 00:01:39,655
-um áudio no painel com onda sonora reativa ao volume real. A inteligência
+00:01:58,467 --> 00:02:03,012
+e o apartamento ganha o Passaporte Oficial de Manutenção com noventa dias de garantia.
 
 28
-00:01:39,655 --> 00:01:43,312
-artificial funde foto e voz, exibe primeiros socorros de contenção em
+00:02:04,700 --> 00:02:10,620
+E no aplicativo dedicado Desperrengue CEO, o gestor dirige toda a operação em tempo real,
 
 29
-00:01:43,312 --> 00:01:47,234
-sessenta segundos e agenda o chamado para quinze de dezembro às nove horas
+00:02:10,880 --> 00:02:15,640
+acompanhando métricas, atendimentos, faturamento e o lucro líquido da empresa.
 
 30
-00:01:47,234 --> 00:01:49,725
-— oferecendo também radar SOS para emergências.
-
-31
-00:01:50,483 --> 00:01:54,713
-Em tempo real, Carlos Eduardo recebe a notificação no seu painel. Graças à
-
-32
-00:01:54,713 --> 00:01:58,543
-trava criptográfica de privacidade geográfica HMAC, ele vê apenas o
-
-33
-00:01:58,543 --> 00:02:02,715
-círculo aproximado no Jardim dos Estados — mantendo rua e apartamento cem
-
-34
-00:02:02,715 --> 00:02:06,830
-por cento ocultos — e aceita atender tanto chamados de emergência quanto
-
-35
-00:02:06,830 --> 00:02:07,859
-pedidos agendados.
-
-36
-00:02:08,617 --> 00:02:12,006
-Na elaboração da proposta, brilha o Smart Split Anti-Bypass: Carlos
-
-37
-00:02:12,006 --> 00:02:15,647
-informa trezentos reais de mão de obra na Carteira A e duzentos reais de
-
-38
-00:02:15,647 --> 00:02:19,340
-peças com zero por cento de comissão mediante nota fiscal na Carteira B —
-
-39
-00:02:19,340 --> 00:02:22,729
-garantindo quatrocentos e cinquenta e cinco reais líquidos na hora.
-
-40
-00:02:23,483 --> 00:02:27,193
-Mariana recebe o alerta instantâneo, compara até três propostas lado a
-
-41
-00:02:27,193 --> 00:02:30,797
-lado, inspeciona a nota quatro vírgula nove estrelas, os trezentos e
-
-42
-00:02:30,797 --> 00:02:34,665
-quarenta e dois serviços concluídos e o portfólio real de Carlos Eduardo,
-
-43
-00:02:34,665 --> 00:02:36,467
-e aprova o orçamento com um toque.
-
-44
-00:02:37,233 --> 00:02:41,232
-Ao pagar quinhentos reais via Pix ou carteira, cem por cento do valor fica
-
-45
-00:02:41,232 --> 00:02:45,124
-retido em custódia no Smart Escrow. Os dois aparelhos confirmam juntos o
-
-46
-00:02:45,124 --> 00:02:49,123
-agendamento para quinze de dezembro às nove horas e liberam o chat direto,
-
-47
-00:02:49,123 --> 00:02:52,473
-enquanto o endereço exato segue bloqueado até o dia da visita.
-
-48
-00:02:53,233 --> 00:02:56,924
-Na virada da meia-noite do dia quinze de dezembro, a trava temporal libera
-
-49
-00:02:56,924 --> 00:03:00,066
-automaticamente a Rua das Acácias, duzentos e quarenta e cinco,
-
-50
-00:03:00,066 --> 00:03:03,408
-apartamento trezentos e dois e a rota para Carlos, enquanto Mariana
-
-51
-00:03:03,408 --> 00:03:06,649
-acompanha ao vivo no mapa em tela cheia a chegada do eletricista.
-
-52
-00:03:07,400 --> 00:03:11,187
-Para iniciar o trabalho na residência, o servidor exige dupla trava
-
-53
-00:03:11,187 --> 00:03:15,312
-antifraude: janela de horário de até quinze minutos e presença por GPS no
-
-54
-00:03:15,312 --> 00:03:19,381
-local. Com o cronômetro ativo, Carlos registra pela câmera física a foto
-
-55
-00:03:19,381 --> 00:03:23,168
-forense do antes, com remoção de metadados e assinatura perceptual.
-
-56
-00:03:23,933 --> 00:03:27,571
-Durante o serviço, Carlos substitui o disjuntor bipolar de quarenta
-
-57
-00:03:27,571 --> 00:03:31,588
-amperes e fotografa o cupom fiscal NFC-e de duzentos reais. O motor valida
-
-58
-00:03:31,588 --> 00:03:35,551
-a chave de quarenta e quatro dígitos e auditoria SEFAZ, cravando zero por
-
-59
-00:03:35,551 --> 00:03:39,243
-cento de taxa sobre peças e preservando trinta reais extras de ganho
-
-60
-00:03:39,243 --> 00:03:39,677
-líquido.
-
-61
-00:03:40,433 --> 00:03:44,250
-Concluído o reparo elétrico, ele captura a foto forense do depois e
-
-62
-00:03:44,250 --> 00:03:48,409
-completa as quatro evidências obrigatórias contra reciclagem: visão geral
-
-63
-00:03:48,409 --> 00:03:52,454
-do quadro, detalhe do disjuntor novo, aferição de quatorze vírgula dois
-
-64
-00:03:52,454 --> 00:03:56,385
-amperes no alicate amperímetro e ambiente limpo, somadas ao relatório
-
-65
-00:03:56,385 --> 00:03:57,353
-técnico NBR 5410.
-
-66
-00:03:58,117 --> 00:04:01,900
-No clímax presencial, Mariana confere as fotos no celular e informa
-
-67
-00:04:01,900 --> 00:04:05,570
-verbalmente seu PIN de quatro dígitos: quatro, oito, dois, nove —
-
-68
-00:04:05,570 --> 00:04:09,749
-protegido também por PIN invertido silencioso anti-coação. Carlos digita o
-
-69
-00:04:09,749 --> 00:04:13,927
-código, a custódia liquida na hora e os dois aplicativos celebram juntos o
-
-70
-00:04:13,927 --> 00:04:15,565
-serviço validado e concluído!
-
-71
-00:04:16,317 --> 00:04:19,598
-Na carteira bipartida do profissional, entram imediatamente os
-
-72
-00:04:19,598 --> 00:04:23,462
-quatrocentos e cinquenta e cinco reais líquidos disponíveis — somando mão
-
-73
-00:04:23,462 --> 00:04:27,061
-de obra e cem por cento das peças, enquanto quatro reais e cinquenta
-
-74
-00:04:27,061 --> 00:04:30,872
-centavos alimentam o livro imutável de garantia. Carlos solicita o saque
-
-75
-00:04:30,872 --> 00:04:34,101
-Pix imediato, blindado exclusivamente para o seu próprio CPF.
-
-76
-00:04:34,867 --> 00:04:38,721
-Em seguida acontece a avaliação bilateral duplo-cego: Mariana atribui
-
-77
-00:04:38,721 --> 00:04:42,631
-cinco estrelas e elogia a pontualidade e o serviço impecável, enquanto
-
-78
-00:04:42,631 --> 00:04:46,597
-Carlos avalia a cliente. As notas só são reveladas simultaneamente após
-
-79
-00:04:46,597 --> 00:04:50,563
-ambos enviarem, eliminando retaliações e atualizando selos e reputação.
-
-80
-00:04:51,317 --> 00:04:55,775
-No histórico permanente, Mariana gera o Passaporte Oficial de Manutenção
-
-81
-00:04:55,775 --> 00:05:00,356
-do Imóvel em PDF vetorial com assinatura criptográfica conforme a ABNT NBR
-
-82
-00:05:00,356 --> 00:05:04,566
-5674 e a Lei do Inquilinato, enquanto no dossiê de Carlos o endereço
-
-83
-00:05:04,566 --> 00:05:07,229
-residencial volta a ficar oculto pela LGPD.
-
-84
-00:05:07,983 --> 00:05:11,532
-E se surgir qualquer vício oculto nos noventa dias, a quarta aba Em
-
-85
-00:05:11,532 --> 00:05:15,188
-Mediação aciona a garantia autossustentável em três camadas: bloqueio
-
-86
-00:05:15,188 --> 00:05:19,107
-preventivo, comparador forense de imagens, retorno gratuito prioritário ou
-
-87
-00:05:19,107 --> 00:05:21,279
-despacho cego de um segundo especialista.
-
-88
-00:05:22,033 --> 00:05:25,658
-Toda a interface opera a cento e vinte quadros por segundo com paridade
-
-89
-00:05:25,658 --> 00:05:29,436
-entre os modos Claro Porcelana Brisa Mineral e Escuro Obsidiana Oceânica e
-
-90
-00:05:29,436 --> 00:05:33,112
-Atelier, cumprindo rigorosamente o contraste de acessibilidade WCAG dois
-
-91
-00:05:33,112 --> 00:05:33,673
-ponto dois.
-
-92
-00:05:34,433 --> 00:05:37,732
-Governado pelo aplicativo isolado Desperrengue CEO com conciliação
-
-93
-00:05:37,732 --> 00:05:41,431
-contábil tripla ao centavo, semáforo quatro de quatro em Poços de Caldas e
-
-94
-00:05:41,431 --> 00:05:44,529
-dois mil oitocentos e cinquenta e dois testes automatizados, o
-
-95
-00:05:44,529 --> 00:05:47,878
-Desperrengue entrega segurança, justiça para quem trabalha e paz de
-
-96
-00:05:47,878 --> 00:05:49,577
-espírito para cada lar brasileiro.
+00:02:16,000 --> 00:02:20,130
+Desperrengue: confiança para quem contrata e justiça para quem trabalha.

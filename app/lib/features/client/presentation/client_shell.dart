@@ -207,21 +207,44 @@ class _ClientHomeTabState extends State<ClientHomeTab> {
     return ListView(
       padding: EdgeInsets.fromLTRB(margin, AppSpace.s8, margin, AppSpace.s24),
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: BrandLogo(size: 20),
-              ),
-            ),
-            const SizedBox(width: AppSpace.s4),
-            const AppQuickUpdateButton(compact: true),
-            const SizedBox(width: AppSpace.s8 - 2),
-            const WalletChip(),
-            const SizedBox(width: AppSpace.s4),
-            UnreadBell(onOpenJob: (c, id) => openClientJob(c, id)),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final textScale = MediaQuery.textScalerOf(context).scale(1);
+            final compactHeader = constraints.maxWidth < 340 || textScale > 1.15;
+            final actions = Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AppQuickUpdateButton(compact: true),
+                const SizedBox(width: AppSpace.s8),
+                const WalletChip(),
+                const SizedBox(width: AppSpace.s4),
+                UnreadBell(onOpenJob: (c, id) => openClientJob(c, id)),
+              ],
+            );
+            if (compactHeader) {
+              return Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpace.s8,
+                runSpacing: AppSpace.s4,
+                children: [
+                  const BrandLogo(size: 18),
+                  actions,
+                ],
+              );
+            }
+            return Row(
+              children: [
+                const Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: BrandLogo(size: 18),
+                  ),
+                ),
+                actions,
+              ],
+            );
+          },
         ),
         const SizedBox(height: AppSpace.s12),
         Text(
@@ -273,7 +296,7 @@ class _ClientHomeTabState extends State<ClientHomeTab> {
               ),
           ],
         ),
-        const SizedBox(height: AppSpace.s16),
+        const SizedBox(height: AppSpace.s12),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -308,7 +331,7 @@ class _ClientHomeTabState extends State<ClientHomeTab> {
             ),
           ],
         ),
-        const SizedBox(height: AppSpace.s20),
+        const SizedBox(height: AppSpace.s12),
         StreamBuilder<List<Job>>(
           stream: _myJobsStream,
           builder: (context, snap) {
@@ -331,7 +354,7 @@ class _ClientHomeTabState extends State<ClientHomeTab> {
                       onPressed: widget.onSeeOrders,
                     ),
                   ),
-                const SizedBox(height: AppSpace.s16),
+                const SizedBox(height: AppSpace.s12),
               ],
             );
           },
@@ -344,7 +367,7 @@ class _ClientHomeTabState extends State<ClientHomeTab> {
             JobService.notifyJobsChanged();
           },
         ),
-        const SizedBox(height: AppSpace.section),
+        const SizedBox(height: AppSpace.s12),
         AppSection(
           title: 'Categorias',
           child: CategoryGrid(onPick: (name) => _openSearch(category: name)),
@@ -526,7 +549,7 @@ class _OpenJobBanner extends StatelessWidget {
       child: DecoratedBox(
         decoration: ClientAtmosphere.heroCardDecoration(tk),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpace.cardLarge),
+          padding: const EdgeInsets.all(AppSpace.s16),
           child: Row(
             children: [
               Expanded(
@@ -537,12 +560,12 @@ class _OpenJobBanner extends StatelessWidget {
                       'Resolva seu "desperrengue"!',
                       style: AppType.title.copyWith(color: tk.text),
                     ),
-                    const SizedBox(height: AppSpace.s8),
+                    const SizedBox(height: AppSpace.s4),
                     Text(
                       'Descreva o problema e receba até 3 orçamentos de profissionais verificados.',
                       style: AppType.bodySm.copyWith(color: tk.textMuted),
                     ),
-                    const SizedBox(height: AppSpace.s16),
+                    const SizedBox(height: AppSpace.s12),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s12 - 2),
                       decoration: BoxDecoration(

@@ -10,12 +10,13 @@ import '../../../core/utils/tag_normalizer.dart';
 /// Quantas categorias aparecem direto no painel; o resto fica em "Ver todas" (com busca).
 const int kHomeCategoryCount = 11;
 
-double _categoryGridAspectRatio(BuildContext context) {
+double _categoryGridAspectRatio(BuildContext context, {bool fullCatalog = false}) {
   final layout = context.layout;
   final cols = _categoryColumns(context);
-  final base = cols == 2 ? 1.12 : (layout.isWide ? 0.96 : 0.88);
+  final mobile3Col = fullCatalog ? 1.12 : 0.96;
+  final base = cols == 2 ? 1.14 : (layout.isWide ? 1.02 : mobile3Col);
   final extraScale = (layout.textScale - 1.0).clamp(0.0, 0.6);
-  return (base - extraScale * 0.24).clamp(0.68, 1.15);
+  return (base - extraScale * 0.30).clamp(0.68, 1.16);
 }
 
 int _categoryColumns(BuildContext context) {
@@ -74,13 +75,14 @@ class CategoryGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final shown = kCategories.take(count).toList();
     final hasMore = kCategories.length > count;
+    final fullCatalog = count > kHomeCategoryCount;
     return GridView.count(
       crossAxisCount: _categoryColumns(context),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: AppSpace.s16,
-      crossAxisSpacing: AppSpace.s8,
-      childAspectRatio: _categoryGridAspectRatio(context),
+      mainAxisSpacing: fullCatalog ? AppSpace.s12 : AppSpace.s16,
+      crossAxisSpacing: AppSpace.s4,
+      childAspectRatio: _categoryGridAspectRatio(context, fullCatalog: fullCatalog),
       children: [
         for (var i = 0; i < shown.length; i++)
           AppStaggerItem(
@@ -109,7 +111,7 @@ class CategoryTile extends StatelessWidget {
     final tk = context.tk;
     final labelStyle = AppType.caption.copyWith(
       fontWeight: FontWeight.w700,
-      letterSpacing: -0.1,
+      letterSpacing: -0.3,
       height: 1.2,
       color: tk.text,
     );
@@ -121,7 +123,7 @@ class CategoryTile extends StatelessWidget {
       semanticLabel: 'Categoria ${category.name}',
       excludeSemantics: true,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4, vertical: AppSpace.s2),
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.s2),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

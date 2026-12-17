@@ -1,13 +1,16 @@
-# Desperrengue — Ecossistema Distribuído Multi-Modo com Custódia Financeira em 3 Camadas, Motor Antifraude $O(1) / O(\log N)$ e Arquitetura KYC Zero-Trust Argon + Carbon (`v2.41.0`)
+# Desperrengue — Marketplace e Custódia Digital de Serviços Residenciais
 
 [![CI](https://github.com/WagnerxOliveira/DesperrengueApp_TAI3/actions/workflows/ci.yml/badge.svg)](https://github.com/WagnerxOliveira/DesperrengueApp_TAI3/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/badge/Version-v2.41.0-0F766E)](docs/CHANGELOG.md)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter)](https://flutter.dev)
 [![Supabase](https://img.shields.io/badge/PostgreSQL-17%20%2B%20RLS-3ECF8E?logo=supabase)](https://supabase.com)
 [![Testes Dart](https://img.shields.io/badge/Flutter%20Tests-2852%20passing-10B981)](app/test/)
 [![Testes Python KYC](https://img.shields.io/badge/Python%20KYC%20Tests-68%20passing-F59E0B)](kyc_engine/tests/)
 [![Invariantes SQL](https://img.shields.io/badge/SQL%20Migrations%20%26%20Suites-45%20migrations%20%7C%2018%20suites-3B82F6)](supabase/tests/)
 
-Tratado executivo, arquitetural e algorítmico da plataforma **Desperrengue**: uma arquitetura distribuída multi-modo (*Client $\leftrightarrow$ Provider Dual-Role Ecosystem*) voltada à intermediação de serviços residenciais sob demanda e de urgência, estruturada sobre **Particionamento Orçamentário Assimétrico (*Anti-Bypass Smart Split*)**, **Custódia Financeira Condicional Transacional em 3 Camadas (*3-Layer Self-Sustaining Warranty Escrow*)**, **Prova de Vida Biométrica Ativa Desafio-Resposta (*Active Challenge-Response Facial Liveness Detection*)**, **Scanner Documental Guiado ISO/IEC 7810 ID-1 com Reconhecimento Óptico de Caracteres (*OCR*)** e **Passaporte Oficial de Manutenção do Imóvel (ABNT NBR 5674 / Lei Federal nº 8.245/91)**.
+Plataforma multiplataforma (**Android, iOS e Web PWA**) de intermediação e custódia financeira para serviços residenciais sob demanda e de emergência. Construída sobre arquitetura multi-modo unificada (*Client ↔ Provider Dual-Role*), combina **orçamentos gratuitos com isenção de taxa sobre materiais (*Smart Split*)**, **custódia transacional com Garantia de 90 Dias em 3 Camadas**, **verificação biométrica e documental *Zero-Trust*** e **Passaporte Oficial de Manutenção do Imóvel (ABNT NBR 5674 / Lei nº 8.245/91)**.
+
+> **Documentação Executiva e Entregáveis Acadêmicos (TAI III — PUC Minas):** Acesse o portfólio completo organizado por etapas (incluindo Plano de Negócios, Valuation, BSC, Fluxo de Caixa, Arquitetura e Segurança Cibernética) em [`tai_iii/README.md`](tai_iii/README.md).
 
 ---
 
@@ -36,7 +39,7 @@ O **Desperrengue** soluciona matematicamente essas três patologias mediante a i
 2. **Fundo Autossustentável de Garantia em 3 Camadas (*3-Layer Self-Sustaining Warranty Escrow*)**: Máquina de estados finitos determinística (DFSM) que acopla a custódia integral do valor na **Camada 1** (`LOCKED_100` e fila de maturação `escrow_maturation_entries`), a janela de **Retorno Técnico Prioritário com SLA de 6h/24h** na **Camada 2**, e o **Despacho Algorítmico Cego Ponderado no Servidor (*Server-Side Single-Target Blind Dispatch*)** de um segundo especialista remunerado pelo livro-razão imutável `warranty_pool_ledger` com recuperação por *Clawback* na **Camada 3**.
 3. **Passaporte Oficial de Manutenção do Imóvel (ABNT NBR 5674 / Lei nº 8.245/91) e Triagem Multimodal em 60 Segundos**: Conversão de cada intervenção auditada por *hashing* perceptual (`dHash` 64-bit) e geolocalização fina em certidão técnica imutável exportável em `%PDF-1.4` vetorial, precedida por contenção emergencial assistida por ditado de voz e triagem estruturada.
 
-### 1.1. Blueprint da Topologia Multi-Modo Unificada (*Client $\leftrightarrow$ Provider Dual-Role*)
+### 1.1. Blueprint da Topologia Multi-Modo Unificada (*Client ↔ Provider Dual-Role*)
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
@@ -291,7 +294,7 @@ Implementado em [`client_setup_screen.dart`](app/lib/features/client/presentatio
 4. **Etapa 4 — Scanner Documental ISO/IEC 7810 ID-1, Face Match Multi-Ângulo e OCR Visível**:
    - Recorta o **Core ROI Inset de 12%** (`PerceptualHashGuard.cropCoreRoiInset`) para eliminar fundos de madeira ou bancadas antes de aferir a distinção estrutural entre Frente e Verso (`dHash` 64-bit + $\text{MAD}_{64\times 64}$ + variância de quadrantes).
    - Avalia a nitidez pela variância do operador Laplaciano $3\times 3$ ($\sigma_{\text{Lap}}^2 \ge 110,0$) e saturação especular ($\le 8,5\%$).
-   - Executa o **Face Match 1:1 Multi-Orientação ($0^\circ, 90^\circ, 180^\circ, 270^\circ$)** sobre a janela $3\times 4$ do documento com vetores de características estritamente não-negativos de 128 dimensões ($A_k \ge 0, B_k \ge 0 \implies S_{\cos} \in [0\%, 100\%]$), exigindo $S_{\cos} \ge 78,0\%$.
+   - Executa o **Face Match 1:1 Multi-Orientação (0°, 90°, 180°, 270°)** sobre a janela $3\times 4$ do documento com vetores de características estritamente não-negativos de 128 dimensões ($A_k \ge 0, B_k \ge 0 \implies S_{\cos} \in [0\%, 100\%]$), exigindo $S_{\cos} \ge 78,0\%$.
    - Renderiza em tela o card de **Transcrição Automática via OCR** (Nome Civil, CPF, RG/CNH, Órgão Emissor e Data de Nascimento) e homologa via RPC `public.submit_client_kyc`.
 
 ### 6.4. Arquitetura KYC Zero-Trust Híbrida (`Gemini 4 Argon High` + `Carbon High`), Criptografia VIO/ICP-Brasil e Sessão Anti-Swap (`180s`)
@@ -432,6 +435,7 @@ sequenceDiagram
 │   ├── migrations/                            # 45 Migrações SQL Idempotentes (até 20261204160000_ledger_clawback_worm_checkout_and_gate_fixes.sql)
 │   └── tests/                                 # 18 Suítes de Contrato SQL + Bootstrap CI PostgreSQL 17
 ├── scripts/                                   # Verificadores Automatizados (check-md-links, test-dossie, test-geo-privacy-sql, test-red-team-treasury-12x)
+├── tai_iii/                                   # Portfólio Acadêmico Organizado (TAI III — Etapas 1, 2, 3, Valuation e Cibersegurança em tai_iii/docs/)
 └── docs/                                      # Biblioteca Técnico-Científica Completa + Pacote Jurídico SLU + 23 ADRs
 ```
 
@@ -439,6 +443,7 @@ sequenceDiagram
 
 | # | Documento Especializado | Escopo Técnico-Científico |
 | :---: | :--- | :--- |
+| `00` | [`tai_iii/README.md`](tai_iii/README.md) | **Portfólio Oficial TAI III (PUC Minas)** — Entregáveis das Etapas 1, 2 e 3, Valuation e Segurança Cibernética |
 | `01` | [`docs/README.md`](docs/README.md) | Catálogo Sistemático, Taxonomia Documental e Matriz de Leitura por Perfil |
 | `02` | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Decomposição das 4 Camadas, Provas Algébricas *Big-O*, *Worker Isolates* a 120 Hz e Grafo Sem Deadlocks |
 | `03` | [`docs/Arquitetura do Sistema.md`](docs/Arquitetura%20do%20Sistema.md) | Topologia Distribuída, Dicionário de Dados SQL Completo, 9 Índices e Catálogo de RPCs |

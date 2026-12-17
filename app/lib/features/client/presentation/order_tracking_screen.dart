@@ -744,7 +744,11 @@ class _PinCard extends StatelessWidget {
             children: [
               for (final d in pin.split(''))
                 Container(
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 58),
+                  constraints: BoxConstraints(
+                    minWidth: 52,
+                    maxWidth: context.layout.isLargeText ? 96 : 64,
+                    minHeight: 58,
+                  ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpace.s12,
                     vertical: AppSpace.s8,

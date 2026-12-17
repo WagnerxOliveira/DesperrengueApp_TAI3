@@ -163,6 +163,7 @@ class FounderCockpitScreen extends StatefulWidget {
     this.screenSecurityBridge = const CeoScreenSecurityBridge(),
     this.inactivityLockTimeout = const Duration(minutes: 10),
     this.backgroundLockTimeout = const Duration(minutes: 5),
+    this.institutionalPresentationMode = false,
   });
 
   final FounderCockpitRepository? repository;
@@ -171,6 +172,9 @@ class FounderCockpitScreen extends StatefulWidget {
   final CeoScreenSecurityBridge screenSecurityBridge;
   final Duration inactivityLockTimeout;
   final Duration backgroundLockTimeout;
+
+  /// Quando ativo, exibe cabeçalho institucional (`Painel do Gestor` / `G`) sem nome pessoal.
+  final bool institutionalPresentationMode;
 
   @override
   State<FounderCockpitScreen> createState() => _FounderCockpitScreenState();
@@ -878,9 +882,9 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
                           color: FounderSovereignTokens.goldHairline,
                         ),
                       ),
-                      child: const Text(
-                        'W',
-                        style: TextStyle(
+                      child: Text(
+                        widget.institutionalPresentationMode ? 'G' : 'W',
+                        style: const TextStyle(
                           fontFamily: AppFonts.jakarta,
                           fontFamilyFallback: AppFonts.fallback,
                           color: FounderSovereignTokens.imperialGoldBright,
@@ -890,15 +894,17 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            'Wagner Oliveira',
+                            widget.institutionalPresentationMode
+                                ? 'Gestor da Aplicação'
+                                : 'Wagner Oliveira',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontFamily: AppFonts.jakarta,
                               fontFamilyFallback: AppFonts.fallback,
                               fontSize: 12.5,
@@ -906,12 +912,14 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
                               color: FounderSovereignTokens.primaryInk,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
-                            kMonocraticCeoEmail,
+                            widget.institutionalPresentationMode
+                                ? 'Painel Institucional'
+                                : kMonocraticCeoEmail,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontFamily: AppFonts.inter,
                               fontFamilyFallback: AppFonts.fallback,
                               fontSize: 10.5,
@@ -1011,9 +1019,18 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
       10.0,
       FounderSovereignTokens.safeBottomInset(context) + 8.0,
     );
-    return Padding(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, bottomPad),
-      child: ClipRRect(
+    return Stack(
+      children: <Widget>[
+        const Positioned.fill(
+          child: IgnorePointer(
+            child: ColoredBox(
+              color: FounderSovereignTokens.obsidianBackground,
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(12, 0, 12, bottomPad),
+          child: ClipRRect(
         borderRadius: BorderRadius.circular(28),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
@@ -1141,6 +1158,8 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
           ),
         ),
       ),
+        ),
+      ],
     );
   }
 
@@ -1202,9 +1221,9 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
                             ),
                           ],
                         ),
-                        child: const Text(
-                          'W',
-                          style: TextStyle(
+                        child: Text(
+                          widget.institutionalPresentationMode ? 'G' : 'W',
+                          style: const TextStyle(
                             fontFamily: AppFonts.jakarta,
                             fontFamilyFallback: AppFonts.fallback,
                             color: FounderSovereignTokens.imperialGoldBright,
@@ -1226,8 +1245,10 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
                               children: <Widget>[
                                 Text(
                                   isDesktopWide
-                                      ? 'Olá, Wagner · ${_kFiveTabs[_selectedTabIndex].label}'
-                                      : 'Olá, Wagner',
+                                      ? '${widget.institutionalPresentationMode ? "Painel do Gestor" : "Olá, Wagner"} · ${_kFiveTabs[_selectedTabIndex].label}'
+                                      : (widget.institutionalPresentationMode
+                                          ? 'Painel do Gestor'
+                                          : 'Olá, Wagner'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: FounderSovereignTokens.titleStyle(
@@ -1334,53 +1355,63 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
         : null;
     final isFutureSingleDate = singleDate != null &&
         singleDate.isAfter(CeoBrazilFiscalCalendar.todayBrasilia());
+    final compactPills = MediaQuery.sizeOf(context).width < 600;
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      child: Row(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FounderFilterPill(
-              key: const ValueKey<String>('ceo-open-executive-calendar-btn'),
-              glyph: FounderIconGlyph.calendarExec,
-              label: 'Calendário',
-              selected: true,
-              accentColor: FounderSovereignTokens.imperialGoldBright,
-              onTap: _openExecutiveCalendar,
-            ),
-          ),
-          if (singleDate != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FounderFilterPill(
-                key: const ValueKey<String>('ceo-active-single-day-chip'),
-                glyph: isFutureSingleDate
-                    ? FounderIconGlyph.upcomingEvent
-                    : FounderIconGlyph.calendarExec,
-                trailingGlyph: FounderIconGlyph.closeCross,
-                label:
-                    '${isFutureSingleDate ? "Agenda" : "Dia"} ${CeoBrazilFiscalCalendar.formatDayPtBr(singleDate)}',
-                selected: true,
-                accentColor: isFutureSingleDate
-                    ? FounderSovereignTokens.warmAmber
-                    : FounderSovereignTokens.imperialGoldBright,
-                onTap: () => _refreshLiveSnapshot(windowKey: '30d'),
-              ),
-            ),
-          for (final opt in _kPeriodOptions)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: FounderFilterPill(
-                key: ValueKey<String>('ceo-period-${opt.key}'),
-                label: opt.label,
-                selected: _selectedWindowKey == opt.key,
-                onTap: () => _refreshLiveSnapshot(windowKey: opt.key),
-              ),
-            ),
-        ],
+    final pills = <Widget>[
+      FounderFilterPill(
+        key: const ValueKey<String>('ceo-open-executive-calendar-btn'),
+        glyph: FounderIconGlyph.calendarExec,
+        label: 'Calendário',
+        compact: compactPills,
+        selected: true,
+        accentColor: FounderSovereignTokens.imperialGoldBright,
+        onTap: _openExecutiveCalendar,
       ),
+      if (singleDate != null)
+        FounderFilterPill(
+          key: const ValueKey<String>('ceo-active-single-day-chip'),
+          glyph: isFutureSingleDate
+              ? FounderIconGlyph.upcomingEvent
+              : FounderIconGlyph.calendarExec,
+          trailingGlyph: FounderIconGlyph.closeCross,
+          label:
+              '${isFutureSingleDate ? "Agenda" : "Dia"} ${CeoBrazilFiscalCalendar.formatDayPtBr(singleDate)}',
+          compact: compactPills,
+          selected: true,
+          accentColor: isFutureSingleDate
+              ? FounderSovereignTokens.warmAmber
+              : FounderSovereignTokens.imperialGoldBright,
+          onTap: () => _refreshLiveSnapshot(windowKey: '30d'),
+        ),
+      for (final opt in _kPeriodOptions)
+        FounderFilterPill(
+          key: ValueKey<String>('ceo-period-${opt.key}'),
+          label: opt.label,
+          compact: compactPills,
+          selected: _selectedWindowKey == opt.key,
+          onTap: () => _refreshLiveSnapshot(windowKey: opt.key),
+        ),
+    ];
+
+    if (_selectedTabIndex >= 2) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: <Widget>[
+            for (var i = 0; i < pills.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: 6),
+              pills[i],
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: pills,
     );
   }
 
@@ -1672,7 +1703,7 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
         key: const ValueKey<String>('ceo-hero-financial-pulse-card'),
         variant: FounderCardVariant.hero,
         borderRadius: 24,
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -1688,7 +1719,9 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
                     Text(
-                      'SEU LUCRO LÍQUIDO',
+                      widget.institutionalPresentationMode
+                          ? 'LUCRO LÍQUIDO DA EMPRESA'
+                          : 'SEU LUCRO LÍQUIDO',
                       style: FounderSovereignTokens.eyebrowStyle(
                         color: FounderSovereignTokens.imperialGoldBright,
                         letterSpacing: 1.1,
@@ -1771,7 +1804,7 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
@@ -1787,10 +1820,10 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
                 ),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: FounderSovereignTokens.obsidianSurface
                     .withValues(alpha: 0.72),
@@ -1854,36 +1887,32 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
       ),
     );
 
-    final quickActionStrip = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      child: Row(
-        children: <Widget>[
-          _ExecutiveQuickActionPill(
-            glyph: FounderIconGlyph.expenseReceipt,
-            label: '+ Registrar gasto',
-            primary: true,
-            onTap: () async {
-              await FounderRealExpenseModal.show(
-                context,
-                repository: _repo,
-              );
-            },
-          ),
-          const SizedBox(width: 8),
-          _ExecutiveQuickActionPill(
-            glyph: FounderIconGlyph.radarPulse,
-            label: 'Abrir mapa (${_snapshot.liveMapPoints.length})',
-            onTap: _openFullScreenLiveMapFromShortcut,
-          ),
-          const SizedBox(width: 8),
-          _ExecutiveQuickActionPill(
-            glyph: FounderIconGlyph.taxBankDas,
-            label: 'Ver impostos e agenda',
-            onTap: _openExecutiveCalendar,
-          ),
-        ],
-      ),
+    final quickActionStrip = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[
+        _ExecutiveQuickActionPill(
+          glyph: FounderIconGlyph.expenseReceipt,
+          label: '+ Registrar gasto',
+          primary: true,
+          onTap: () async {
+            await FounderRealExpenseModal.show(
+              context,
+              repository: _repo,
+            );
+          },
+        ),
+        _ExecutiveQuickActionPill(
+          glyph: FounderIconGlyph.radarPulse,
+          label: 'Abrir mapa (${_snapshot.liveMapPoints.length})',
+          onTap: _openFullScreenLiveMapFromShortcut,
+        ),
+        _ExecutiveQuickActionPill(
+          glyph: FounderIconGlyph.taxBankDas,
+          label: 'Ver impostos e agenda',
+          onTap: _openExecutiveCalendar,
+        ),
+      ],
     );
 
     final peopleOverviewCard = StaggeredRevealItem(
@@ -1891,7 +1920,7 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
       stageIndex: 1,
       child: FounderGlassCard(
         key: const ValueKey<String>('ceo-home-people-overview-card'),
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -1945,7 +1974,7 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
             _buildThreeModePeopleBoxes(
               onlyClients: demo.onlyClientsCount,
               onlyProviders: demo.onlyProvidersCount,
@@ -1954,7 +1983,7 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
               showPercentages: false,
             ),
             if (demo.totalUsersCount > 0) ...<Widget>[
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               _buildPeopleProportionBar(
                 onlyClients: demo.onlyClientsCount,
                 onlyProviders: demo.onlyProvidersCount,
@@ -1968,10 +1997,10 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
 
     return <Widget>[
       _buildContextualPeriodBar(),
-      const SizedBox(height: 14),
+      const SizedBox(height: 8),
       if (_snapshot.consultedSingleDate != null) ...<Widget>[
         _buildSingleDayConsultedAgendaCard(_snapshot.consultedSingleDate!),
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
       ],
       if (isDesktopWide)
         Row(
@@ -1985,10 +2014,10 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
       else ...<Widget>[
         heroCard,
       ],
-      const SizedBox(height: 12),
+      const SizedBox(height: 8),
       quickActionStrip,
       if (attentionItems.isNotEmpty) ...<Widget>[
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Column(
           children: <Widget>[
             for (var i = 0; i < attentionItems.length; i++) ...<Widget>[
@@ -2075,7 +2104,7 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
         ),
       ],
       if (!isDesktopWide) ...<Widget>[
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
         peopleOverviewCard,
       ],
       const SizedBox(height: 14),
@@ -2590,7 +2619,9 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
                       const SizedBox(width: 9),
                       Flexible(
                         child: Text(
-                          'Seu caixa × Dinheiro guardado no app',
+                          widget.institutionalPresentationMode
+                              ? 'Caixa da Empresa × Custódia no App'
+                              : 'Seu caixa × Dinheiro guardado no app',
                           style: FounderSovereignTokens.titleStyle(
                             fontSize: 16,
                           ),
@@ -2660,9 +2691,11 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
                           ),
                         ),
                         const SizedBox(height: 5),
-                        const Text(
-                          'Seu lucro líquido disponível',
-                          style: TextStyle(
+                        Text(
+                          widget.institutionalPresentationMode
+                              ? 'Lucro líquido disponível da empresa'
+                              : 'Seu lucro líquido disponível',
+                          style: const TextStyle(
                             color: FounderSovereignTokens.mutedInk,
                             fontSize: 11,
                           ),
@@ -2966,7 +2999,9 @@ class _FounderCockpitScreenState extends State<FounderCockpitScreen>
                   ),
                 ),
                 child: _buildDreLine(
-                  'Seu Lucro Líquido',
+                  widget.institutionalPresentationMode
+                      ? 'Lucro Líquido da Empresa'
+                      : 'Seu Lucro Líquido',
                   dre.netProfitEbitdaCents,
                   dre.netProfitEbitdaCents >= 0
                       ? FounderSovereignTokens.solvencyEmerald

@@ -413,8 +413,12 @@ class FintechLedgerStore extends ValueNotifier<AntiBypassFintechGlobalState> {
             job.addressSummary,
             fallback: 'Endereço residencial verificado via GPS',
           ),
-      serviceLaborAmount:
-          (job.agreedPrice != null && job.agreedPrice! > 0) ? job.agreedPrice! : 150.0,
+      serviceLaborAmount: (job.laborAmount != null && job.laborAmount! > 0)
+          ? job.laborAmount!
+          : ((job.agreedPrice != null && job.agreedPrice! > 0)
+              ? (job.agreedPrice! - (job.materialsAmount ?? 0.0))
+                  .clamp(0.01, job.agreedPrice!)
+              : 150.0),
       seedDemoData: seedDemoData,
     );
   }

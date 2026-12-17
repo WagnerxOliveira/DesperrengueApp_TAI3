@@ -33,3 +33,13 @@ supabase/functions/*/deno.lock
 # Resíduos de build antigos (o app agora vive em app/)
 /build/
 /desperrengue_app/
+
+# TAI III: versionar exclusivamente arquivos .md (README.md e docs/*.md)
+# Mantém imagens das tarefas e pasta de referência apenas localmente, fora do GitHub
+/tai_iii/ARQUIVOS_TAMBEM_DE_REFERENCIA/
+/tai_iii/*
+!/tai_iii/README.md
+!/tai_iii/docs/
+/tai_iii/docs/*
+!/tai_iii/docs/*.md
+

@@ -147,7 +147,7 @@ class _ServiceExecutionScreenState extends State<ServiceExecutionScreen> {
     final margin = context.layout.margin;
     final job = widget.job;
     final price = job.agreedPrice ?? 0;
-    final net = price - price * 0.15;
+    final net = job.providerNetEstimate;
     final clientName = (_client?['full_name'] as String?) ?? 'Cliente';
     final me = widget.myId ?? Supabase.instance.client.auth.currentUser?.id ?? '';
     return AppScaffold(
@@ -161,7 +161,7 @@ class _ServiceExecutionScreenState extends State<ServiceExecutionScreen> {
         titleWidget: const BrandLogo(),
       ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(margin, AppSpace.s8, margin, AppSpace.s24),
+        padding: EdgeInsets.fromLTRB(margin, AppSpace.s8, margin, AppSpace.s48),
         children: [
           AppCard(
             variant: AppCardVariant.tonal,
@@ -677,7 +677,9 @@ class _EvidenceChecklistScreenState extends State<EvidenceChecklistScreen> {
               crossAxisCount: 2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: context.layout.isLargeText ? 0.78 : 1.0,
+              childAspectRatio: context.layout.isWide
+                  ? 1.0
+                  : ((context.layout.isLargeText || context.layout.isCompact) ? 0.78 : 1.10),
               mainAxisSpacing: AppSpace.s12,
               crossAxisSpacing: AppSpace.s12,
               children: [
@@ -691,12 +693,12 @@ class _EvidenceChecklistScreenState extends State<EvidenceChecklistScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: AppSpace.s16),
+            const SizedBox(height: AppSpace.s12),
             const InfoBanner(
               'As fotos ficam salvas no pedido: protegem você e o cliente em caso de qualquer dúvida.',
               tone: BannerTone.security,
             ),
-            const SizedBox(height: AppSpace.section),
+            const SizedBox(height: AppSpace.s16),
             AppSection(
               title: 'Vídeo do serviço (opcional)',
               child: AppCard(

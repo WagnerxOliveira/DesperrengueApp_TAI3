@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/fintech_warranty_models.dart';
-import '../ui/app_tokens.dart';
+import '../ui/design_system/design_system.dart';
 import '../utils/format.dart';
 import '../utils/off_thread.dart';
 
@@ -451,6 +451,7 @@ class DesperrengueOfficialPdfService {
     PropertyMaintenancePassport passport,
   ) async {
     final pdfBytes = generatePropertyPassportPdf(passport);
+    final latestEntry = passport.entries.isNotEmpty ? passport.entries.first : null;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -460,77 +461,240 @@ class DesperrengueOfficialPdfService {
         return SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.90,
             ),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.s20,
+                0,
+                AppSpace.s20,
+                AppSpace.s16,
+              ),
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CircleAvatar(
-                      backgroundColor: tk.infoSoft,
-                      child: Icon(Icons.home_work_rounded, color: tk.info),
+                    Container(
+                      width: AppGeometry.iconTileSize,
+                      height: AppGeometry.iconTileSize,
+                      decoration: BoxDecoration(
+                        color: tk.successSoft,
+                        borderRadius:
+                            BorderRadius.circular(AppGeometry.iconTileRadius),
+                      ),
+                      child: Icon(
+                        Icons.verified_rounded,
+                        color: tk.successInk,
+                        size: 24,
+                      ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpace.s12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Prontuário da Casa — Passaporte PDF',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 17,
-                              color: tk.text,
-                            ),
+                            style: AppType.title.copyWith(color: tk.text),
                           ),
+                          const SizedBox(height: AppSpace.s2),
                           Text(
-                            '${passport.passportId} • ${pdfBytes.length} bytes (Padrão Vistoria/Seguradora)',
-                            style: TextStyle(fontSize: 12.5, color: tk.textMuted),
+                            '${passport.passportId} • Padrão ABNT NBR 5674 (${pdfBytes.length} bytes)',
+                            style: AppType.caption.copyWith(color: tk.textMuted),
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpace.s12),
+                const Wrap(
+                  spacing: AppSpace.s8,
+                  runSpacing: AppSpace.s8,
+                  children: [
+                    AppStatusChip(
+                      'Selo Oficial de Autenticidade',
+                      tone: AppTone.success,
+                      icon: Icons.workspace_premium_rounded,
+                    ),
+                    AppStatusChip(
+                      'Garantia Ativa de 90 Dias',
+                      tone: AppTone.info,
+                      icon: Icons.shield_outlined,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.s12),
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(AppSpace.s12),
                   decoration: BoxDecoration(
                     color: tk.surface,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppGeometry.cardRadius),
                     border: Border.all(color: tk.border),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (passport.propertyNickname.trim().isNotEmpty) ...[
+                        Text(
+                          passport.propertyNickname,
+                          style: AppType.titleSm.copyWith(color: tk.accentInk),
+                        ),
+                        const SizedBox(height: AppSpace.s4),
+                      ],
                       Text(
                         passport.propertyAddress,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                        style: AppType.bodyStrong.copyWith(color: tk.text),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpace.s4),
                       Text(
-                        'Titular (LGPD): ${passport.maskedOwnerName}',
-                        style: TextStyle(fontSize: 12.5, color: tk.textMuted),
+                        'Titular protegido (LGPD): ${passport.maskedOwnerName}',
+                        style: AppType.caption.copyWith(color: tk.textMuted),
                       ),
-                      const Divider(height: 18),
-                      Text(
-                        passport.inspectionReadinessLabel,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                          color: tk.successInk,
-                        ),
+                      Divider(height: AppSpace.s20, color: tk.border),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.insights_rounded,
+                            size: 18,
+                            color: tk.successInk,
+                          ),
+                          const SizedBox(width: AppSpace.s8),
+                          Expanded(
+                            child: Text(
+                              passport.inspectionReadinessLabel,
+                              style: AppType.bodyStrong
+                                  .copyWith(color: tk.successInk),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Total investido: ${brl(passport.totalInvestedAmount)} • Garantias ativas: ${passport.activeWarrantiesCount}',
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      const SizedBox(height: AppSpace.s12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.all(AppSpace.s12),
+                              decoration: BoxDecoration(
+                                color: tk.card,
+                                borderRadius: BorderRadius.circular(
+                                  AppGeometry.fieldRadius,
+                                ),
+                                border: Border.all(color: tk.border),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Valor investido',
+                                    style: AppType.caption
+                                        .copyWith(color: tk.textMuted),
+                                  ),
+                                  const SizedBox(height: AppSpace.s2),
+                                  Text(
+                                    brl(passport.totalInvestedAmount),
+                                    style: AppType.tabular(AppType.titleSm)
+                                        .copyWith(color: tk.text),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.s12),
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.all(AppSpace.s12),
+                              decoration: BoxDecoration(
+                                color: tk.card,
+                                borderRadius: BorderRadius.circular(
+                                  AppGeometry.fieldRadius,
+                                ),
+                                border: Border.all(color: tk.border),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Garantias ativas',
+                                    style: AppType.caption
+                                        .copyWith(color: tk.textMuted),
+                                  ),
+                                  const SizedBox(height: AppSpace.s2),
+                                  Text(
+                                    '${passport.activeWarrantiesCount} cobertura (90d)',
+                                    style: AppType.tabular(AppType.titleSm)
+                                        .copyWith(color: tk.successInk),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                if (latestEntry != null) ...[
+                  const SizedBox(height: AppSpace.s12),
+                  Container(
+                    padding: const EdgeInsets.all(AppSpace.s12),
+                    decoration: BoxDecoration(
+                      color: tk.card,
+                      borderRadius:
+                          BorderRadius.circular(AppGeometry.cardRadius),
+                      border: Border.all(
+                        color: tk.success.withValues(alpha: 0.40),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Manutenção Homologada',
+                              style: AppType.caption.copyWith(
+                                color: tk.successInk,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              latestEntry.certificateCode,
+                              style: AppType.tabular(AppType.caption)
+                                  .copyWith(color: tk.textMuted),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpace.s8 - 2),
+                        Text(
+                          '${latestEntry.serviceCategoryName} • ${latestEntry.serviceTitle}',
+                          style: AppType.bodyStrong.copyWith(color: tk.text),
+                        ),
+                        const SizedBox(height: AppSpace.s4),
+                        Text(
+                          'Especialista verificado: ${latestEntry.providerName}',
+                          style: AppType.bodySm.copyWith(color: tk.textMuted),
+                        ),
+                        const SizedBox(height: AppSpace.s8),
+                        Text(
+                          'Mão de obra: ${brl(latestEntry.laborAmount)} • Peças c/ NF (0% taxa): ${brl(latestEntry.materialAmount)}',
+                          style: AppType.tabular(AppType.caption).copyWith(
+                            color: tk.text,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.s4),
+                        Text(
+                          'Garantia de 90 dias ativa até ${dateShort(latestEntry.warrantyExpiresAt)}',
+                          style: AppType.caption.copyWith(color: tk.successInk),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpace.s16),
                 FilledButton.icon(
                   onPressed: () {
                     Clipboard.setData(
@@ -549,7 +713,9 @@ class DesperrengueOfficialPdfService {
                     );
                   },
                   icon: const Icon(Icons.download_rounded),
-                  label: const Text('Exportar Dossiê PDF para Imobiliária/Seguradora'),
+                  label: const Text(
+                    'Exportar Dossiê PDF para Imobiliária/Seguradora',
+                  ),
                 ),
               ],
             ),

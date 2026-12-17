@@ -12,6 +12,7 @@ import 'package:desperrengue_app/core/ui/app_tokens.dart';
 import 'package:desperrengue_app/core/models/achievements.dart';
 import 'package:desperrengue_app/core/ui/category_brand_emblem.dart';
 import 'package:desperrengue_app/core/ui/profile_and_achievement_emblems.dart';
+import 'package:desperrengue_app/core/ui/widgets.dart' show BrandLogo;
 import 'package:desperrengue_app/features/client/presentation/category_picker.dart';
 import 'package:desperrengue_app/features/client/presentation/client_job_screen.dart';
 import 'package:desperrengue_app/features/shared/presentation/profile_photo_viewer.dart';
@@ -471,6 +472,28 @@ void main() {
       expect(theme.brightness, Brightness.dark);
       expect(contrast(theme.colorScheme.onSurface, theme.colorScheme.surface), greaterThanOrEqualTo(7));
       expect(contrast(theme.colorScheme.onPrimary, theme.colorScheme.primary), greaterThanOrEqualTo(4.5));
+
+      // Garante que BrandLogo jamais quebre "Desperrengu\ne" em 2 linhas no cabeçalho estreito (390px)
+      for (final b in <Brightness>[Brightness.light, Brightness.dark]) {
+        await t.pumpWidget(
+          host(
+            const Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 148,
+                  child: BrandLogo(size: 18),
+                ),
+              ),
+            ),
+            b: b,
+          ),
+        );
+        final brandText = t.widget<Text>(find.text('Desperrengue'));
+        expect(brandText.maxLines, 1);
+        expect(brandText.softWrap, isFalse);
+        expect(t.getSize(find.byType(BrandLogo)).height, lessThan(32));
+        expect(t.takeException(), isNull);
+      }
     });
   });
 }

@@ -122,11 +122,13 @@ class ScheduledServiceScreen extends StatefulWidget {
     required this.job,
     required this.asProvider,
     @visibleForTesting this.deps,
+    this.hideSandboxSimulationUi = false,
   });
 
   final Job job;
   final bool asProvider;
   final SchedulingDeps? deps;
+  final bool hideSandboxSimulationUi;
 
   @override
   State<ScheduledServiceScreen> createState() => _ScheduledServiceScreenState();
@@ -467,7 +469,7 @@ class _ScheduledServiceScreenState extends State<ScheduledServiceScreen> {
   Widget build(BuildContext context) {
     final tk = context.tk;
     final price = job.agreedPrice ?? 0;
-    final net = price - price * 0.15;
+    final net = job.providerNetEstimate;
     final margin = context.layout.margin;
     return AppScaffold(
       appBar: AppAppBar(
@@ -677,7 +679,7 @@ class _ScheduledServiceScreenState extends State<ScheduledServiceScreen> {
           ? AppBottomBar(
               footnote:
                   'O cronômetro só começa quando você iniciar o serviço no local e no horário.',
-              secondary: kCheckinSandboxUi
+              secondary: (kCheckinSandboxUi && !widget.hideSandboxSimulationUi)
                   ? AppButton(
                       label: 'Simular dia/hora e GPS no local',
                       icon: Icons.science_outlined,

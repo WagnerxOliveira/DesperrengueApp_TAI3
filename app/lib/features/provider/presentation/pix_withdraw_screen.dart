@@ -251,9 +251,9 @@ class _PixWithdrawScreenState extends State<PixWithdrawScreen> {
               padding: const EdgeInsets.only(top: AppSpace.s8),
               child: InfoBanner(_error!, tone: BannerTone.danger),
             ),
-          const SizedBox(height: AppSpace.s12),
+          const SizedBox(height: AppSpace.s48),
           const InfoBanner(
-            'No MVP os repasses são simulados: o saldo é debitado, mas nenhum dinheiro real é movimentado. A chave não é armazenada por inteiro.',
+            'Proteção de titularidade ativa: a transferência via Pix é liberada exclusivamente para conta vinculada ao seu CPF verificado.',
             tone: BannerTone.security,
           ),
         ],

@@ -1152,18 +1152,20 @@ class FounderFilterPill extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
               ],
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: AppFonts.inter,
-                  fontFamilyFallback: AppFonts.fallback,
-                  color: fg,
-                  fontSize: compact ? 11.5 : 12,
-                  fontWeight:
-                      selected || filledGold ? FontWeight.w700 : FontWeight.w500,
-                  letterSpacing: -0.1,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppFonts.inter,
+                    fontFamilyFallback: AppFonts.fallback,
+                    color: fg,
+                    fontSize: compact ? 11.5 : 12,
+                    fontWeight:
+                        selected || filledGold ? FontWeight.w700 : FontWeight.w500,
+                    letterSpacing: -0.1,
+                  ),
                 ),
               ),
               if (trailingGlyph != null) ...<Widget>[

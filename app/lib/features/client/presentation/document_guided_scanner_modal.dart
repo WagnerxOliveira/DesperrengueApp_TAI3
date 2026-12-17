@@ -1280,11 +1280,12 @@ class DocumentScannerOverlayPainter extends CustomPainter {
     canvas.drawLine(Offset(r - cornerLen, b), Offset(r, b), cornerPaint);
     canvas.drawLine(Offset(r, b), Offset(r, b - cornerLen), cornerPaint);
 
-    // 4. Guias internas discretas de posicionamento (Foto 3x4 na Frente / Faixa no Verso)
+    // 4. Guias internas discretas de posicionamento exibidas apenas quando enquadrado
+    if (!isSharpEnough) return;
     final Paint guidePaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2
-      ..color = resolvedGuide.withValues(alpha: 0.35);
+      ..color = resolvedGuide.withValues(alpha: 0.28);
 
     if (isFront) {
       final Rect portraitRect = isVertical

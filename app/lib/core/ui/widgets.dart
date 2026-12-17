@@ -439,6 +439,8 @@ class BrandLogo extends StatelessWidget {
         Flexible(
           child: Text(
             'Desperrengue',
+            maxLines: 1,
+            softWrap: false,
             style: AppType.title.copyWith(color: ink, fontSize: size, letterSpacing: -0.3),
           ),
         ),

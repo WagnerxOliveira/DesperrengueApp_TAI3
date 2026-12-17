@@ -1146,7 +1146,7 @@ class _FounderSluGoLiveSemaphoreCardState
                 : 'Enquanto os 4 critérios abaixo não estiverem verdes ao mesmo tempo, você opera 100% em homologação gratuita a custo R\$ 0.',
             style: FounderSovereignTokens.subtitleStyle(),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Row(
             children: <Widget>[
               for (var seg = 0; seg < 4; seg++) ...<Widget>[
@@ -1170,14 +1170,14 @@ class _FounderSluGoLiveSemaphoreCardState
               ],
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           _CriterionRow(
             ok: s.criterion1Stability7dOk,
             title: '1. Estabilidade técnica por 7 dias seguidos',
             subtitle:
                 '${s.zeroDriftDaysElapsed} de ${s.zeroDriftTargetDays} dias com desvio de R\$ 0,00 · ${s.sandboxPayoutsTestedCount} retirada(s) testada(s)',
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           _CriterionRow(
             ok: s.criterion2P0P1ZeroedOk,
             title: '2. Segurança, versões OTA e conciliação 100%',
@@ -1185,14 +1185,14 @@ class _FounderSluGoLiveSemaphoreCardState
                 ? 'Atualização monotônica, cadeia de auditoria e saldos verificados'
                 : 'Verificação pendente de conciliação ou integridade',
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           _CriterionRow(
             ok: s.criterion3PocosLiquidityOk,
             title: '3. Liquidez de rua em Poços de Caldas - MG',
             subtitle:
                 '${s.pocosProvidersTotalCount} pré-cadastrado(s) (${s.pocosProvidersActiveCount} ativo(s)) · Meta: 15 a ${s.pocosProvidersIdealTarget} profissionais',
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           _CriterionRow(
             ok: s.criterion4TakeoffReserveOk,
             title: '4. Reserva dedicada de decolagem separada',

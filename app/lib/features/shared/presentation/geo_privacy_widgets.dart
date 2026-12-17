@@ -11,7 +11,6 @@ import '../../../core/security/geo_privacy_policy_engine.dart';
 import '../../../core/services/job_service.dart';
 import 'package:desperrengue_app/core/ui/design_system/design_system.dart';
 import 'live_location_map.dart';
-import 'service_map_widgets.dart' show MapAttribution;
 
 // =============================================================================
 // Trava de privacidade do endereço — widgets do MODO PROFISSIONAL.
@@ -349,7 +348,6 @@ class ProtectedAreaMapCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const MapAttribution(),
               ],
             );
           },
@@ -374,10 +372,10 @@ class ProtectedAreaMapCard extends StatelessWidget {
                   end: Alignment.bottomCenter,
                   colors: [
                     darkTk.background.withValues(alpha: 0),
-                    darkTk.background.withValues(alpha: 0),
-                    darkTk.background.withValues(alpha: 0.86),
+                    darkTk.background.withValues(alpha: 0.46),
+                    darkTk.background.withValues(alpha: 0.94),
                   ],
-                  stops: const [0, 0.45, 1],
+                  stops: const [0, 0.46, 1],
                 ),
               ),
             ),
@@ -390,11 +388,11 @@ class ProtectedAreaMapCard extends StatelessWidget {
           ),
           Positioned(
             left: AppSpace.s16 - 2,
-            right: AppSpace.s16 - 2,
-            bottom: AppSpace.s12,
+            right: AppSpace.s12,
+            bottom: AppSpace.s8 + 2,
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
                   title,
@@ -403,13 +401,30 @@ class ProtectedAreaMapCard extends StatelessWidget {
                   style: AppType.titleSm.copyWith(color: darkTk.text),
                 ),
                 const SizedBox(height: AppSpace.s2),
-                Text(
-                  date != null ? 'Endereço liberado em ${formatGeoDate(date)}, às 00h00' : 'Região aproximada do atendimento',
-                  maxLines: 2,
-                  style: AppType.tabular(AppType.caption).copyWith(
-                    color: darkTk.textMuted,
-                    fontWeight: FontWeight.w600,
-                  ),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpace.s8,
+                  runSpacing: AppSpace.s2,
+                  children: [
+                    Text(
+                      date != null
+                          ? 'Endereço liberado em ${formatGeoDate(date)}, às 00h00'
+                          : 'Região aproximada do atendimento',
+                      maxLines: 2,
+                      style: AppType.tabular(AppType.caption).copyWith(
+                        color: darkTk.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (lat != null && lng != null)
+                      Text(
+                        '© OpenStreetMap',
+                        style: AppType.caption.copyWith(
+                          color: darkTk.textMuted,
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),

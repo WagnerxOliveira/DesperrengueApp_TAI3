@@ -406,7 +406,7 @@ class _WalletTabState extends State<WalletTab> {
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpace.section),
+                const SizedBox(height: AppSpace.s32),
                 AppSection(
                   title: 'Últimos serviços realizados',
                   child: done.isEmpty

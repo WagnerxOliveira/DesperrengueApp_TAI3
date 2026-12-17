@@ -537,7 +537,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                         ],
                       ),
-                      maxLines: 2,
+                      maxLines: 3,
                     ),
                   ),
                 ],

@@ -468,10 +468,30 @@ void main() {
       t.view.physicalSize = const Size(1080, 6000);
       t.view.devicePixelRatio = 2.75;
       addTearDown(t.view.reset);
-      await t.pumpWidget(wrap(ScheduledServiceScreen(job: jobAt(DateTime.now().add(const Duration(days: 2))), asProvider: true, deps: deps(FakeBackend(dest: dest)))));
+      final smartSplitJob = Job(
+        id: '8f42a000-2026-4000-8000-00000008f42a',
+        clientId: 'c',
+        title: 'Trocar disjuntor bipolar 40A e revisar quadro de distribuição',
+        description: 'Revisão NBR 5410.',
+        category: 'Elétrica',
+        status: JobStatus.scheduled,
+        paymentStatus: 'escrow',
+        urgency: 'scheduled',
+        visibility: 'open',
+        createdAt: DateTime(2026, 12, 12),
+        providerId: 'p',
+        agreedPrice: 500.00,
+        laborAmount: 300.00,
+        materialsAmount: 200.00,
+        scheduledFor: DateTime.now().add(const Duration(days: 2)),
+      );
+      await t.pumpWidget(wrap(ScheduledServiceScreen(job: smartSplitJob, asProvider: true, deps: deps(FakeBackend(dest: dest)))));
       await pumpLoaded(t);
       expect(find.byType(ProviderTriageBriefCard), findsOneWidget);
       expect(find.byType(SmartTriageCard), findsNothing);
+      expect(find.textContaining('Pagamento retido e garantido: R\$ 500,00'), findsOneWidget);
+      expect(find.textContaining('Você recebe R\$ 455,00 após a confirmação do cliente.'), findsOneWidget);
+      expect(find.textContaining('R\$ 425,00'), findsNothing);
     });
 
     testWidgets('sem coordenadas: o CLIENTE geocodifica e registra com a qualidade do resultado', (t) async {
@@ -503,5 +523,52 @@ void main() {
     expect(JobStatus.parse('scheduled'), JobStatus.scheduled);
     expect(JobStatus.scheduled.isActive, isTrue);
     expect(JobStatus.scheduled, isNot(JobStatus.inProgress));
+
+    // Invariante contábil Smart Split (0% peças na Carteira B, 15% apenas sobre Carteira A):
+    final parsed = Job.fromMap(<String, dynamic>{
+      'id': '8f42a000-2026-4000-8000-00000008f42a',
+      'client_id': 'c1',
+      'title': 'Trocar disjuntor bipolar 40A',
+      'description': 'Revisão NBR 5410',
+      'category': 'Elétrica',
+      'status': 'scheduled',
+      'payment_status': 'escrow',
+      'urgency': 'scheduled',
+      'visibility': 'open',
+      'created_at': '2026-12-12T14:15:00Z',
+      'agreed_price': 500.00,
+      'labor_amount': 300.00,
+      'materials_amount': 200.00,
+    });
+    expect(parsed.laborAmount, 300.00);
+    expect(parsed.materialsAmount, 200.00);
+    expect(parsed.providerNetEstimate, closeTo(455.00, 1e-6));
+    expect(jobAt(DateTime(2026, 12, 15)).providerNetEstimate, closeTo(127.50, 1e-6));
+    expect(
+      Job.fromMap(<String, dynamic>{
+        'id': '8f42a000-2026-4000-8000-00000008f42a',
+        'client_id': 'c1',
+        'agreed_price': 500.00,
+        'materials_amount': 200.00,
+      }).providerNetEstimate,
+      closeTo(455.00, 1e-6),
+    );
+    expect(
+      Job.fromMap(<String, dynamic>{
+        'id': '8f42a000-2026-4000-8000-00000008f42a',
+        'client_id': 'c1',
+        'agreed_price': 0.0,
+      }).providerNetEstimate,
+      0.0,
+    );
+    expect(
+      Job.fromMap(<String, dynamic>{
+        'id': '8f42a000-2026-4000-8000-00000008f42a',
+        'client_id': 'c1',
+        'agreed_price': 200.00,
+        'materials_amount': 250.00,
+      }).providerNetEstimate,
+      closeTo(200.00, 1e-6),
+    );
   });
 }

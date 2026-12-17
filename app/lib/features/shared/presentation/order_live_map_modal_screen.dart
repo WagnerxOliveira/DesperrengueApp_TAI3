@@ -20,6 +20,10 @@ import 'service_map_widgets.dart';
 /// Alias semântico para a tela cartográfica em tela cheia (`100%` da viewport).
 typedef OrderLiveMapScreen = OrderLiveMapModalScreen;
 
+/// Gancho opcional para injetar camada cartográfica offline em capturas/testes.
+@visibleForTesting
+Widget Function(BuildContext context)? debugMapTileLayerOverrideBuilder;
+
 /// Detecta de forma determinística se a execução está sob `flutter test`.
 bool isMapFlutterTestEnvironment() {
   final bindingName = WidgetsBinding.instance.runtimeType.toString();
@@ -28,6 +32,7 @@ bool isMapFlutterTestEnvironment() {
 
 /// Retorna a camada de mapa apropriada:
 /// - Se [tileLayerOverride] for fornecido, usa-o diretamente.
+/// - Se [debugMapTileLayerOverrideBuilder] estiver configurado, usa-o.
 /// - Sob `flutter test`, renderiza [OfflineCartographicMeshLayer] (malha vetorial
 ///   estilizada 100% offline), evitando qualquer tentativa de HTTP externo de tiles OSM.
 /// - Em produção, retorna `buildTileLayer(context)` de alta nitidez.
@@ -36,6 +41,8 @@ Widget buildSafeMapTileLayer(
   Widget? tileLayerOverride,
 }) {
   if (tileLayerOverride != null) return tileLayerOverride;
+  final overrideBuilder = debugMapTileLayerOverrideBuilder;
+  if (overrideBuilder != null) return overrideBuilder(context);
   if (isMapFlutterTestEnvironment()) {
     return const OfflineCartographicMeshLayer(
       key: ValueKey('offline-cartographic-mesh-layer'),
